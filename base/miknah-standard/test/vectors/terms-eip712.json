@@ -1,0 +1,2346 @@
+{
+ "_": "EIP-712 vectors from the miknah.terms/1 and miknah.amendment/1 criteria: mkt offer|contract|action over the terms documents named, and mka check over one amendment of each contract; every value the criteria answered, beside the values of each document that the contract's structs take. The two private keys are this generator's test keys. test/Miknah.vectors.t.sol asserts every value against the contract.",
+ "payingPriv": "0x4c5908330f6a6084c5a160ab2f53f2a4f7541562d386edbd68b11d65b65619c0",
+ "servingPriv": "0x6cd03ae5bc42413bd0f8304ba988db6d96e0c75424d3e19d2df844d9a310f458",
+ "vectors": [
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0xd7c41d698ce2a023a118c6d518e05cd9c1759ef79a5bec8768574014bafe6e46",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0xba303411d3810aa7a9aedcb0cd340fa3011d3141e99d6e9d808ee77f51f45d00",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x7d939f49c178347874e87b3076060fdb02214c8826b697df2318115a9c9a22c4",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0xd93f9067e8208d3b855a925880cfd7cd4086b886c85ef1ced0173229e69786da",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x658feacef843c1203307ab6e1ce5664f99675b78924aa332f103bda0661bd4f1",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0xfe342b5c81c009e82051084d77fba2f1cce3754dc1ac764f64683fa2bd801f4b",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0x67fd8cb947659675370e441ee9fbc553eacf4432ff02eaa726d0267edef4e786",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0x530febccedb285aab97b742df890da873148c1bf1e7c668021f9f84c15999b4f",
+    "amendmentHash": "0xf30d983e9e0328efde578374f1ef32c33846a944b433eef3fbfe9571559cb22a",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xf2715b201f766f0c80ef9c383db7094b626a2d665b4807862955e516307791e5",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x9492a1e6ad47102b339b6c3d24172fdeadddd580537943f0eef6d6f98ea3bb36",
+   "contractId": "0x899e36949ec7db2f94892df42fa19e8b354d1c9bfbe5ea26bd9ee53ac5df373c",
+   "doc": "v1_default",
+   "instance": "0xda0c641fbf19a7fa7adac2393a556061a5d9e68a",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0x8fce1a91a0c4b597c2110021dd676267bd181c3991617c8beecc0d9973aaef1d",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "964723564",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0xf2715b201f766f0c80ef9c383db7094b626a2d665b4807862955e516307791e5",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x6301ec206084ec4ca643e16f73c3655c05eefe78ff01123f28df51a1a149db44",
+   "offerStructHash": "0xd998336a6474884f2b4e5a9787ed4608dd53d9f65bcca81ad13d57913515db0c",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x50e7c4b3f321fcca28bfadf810e0dd0bc19f6d948158cb8f1499c918c95c99ad",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x3d2c7bdb4091a223c46069a47c56f60f597f654862ebe664288a32fd13163e54",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0xf57c0cc8332b45dd1d223f910e0c7071b4300fc54f2043d4c60f1e347bf475c9",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x70970f0cfd43ec3df985ee29b1d9822448a8d343df26b64cc65c3e0c34c08e54",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0xdf1b92d215a2cdfd9c3556af0e0487d5ae7fce11d2deade8d0e2fc8bc75d97b1",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x5726edc8638dadfe2a225bb64bae1a7142b0fb22540543431aba9be045722d13",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0x4227ea251ba3c2b4affc96e68e7c2fc11b70be7fdbca85a83f523a0d55321751",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xb30d1464492a66075b4dd8b135a7e7372080144aef93e977464e6ffd6ba4b62c",
+    "amendmentHash": "0xf218a952a966cd794edc3d64e23c96f5a446623e42dec643ac614337f99e070e",
+    "bond": "50000009",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xe38419ec5cbf88d84fa8ad5297ce36cf8bf5ff80478495abefd04b0cc297a4f9",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x24a2947016824c1a8a6d9344ab4ae57816fd2bed0136ccf6a6dd11afadba5e66",
+   "contractId": "0xcc85e7848fe933becf428e58b19aef83b3367d26d5d5d53bc4b13bc500f190fd",
+   "doc": "v2_offer_with_bond",
+   "instance": "0x81c99b753fe34f6835eec4b1bc2f474082c0a411",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "50000000",
+    "candidates": [
+     {
+      "amanahHash": "0xc1a8c1494fcfe4778b1e27c8950b38c9dcbb2302b5cba8e2b177a7c37a6496a3",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0x2dd82622da6ad609da10c99b5282ede5c98c59d3b19441aaafb1ea300cd550f8"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "1",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 1,
+    "termsHash": "0xe38419ec5cbf88d84fa8ad5297ce36cf8bf5ff80478495abefd04b0cc297a4f9",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x090c30d700fbf5087cc21333ba078f34d82663c0f943a05523536cb9ac0beffc",
+   "offerStructHash": "0xd43e2d5b74bfbd5f20ae3e5b9166a6b5b09454294e913c1503c7c3896eb9243e",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e59000000000000000000000000000000000000000000000000000000000000008a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007fdd0000000000000000000000000000000000000000000000000000000000098034000000000000000000000000000000000000000000000000000000000000010900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000151800000000000000000000000000000000000000000000000000000000000000e100000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x8739f2329c88565ab4f77dd2a5ed5de739bac52d248517e5c746637897ae9dc5",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x98989a83cd8c6a48cf03735431a47bfae8aa51bd1b948d709890163b4211a9d4",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x04bc32938b21fe3c0469c0fdf812acf89cde687d7473eb12d5bf7ac80f5bdb9a",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x0ea816ff86a914acda2ffa4ac87c442928347bd1b83b1808304204242bd516a7",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x40a60029d1b0d2cc8c116917fa8d9cf8682713b63a0d01ce689ee8096f3d52f9",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0xfa77a588958f75cd2ba3327e778da69f37bbf8de973cb2785aeef283ad9b02d3",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xc5d43391507c614af43466966256d05793433feea64f4c231833a5da95db031f",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0x876ef20a50b9a55342da7208ed32d6fddb44b96e9c50530833149c2d7beebfb7",
+    "amendmentHash": "0x389a2f1d4e873e004ad834f473a9e33d06ddc0b4b49ec2169060a73c0d22d76a",
+    "bond": "10",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0x04dfe88be521217f1b8e27f6b48f785c779f04c6c6844c99588c5dccca29a614",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x75164186f794faba70a7acba6d4d1aa48485c30d15fcfeea5ea9ffea01f0c083",
+   "contractId": "0x978968c954eea6597a35755819308bac99dffe50f1cbc52a7734e0a5df7eeb7b",
+   "doc": "v3_in_advance",
+   "instance": "0x1cb36cb94406f403d0a908de0481f2a9a75e045a",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "1",
+    "candidates": [
+     {
+      "amanahHash": "0x8fc3c67f044dc38d0b9ac826bebf9cb8a9f4eb7add5a57f42f55dc47ded4c8bd",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 86400,
+      "claimant": 1,
+      "classHash": "0x835c2a133d3a0e71fdb3609227cf208f5e908b58e0e55d73da5b7110e9e7cfe2",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 10000,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 10000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 10000,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 0,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": true,
+    "nonce": "2",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0x04dfe88be521217f1b8e27f6b48f785c779f04c6c6844c99588c5dccca29a614",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x5c46e0c0835f4db16f5a2e08cc557f65a4dec3b35ff400ab919db62e19fb084d",
+   "offerStructHash": "0x066d6a3764997ddaf52e001d83130176608481319474d1656f12d5c6a54af31a",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x0da14ba57503c24573df42e1e98f0a9b4d259e94bbb0a20a6f6c83fe46897f7e",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x1e39db8a237ffb372ed77a294ad9fb1d14c0e6829d9bf76dfeb24b991e6994d0",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0xdd073c79425b13b4ad40f39965a9e4cb1602bce1ec0d5d7e493c98085fb89504",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x0082ad13f97479a8fe17e50b0726b9286ef75288d187c7eacb457e3ec3c6805f",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0xddd46a4511bafe61438b678a02e5cd196e013a059afb14d292f5198d80b7fecf",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0xf8c90c65f3f8c4adfc143a28905f490b49b334c0183606b1f22eafb8c94e07c2",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0x37b4f3a2633cd2b61c50981cd9005571cefeb0809b9574dd5493f495a667a604",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xce934b3bfcf166f4d2ac47a42875ca26208bd2fc677c07ef1400aaae22a6dd60",
+    "amendmentHash": "0xe499c1a212e1e5e412ea29337f7229668c0106cc1cad0d01fe7c3dae5c0b942c",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x907aba8e0bf9edf40b9c9ba518d59882f653572ff8f66db10ab9f0bb7e25624f",
+   "contractId": "0xbe4dc6a911f9d332202c3b5fd9e713a776d7aa5d1eaffc22cc316fd67915264e",
+   "doc": "v4_three_candidates",
+   "instance": "0x27617202cdba19dd34ac266f8434354daaf718b5",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0xb948f15ab10e3a932419f3b9b61a0ccc323d90cf236b3e0d6384e98714e8d652",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     },
+     {
+      "amanahHash": "0x0b7b54001c80779e274c6018af5c24026161f4ca8234b8fe16d868778d476920",
+      "guild": "0xcec0fa78c016d13c36ef4bb05014a2853c496599",
+      "judge": "0x0000000000000000000000000000000000000000",
+      "quoteHash": "0x2dd82622da6ad609da10c99b5282ede5c98c59d3b19441aaafb1ea300cd550f8"
+     },
+     {
+      "amanahHash": "0x33f5355f0a4f96d68e2c6ec8fb4c410b40c99cad0e27e322d0ff5ed27cac85f0",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0x4ff07d900088b7f5f9bbba6c3045c7c514fb5e6f",
+      "quoteHash": "0x75abae78f46e371128721b6513460ab1b24c194a9a149c5d1d1a0d271cc317ea"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "3",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0xe1088954f78a84aff182d7434b77abfbd6a09edf0941af7470371111b9e8b8e1",
+   "offerStructHash": "0xea32570c2b6a5d15d4b15bb762c7e1b26db10999d81d115702ce6dd7f7e566b7",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x6232b77757d1c0e69aa92e6c3d802f8d5927867efa31e7808e00e0ee43195f48",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x0bb2f87f3e8b62196e69473c9c98eaca34e6b75b6719c446c8922990ebc7a3f5",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0xf01c58aa9211b559e305cc25f5e2852aa1118b32321c536b68144771539cef98",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x0b4d031266413191e27e68f824e2aa94ec6c45d1ec86aa067d98ff6e51d97c2f",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x6640eb92324ae72eaaeb01fd3ee76ab20f966e85301b733d1940006e25a17391",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x26c38d79e5712cdcadc44d051fcc8e15c387120edba001d29cc4dd7ef3d7fbdd",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xc696430856b06197db1f6c61665169609b654a57d6666492679d5d7b3cceaa71",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0x40523c3580e1c5e9dbb5414b0be64dc7e4b6f1fa9aed6a02e1169ebc6a9ee441",
+    "amendmentHash": "0x46751ecb7c7313e19d018abba7274c2568cda3fd1e7d8d09c6b9d4573571deca",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0xdeaeb8339b7378c9de45bd5bde74f1842014badc69a336267c371a953005c462",
+   "contractId": "0x187082bccf99d774c54958fabedd1d0ef7b8146d14d7d8bbfd507ef34f5706d6",
+   "doc": "v4_three_candidates",
+   "instance": "0x6caad1c19dc3ebfb44df324334f79b49982930fd",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": false,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0xb948f15ab10e3a932419f3b9b61a0ccc323d90cf236b3e0d6384e98714e8d652",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     },
+     {
+      "amanahHash": "0x0b7b54001c80779e274c6018af5c24026161f4ca8234b8fe16d868778d476920",
+      "guild": "0xcec0fa78c016d13c36ef4bb05014a2853c496599",
+      "judge": "0x0000000000000000000000000000000000000000",
+      "quoteHash": "0x2dd82622da6ad609da10c99b5282ede5c98c59d3b19441aaafb1ea300cd550f8"
+     },
+     {
+      "amanahHash": "0x33f5355f0a4f96d68e2c6ec8fb4c410b40c99cad0e27e322d0ff5ed27cac85f0",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0x4ff07d900088b7f5f9bbba6c3045c7c514fb5e6f",
+      "quoteHash": "0x75abae78f46e371128721b6513460ab1b24c194a9a149c5d1d1a0d271cc317ea"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "3",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0xe1088954f78a84aff182d7434b77abfbd6a09edf0941af7470371111b9e8b8e1",
+   "offerStructHash": "0xea32570c2b6a5d15d4b15bb762c7e1b26db10999d81d115702ce6dd7f7e566b7",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 1,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e59000000000000000000000000000000000000000000000000000000000000008a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007fdd0000000000000000000000000000000000000000000000000000000000098034000000000000000000000000000000000000000000000000000000000000010900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000151800000000000000000000000000000000000000000000000000000000000000e100000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x1f99e03a37f9f5e692364d37bb0d6aeb830c86bf528f94e19c2f053be552ff9e",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0xf54332ee854e48d74f51401deaffef4c0ffd6bb40a3e448902e3582dd0a49203",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x99d16b58bce8c7993add4ca96ce40e6c8295e9702d2e30778d7abbb422febb83",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x8d6d8f3d4ebab6722c4ef7b40f379617ba4c0d711b786e5f3ca589588580d6e4",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x34f24f3694d5e30dfb1e89426ff9728ad02d6050c835d6fdf6e23fd4761517a4",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x41a16c03b2606eb1a04184570059ca426cb3728a7243f8c0c6f29ef11264687e",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xb36acbb3766d650c58f82e4f60c57838b47212bcb4b378f12f72d21d83c7e845",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0x422cee9b1828715fa61c5246a9e2a4484aff269df7fdaea138eca8ff4080cc2f",
+    "amendmentHash": "0x724e28a8f49c26ce73821e08aa7803ef04f85a421e140cfd791d9971b0d2f75f",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0xb09ec0e932bc6313a38775f043b425c23145d7c3072e311338e00b9b038a47b4",
+   "contractId": "0x5e7be115fdb333538d90efbdb83bb3cdd698778542d2acfcc44234bb2bb1bd0c",
+   "doc": "v4_three_candidates",
+   "instance": "0x569928a06a867be594966833920ed70c94010281",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0xb948f15ab10e3a932419f3b9b61a0ccc323d90cf236b3e0d6384e98714e8d652",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     },
+     {
+      "amanahHash": "0x0b7b54001c80779e274c6018af5c24026161f4ca8234b8fe16d868778d476920",
+      "guild": "0xcec0fa78c016d13c36ef4bb05014a2853c496599",
+      "judge": "0x0000000000000000000000000000000000000000",
+      "quoteHash": "0x2dd82622da6ad609da10c99b5282ede5c98c59d3b19441aaafb1ea300cd550f8"
+     },
+     {
+      "amanahHash": "0x33f5355f0a4f96d68e2c6ec8fb4c410b40c99cad0e27e322d0ff5ed27cac85f0",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0x4ff07d900088b7f5f9bbba6c3045c7c514fb5e6f",
+      "quoteHash": "0x75abae78f46e371128721b6513460ab1b24c194a9a149c5d1d1a0d271cc317ea"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "3",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0xf5980190cf0a81b79e40b1e9934d59e502a9ef06fc7c44935e5de6e04b4e17b1",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0xe1088954f78a84aff182d7434b77abfbd6a09edf0941af7470371111b9e8b8e1",
+   "offerStructHash": "0xea32570c2b6a5d15d4b15bb762c7e1b26db10999d81d115702ce6dd7f7e566b7",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 2,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e5900000000000000000000000000000000000000000000000000000000000000b400000000000000000000000058e47aec6544ce356f0470e4c76b307268e8e238000000000000000000000000ba81d1ed265b7398e323cb7a2942e5444122965800000000000000000000000059d1a71db695595f1bf85a5df86e9926236794b300000000000000000000000000000000000000000000000000000000000072610000000000000000000000000000000000000000000000000000000000078e7600000000000000000000000000000000000000000000000000000000000000f4000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000385c000000000000000000000000000000000000000000000000000000000000c8fb0000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0xa935599bbfa7920aaee5602e594eada97c393b3a7c9653406de03aa622f66ef2",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x234ad26e0be0a2e611167916a7dbf0474b184f64d8b27e67846b5307a668aadc",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x1dafdf80abe61ef6099ee5585910153a3b2f90ea82ea1c567511e7321fe0875c",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x822afb79987f2754a167bf8bd382dd62b08b6d032fdc51dc0426958699a6eb7b",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x654714c4761d1524ee48bed67117356f8bb53807995651f481ca6c2d4574101a",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x846324cba2497614014774cb91c9713c41fa4fff6126794a21a71e503653c42a",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xc0dd6e73990fe5bd3f0638b96d923a6d87007c302cb19bb190b7aa01e99216e5",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xcf2b27e778c19013b938d1fae8ec55a8dfefac1f6d1257fc6a0525e051207c1d",
+    "amendmentHash": "0x576435bc04750e7267af59c4234af4f16e5197bc7d763a499b332cb7d3c4c46a",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0x646912780b8fbd401391f9a6957cff542c9879c2d92adf95f6a878f821f4e6aa",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x2008a7f48364d0188bb165838d1eae692e6b4c7b57bd3a774ac642281f3efce3",
+   "contractId": "0x09ff13ebd96613ae1743e026e8f7ec0071e017e1c6e21a4ed139fbfe57ef38c7",
+   "doc": "v5_sixteen_rungs",
+   "instance": "0x582fc8b172bfc0f6986e5079d3b791ba2b96f6ed",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0x9c343a8589a50be02ad98b96e18468a89a274f776fb47a29f49e4b6809d43841",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 4294967295,
+      "claimant": 0,
+      "classHash": "0x4850f248539503534557a33ddde898abf372fba916e45de7c97129108d9fb45f",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 9999,
+        "feeBearer": 1,
+        "fixed": "1000000000000000000",
+        "noticeBps": 1,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 625
+       },
+       {
+        "escrowBps": 9998,
+        "feeBearer": 0,
+        "fixed": "2000000000000000000",
+        "noticeBps": 2,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 1250
+       },
+       {
+        "escrowBps": 9997,
+        "feeBearer": 1,
+        "fixed": "3000000000000000000",
+        "noticeBps": 3,
+        "periods": 3,
+        "prepaidBps": 0,
+        "unpaidBps": 1875
+       },
+       {
+        "escrowBps": 9996,
+        "feeBearer": 0,
+        "fixed": "4000000000000000000",
+        "noticeBps": 4,
+        "periods": 4,
+        "prepaidBps": 0,
+        "unpaidBps": 2500
+       },
+       {
+        "escrowBps": 9995,
+        "feeBearer": 1,
+        "fixed": "5000000000000000000",
+        "noticeBps": 5,
+        "periods": 5,
+        "prepaidBps": 0,
+        "unpaidBps": 3125
+       },
+       {
+        "escrowBps": 9994,
+        "feeBearer": 0,
+        "fixed": "6000000000000000000",
+        "noticeBps": 6,
+        "periods": 6,
+        "prepaidBps": 0,
+        "unpaidBps": 3750
+       },
+       {
+        "escrowBps": 9993,
+        "feeBearer": 1,
+        "fixed": "7000000000000000000",
+        "noticeBps": 7,
+        "periods": 7,
+        "prepaidBps": 0,
+        "unpaidBps": 4375
+       },
+       {
+        "escrowBps": 9992,
+        "feeBearer": 0,
+        "fixed": "8000000000000000000",
+        "noticeBps": 8,
+        "periods": 8,
+        "prepaidBps": 0,
+        "unpaidBps": 5000
+       },
+       {
+        "escrowBps": 9991,
+        "feeBearer": 1,
+        "fixed": "9000000000000000000",
+        "noticeBps": 9,
+        "periods": 9,
+        "prepaidBps": 0,
+        "unpaidBps": 5625
+       },
+       {
+        "escrowBps": 9990,
+        "feeBearer": 0,
+        "fixed": "10000000000000000000",
+        "noticeBps": 10,
+        "periods": 10,
+        "prepaidBps": 0,
+        "unpaidBps": 6250
+       },
+       {
+        "escrowBps": 9989,
+        "feeBearer": 1,
+        "fixed": "11000000000000000000",
+        "noticeBps": 11,
+        "periods": 11,
+        "prepaidBps": 0,
+        "unpaidBps": 6875
+       },
+       {
+        "escrowBps": 9988,
+        "feeBearer": 0,
+        "fixed": "12000000000000000000",
+        "noticeBps": 12,
+        "periods": 12,
+        "prepaidBps": 0,
+        "unpaidBps": 7500
+       },
+       {
+        "escrowBps": 9987,
+        "feeBearer": 1,
+        "fixed": "13000000000000000000",
+        "noticeBps": 13,
+        "periods": 13,
+        "prepaidBps": 0,
+        "unpaidBps": 8125
+       },
+       {
+        "escrowBps": 9986,
+        "feeBearer": 0,
+        "fixed": "14000000000000000000",
+        "noticeBps": 14,
+        "periods": 14,
+        "prepaidBps": 0,
+        "unpaidBps": 8750
+       },
+       {
+        "escrowBps": 9985,
+        "feeBearer": 1,
+        "fixed": "15000000000000000000",
+        "noticeBps": 15,
+        "periods": 15,
+        "prepaidBps": 0,
+        "unpaidBps": 9375
+       }
+      ],
+      "noJudgeRung": 15
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "9007199254740991",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0x646912780b8fbd401391f9a6957cff542c9879c2d92adf95f6a878f821f4e6aa",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0xfd3132bd5e6b4a26ed99a01a3d57b261f99c6b81a9d729cb0064db931d3ed0b3",
+   "offerStructHash": "0x6262798eac06877897c846bd35f36299d0755d65663fba781077ed8842cb59c5",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0x84701453534c81061bf01520af58de29beb80e51241a843d9813010f6292513a",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x3420e15a532e015f300245b48eee9ffcb09a43d5ce9a8b301a7957e636afa59c",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x71a672cc628a1b19fd83d96285289343f7448ab8bd4dbe1565b47cdabc6d0df1",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0xe1ca7a5736f77ff17eb752d00a378f13469f35931eaecfd9128d5904f6a33291",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x81774f01322e68a4313609a137687ff44ef5b81b0b941804743834de6242bc6a",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x0d45d0901ae7fa754ba370b57dc69ee88bb73358a37b48eae7bc7a09fadb5d78",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xf507049a5747601adc4659ae4825ead87999f014c7296e48f6e9f2d89c293391",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xf7ff7c7ad6e8fe89aa4f90e57492f987d1975775f5661b16af5e2dd108eb1923",
+    "amendmentHash": "0xad70ae64669d0c5a16e0f5c48f20505f9725fe05a5499a551f6a802ac89bb6b3",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0x504adc8ba8492acc21b9617d3361f59b0cbb7e375334123e59eefa6b6a5faf70",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0xe7a23aa49b41e4d205ad8ac071f4b199641740a01a301f3999030c76762a890b",
+   "contractId": "0x998926f1372ea31946c8e28a2467ae1e9a367ba900d37850224a99f5890e4726",
+   "doc": "v6_sixteen_types",
+   "instance": "0xc2caf5ca4e6b6c665c783a05e4cad5e6a8367c99",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0xefc8c5497eccee16bbcc0097dcfdb5b756f97b714f1f3d39e58a4b103c6cc4ca",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 0,
+      "claimant": 0,
+      "classHash": "0x4fa62ff15ac1506e04f06591cef4db3435da5708b2a958a082f7c751e9057ca8",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "1",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 1000,
+      "claimant": 1,
+      "classHash": "0x13c4d61f6a3f209c7d90b1dddd2f5c83144b695e13b0c54b4a598336b2791d0f",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "2",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 2000,
+      "claimant": 0,
+      "classHash": "0xdcabcad294909d057864188e428366ef7fc00e467f31c75d0c5998eba5cc0d9f",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "3",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 3000,
+      "claimant": 1,
+      "classHash": "0xd8213d808292ad16fd20924dcdf9d219c5d1906d21f3be59a40a1005de56ff51",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "4",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 4000,
+      "claimant": 0,
+      "classHash": "0x6deab4858ce8c0b49155f9f75beee4875be42ed35c7ab62b5eeb42fe39e7937d",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "5",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 5000,
+      "claimant": 1,
+      "classHash": "0x1b5800aaadc86fa6e7a1a8354cb6d31130aa08b9de8f4f8f814f6dedac5e264e",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "6",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 6000,
+      "claimant": 0,
+      "classHash": "0xd24e5a82284a9337dfee992ef510437bf39e7a170791e736a77e7e9d144a2edc",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "7",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 7000,
+      "claimant": 1,
+      "classHash": "0x462b96b3fcbfc49a2609a7fd57c072a06647a71968d59278a7ab768910516dc9",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "8",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 8000,
+      "claimant": 0,
+      "classHash": "0x7c7004a7c9a037f641a2ab7198853a1afccc675c8b658a7b89c69faa73bb9fd4",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "9",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 9000,
+      "claimant": 1,
+      "classHash": "0xafb8220e73fb6741825b8683632a8a8a5a00c27d70187cf33cc0c796415a5789",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "10",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 10000,
+      "claimant": 0,
+      "classHash": "0xd0b0dde9fd112c4b846e26eddc7f6e30a17423fd3a16a5dd97c3615a24b14199",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "11",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 11000,
+      "claimant": 1,
+      "classHash": "0x90ecee4b8c6901386e7b294c1eb3b7d1c1786246360a6c5330bc06e79514ea41",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "12",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 12000,
+      "claimant": 0,
+      "classHash": "0xe0029369d387478fc9553257ad58114c0a801fb370919ee207a495b6a45de7b5",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "13",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 13000,
+      "claimant": 1,
+      "classHash": "0x4333e108a6582052a784c759fd722c8eaf36bceae4420c6820a0d43b724a9645",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "14",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 14000,
+      "claimant": 0,
+      "classHash": "0x71f6c947d47dbfaa5bcda58c4ddfd10ca90dfd3e1e69ad83c384f17274fd6789",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "15",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     },
+     {
+      "claimWindow": 15000,
+      "claimant": 1,
+      "classHash": "0xa66c0ac9576704c51f880269e0fb8f1cc5a14af6d988fffcd84da08de16b2f8c",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "16",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 1
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "5",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0x504adc8ba8492acc21b9617d3361f59b0cbb7e375334123e59eefa6b6a5faf70",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x0b35081c70d7afa52baad3d882cf036340154e0548ff67ee8d2d79bc9e1fb516",
+   "offerStructHash": "0x408fd2e5d40d1a097e505baa5b9d87e92cefa1ae83170eb9047bf9695cc5b168",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0xdf71bb4859c6d543832046ad1fbc0722bbf793aa6f9a172ac95a863904ce7213",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x0203957f1288ac2fd6343329c6af1b5295b2d80bcc8e0db764f98ce5a800ca06",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x11a30f3ba358dfe316945df34027bf89846588ad38926d4b20d940d9933c3f93",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x9bf718d20447a065c112de861d0d18c6276ed0b754633bbcfb556e2b451de0b9",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0xb703495ffbafd5629478d7d67c7eb465aca8c2191eb1171a1e66524e40073a6a",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x38e8d260d54d617ac36b775888f6e8f575ffc0079e27c57f211be1c733067aea",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0x1c82a400b796a93569d9183a3b9b61674efb1e796e8dc93d747bd2249850551b",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0x8e3bf492103a67cf72fc0241e4324d879385955b735c24053ca6a5f40696b39c",
+    "amendmentHash": "0x119d0620fe6b10200f7ad0e8d10b4930567ad232c8016dcb803290d408781af7",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 6,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0x925301ad9ac4e10a2ab6ac97b8a2d6222baa6d7fb9a014914e9985184b6190c6",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0xed66a01f50da543d87cba8a648a0c5ce60c2a78f2c374077f19567857028ac8d",
+   "contractId": "0x42c2caea48231b9631b7cfcdb8f6e886dcfd2957b69fc9dd20d38cd31a9cf1e1",
+   "doc": "v7_extra_negative",
+   "instance": "0x28ab91eb6f865e3ea2feb580e62994ea9022317f",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0x3701d694bb5cbe0ba38ae2e7c4fb524c685a76aae9c61d03760871812dc42aa4",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb2272fa9ee7b834bc82281a8170eef01b06881c3e2bdd4b251217bcd817385d2"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "-864872084",
+    "depositPeriods": 5,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "6",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0x925301ad9ac4e10a2ab6ac97b8a2d6222baa6d7fb9a014914e9985184b6190c6",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x002a4dec88f00e7b049bcda48ae7f87254e23f963e6d4cb3fc98a68adf13ef45",
+   "offerStructHash": "0x88b49911b6fdc85a085bda9209b9ea065a179db50661186c2132d343c0890551",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001031d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009888c00000000000000000000000000000000000000000000000000000000000049a10000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0xfbbd7336acd99c4cca8769add9530ffb6b546306516795b57a593f397732d2ff",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0xc5dadf407f0c0df4ff72c854e4a087c5037fcb41eb68ebf14013a2d6309e2ef7",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0x1fafba20af53c4fbbaec511b4a10437097fd4e64d1b65b91d27d0e032f12f6c1",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0x680df89d42b59d89257189a02f8c15e805c2dfdd2f701e53ff3dff7e1738d849",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x8a1b926818c2013a983f6af4576a9a33d605569e4b00e9a812fce4d901e7c326",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x9ebbc178d756d50ba0daeb0495049c21530ed14c03ac22bdb111ef6c40fe80db",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0x2428d7cf63377af3cd02f451cde8387aefb1697b418c7eb4131353cd6f79b199",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xa9a414e7fccbe378139a85acfde6b5c9cf5ae0edf89cef5114cad9d046659dfe",
+    "amendmentHash": "0x0d865659bdb0e6e2e556c971846fecdf91374fd60354ab76244468e639388c70",
+    "bond": "1809251394333065553493296640760748560207343510400633813116524750123642650633",
+    "depositExtra": "3",
+    "depositPeriods": 2,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 4294967295
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 4294967295,
+    "prev": "0x2cdb9e3af1ee501170c9ee27efc89e9a539ec7fe7413b60e7515405b5e22268d",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0xa119f8ba8fa068cc32648548abde25cd6a0e7b32dae9fd5effa09c73fb2ca8b8",
+   "contractId": "0xadcf2296203e820b62eb255be6c5f7c13ec76062bf49f275dcd08cc9bad0a7b7",
+   "doc": "v8_wide_values",
+   "instance": "0x7a08f7c95945eafbfbd04967e50b5d5fac6ab5cf",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "1809251394333065553493296640760748560207343510400633813116524750123642650624",
+    "candidates": [
+     {
+      "amanahHash": "0x117b6ea9c2567c94ec09fe4141d56d14323c0c55bef50cf38c8cd7cf0a12097d",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "1606938044258990275541962092341162602522202993782792835301376",
+    "depositPeriods": 1,
+    "dueOffset": 4294967295,
+    "expiry": "1900000000",
+    "fee": "340282366920938463463374607431768211456",
+    "followUpWindow": 4294967295,
+    "inAdvance": false,
+    "nonce": "7",
+    "notice": 4294967295,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 4294967295,
+    "responseWindow": 4294967295,
+    "servingFund": "0xed61adb7a72c85beec9e11074f9ee5dc72039fbe",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0x2cdb9e3af1ee501170c9ee27efc89e9a539ec7fe7413b60e7515405b5e22268d",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0x3379124a7eb34988784b6d62c16ccb8ceb1c86e7936feaa3e0db30ce441472d1",
+   "offerStructHash": "0xbf6a222bd436007a9785d86063be7465e56f72eee02a85fd2cd98217a3661293",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "actions": {
+    "Contest": {
+     "digest": "0xb4e57ae8bacb6bcfb062f3e272da9c6a56c2501857278c48ff7cff4b648b2dd9",
+     "structHash": "0x6088c8ac43181adcac0535e3099752bb531ad15cfdbebbf3bb6705baa7248609"
+    },
+    "FileClaim": {
+     "digest": "0x434b5946b9d2100645b6b5550ede786b7372fff6b4ed356666bd4b6bd9db100d",
+     "structHash": "0x2f8b5c920c11d05d8c902deaf360f904d3545a4926ac932ceb3948f7e4e45c4a"
+    },
+    "FollowUp": {
+     "digest": "0xaad8ef1ea38e9ae188554520c91b13cbfaefd91efa1443964c881832707c970d",
+     "structHash": "0x31abe9af76d04039a0c1ff831e7990909127eab8cfbdd449773a838eb7de418c"
+    },
+    "Release": {
+     "digest": "0xdfc430f34c9c40385c94825647ca3197e5682fe5ba397b7ada95d1873f82eec4",
+     "structHash": "0xd1a405e90533fe457880570f70076e3c889c40d91efe92356b2e3868cc9cb55f"
+    },
+    "RespondPay": {
+     "digest": "0x9dc8114b68fd526a6994b57076d716ea3a9471e44f5fb9a4a9e8f48047831a6f",
+     "structHash": "0xa2a2da1921b6b51a4571a5132e0a8863127ca808906e0444729c71829432918c"
+    },
+    "Settle": {
+     "digest": "0x4d1c798c28c6c36a43d31d9bf08249998baf039b5e12c32abc0af9305223d25f",
+     "structHash": "0xf4fd8bb36a785a2da9fa17f210ba4172856b669e6aee506898dbd46fe753f817"
+    },
+    "Terminate": {
+     "digest": "0xdbc2c91c7099695a02c59f168a2536fb55802a8e8fb0846fc6b0741a4082fa81",
+     "structHash": "0xf064304bf038b2ff1bb43e3584eb947b8326c1b6be4b59a0a34cda5393539a30"
+    }
+   },
+   "amendment": {
+    "amendDigest": "0xbf3c4deda1d21b774469aff64d5527b05cee72d99af9d7a9b71673b09e42a2e7",
+    "amendmentHash": "0x95368c303167c91de0768c2d616c84a8820c1193340bab5d97c1cb53caeae0c6",
+    "bond": "9",
+    "depositExtra": "3",
+    "depositPeriods": 4,
+    "items": [
+     {
+      "amount": "7",
+      "at": "0",
+      "form": 1,
+      "period": 0
+     },
+     {
+      "amount": "12000000",
+      "at": "0",
+      "form": 2,
+      "period": 7776000
+     },
+     {
+      "amount": "-5",
+      "at": "1850000000",
+      "form": 0,
+      "period": 0
+     }
+    ],
+    "notice": 1,
+    "prev": "0xf8c0b47e98920012ad7eb5b94b852c8c5aa6ab6d3230229cf85cb45fe4787884",
+    "seq": 1
+   },
+   "chainId": 799934,
+   "contractDigest": "0x3aacba907157e8f4be3a2b6dbebba2e3385a0481460dbd2857265a8c345733c4",
+   "contractId": "0xa5fa3bb2b41c7f023cb576bb99669556660bfe8176ea2afda54bd30ef8b3aaba",
+   "doc": "v9_funds_are_keys",
+   "instance": "0x64633a763157ed4e6dee5778ed56647a89a9eddc",
+   "logic": "0x2ecb7ac8868796476baf82f395b352902344d90c",
+   "named": true,
+   "offer": {
+    "bond": "0",
+    "candidates": [
+     {
+      "amanahHash": "0x0cfd0cad558ce2bb500d50e9596e4962571fe0fe0bce17a4f50e53b0fd32fdb0",
+      "guild": "0x0000000000000000000000000000000000000000",
+      "judge": "0xcc3ec69961cf5f8270e9277607b02dd8a487ba25",
+      "quoteHash": "0xb344f5851205551f49f39d8b75d765cc6444a899bd723b502919bc7076123c2c"
+     }
+    ],
+    "claimTypes": [
+     {
+      "claimWindow": 851502,
+      "claimant": 0,
+      "classHash": "0xd88c0a264f77b39e7a017ca029bf68d28550c39198da97f1381807c1ded769e6",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       },
+       {
+        "escrowBps": 2500,
+        "feeBearer": 1,
+        "fixed": "553029",
+        "noticeBps": 10000,
+        "periods": 2,
+        "prepaidBps": 0,
+        "unpaidBps": 10000
+       }
+      ],
+      "noJudgeRung": 1
+     },
+     {
+      "claimWindow": 676077,
+      "claimant": 1,
+      "classHash": "0x355ce1cc6d97eb54186525543aced8db941ef76f0a525dab59e702a2618773de",
+      "ladder": [
+       {
+        "escrowBps": 0,
+        "feeBearer": 1,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 0,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       },
+       {
+        "escrowBps": 5000,
+        "feeBearer": 0,
+        "fixed": "0",
+        "noticeBps": 0,
+        "periods": 1,
+        "prepaidBps": 0,
+        "unpaidBps": 0
+       }
+      ],
+      "noJudgeRung": 0
+     }
+    ],
+    "depositExtra": "0",
+    "depositPeriods": 3,
+    "dueOffset": 75324,
+    "expiry": "1900000000",
+    "fee": "432436042",
+    "followUpWindow": 270323,
+    "inAdvance": false,
+    "nonce": "8",
+    "notice": 1,
+    "payingFund": "0x0000000000000000000000000000000000000000",
+    "payingKey": "0x0000000000000000000000000000000000000000",
+    "period": 2592000,
+    "responseWindow": 838408,
+    "servingFund": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingKey": "0xc7aafc2d8c427be884ea61690106b526d4da10cc",
+    "servingPayout": "0x8662685ed7fdaf1ca4b22ee5fbb63cd82cfce93f",
+    "servingRowBy": 0,
+    "termsHash": "0xf8c0b47e98920012ad7eb5b94b852c8c5aa6ab6d3230229cf85cb45fe4787884",
+    "token": "0xb867389740af164e9e834e277d151091da409e59"
+   },
+   "offerDigest": "0xd2e0fad7c4e277ce6df1b0e92f1e3c0ebb12493b7e9ccb7e530fda2060d89b68",
+   "offerStructHash": "0x6f9edac63b2cd7529650be7927d163ffae465c8755379f51db7a56e6419c5e21",
+   "payingFund": "0xc2df94cfdb222a223d7316d2eeff7f99f061ca33",
+   "payingKey": "0x08282237bc3562c0989d9399ae9d879e43f073ee",
+   "pick": 0,
+   "quote": "0x000000000000000000000000b867389740af164e9e834e277d151091da409e590000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d7df00000000000000000000000000000000000000000000000000000000000bbd2200000000000000000000000000000000000000000000000000000000000000af0000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000e8d4a51000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000be92b000000000000000000000000000000000000000000000000000000000000fa120000000000000000000000000000000000000000000000000000000000000001"
+  }
+ ]
+}
