@@ -1,0 +1,46 @@
+[package]
+name = "miknah-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-os = { path = "../miknah-os" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+miknah-amend = { path = "../miknah-amend" }
+miknah-dossier = { path = "../miknah-dossier" }
+miknah-roster = { path = "../miknah-roster" }
+miknah-evidence = { path = "../miknah-evidence" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-send = { path = "../miknah-send" }
+miknah-scan = { path = "../miknah-scan" }
+miknah-zikaron = { path = "../miknah-zikaron" }
+miknah-store = { path = "../miknah-store" }
+miknah-seal = { path = "../miknah-seal" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-cands = { path = "../miknah-cands" }
+miknah-fundset = { path = "../miknah-fundset" }
+miknah-draft = { path = "../miknah-draft" }
+miknah-file = { path = "../miknah-file" }
+miknah-import = { path = "../miknah-import" }
+miknah-activate = { path = "../miknah-activate" }
+miknah-term = { path = "../miknah-term" }
+miknah-contracts = { path = "../miknah-contracts" }
+miknah-claims = { path = "../miknah-claims" }
+miknah-watch = { path = "../miknah-watch" }
+miknah-home = { path = "../miknah-home" }
+miknah-export = { path = "../miknah-export" }
+miknah-statement = { path = "../miknah-statement" }
+miknah-recheck = { path = "../miknah-recheck" }
+miknah-addrbook = { path = "../miknah-addrbook" }
+
+[dev-dependencies]
+serde_json = "1"

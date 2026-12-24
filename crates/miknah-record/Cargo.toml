@@ -1,0 +1,16 @@
+[package]
+name = "miknah-record"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-face = { path = "../miknah-face" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-recordkit = { path = "../miknah-recordkit" }
+miknah-os = { path = "../miknah-os" }
+zikaron = { path = "../../vendor/zikaron-crates/crates/zikaron" }

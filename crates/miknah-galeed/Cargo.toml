@@ -1,0 +1,16 @@
+[package]
+name = "miknah-galeed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "galeed/1 access (thin layer): only the exports MIKNAH uses, all forwarded, no predicates of its own"
+
+[dependencies]
+galeed = { path = "../../vendor/galeed-crates/crates/galeed" }
+galeed-roster = { path = "../../vendor/galeed-crates/crates/galeed-roster" }
+miknah-literals = { path = "../miknah-literals" }
+
+[[bin]]
+name = "miknah-galeed-leg"
+path = "src/bin/miknah-galeed-leg.rs"

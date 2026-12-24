@@ -1,0 +1,21 @@
+[package]
+name = "miknah-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Storage: key store file, global settings, identity directories; atomic writes and strict reads; archive bundles both ways; writer marks and process locks"
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-os = { path = "../miknah-os" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-seal = { path = "../miknah-seal" }
+
+[[bin]]
+name = "miknah-store-leg"
+path = "src/bin/miknah-store-leg.rs"
+
+[dev-dependencies]
+miknah-literals = { path = "../miknah-literals", features = ["kill-points"] }

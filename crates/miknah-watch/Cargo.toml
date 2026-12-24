@@ -1,0 +1,20 @@
+[package]
+name = "miknah-watch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-scan = { path = "../miknah-scan" }
+miknah-store = { path = "../miknah-store" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-roster = { path = "../miknah-roster" }
+miknah-cands = { path = "../miknah-cands" }
+miknah-term = { path = "../miknah-term" }

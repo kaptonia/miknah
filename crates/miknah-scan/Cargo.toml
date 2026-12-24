@@ -1,0 +1,30 @@
+[package]
+name = "miknah-scan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mkr"
+path = "src/bin/mkr.rs"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-galeed-scan = { path = "../miknah-galeed-scan" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-amend = { path = "../miknah-amend" }
+miknah-roster = { path = "../miknah-roster" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-os = { path = "../miknah-os" }
+miknah-send = { path = "../miknah-send" }
+miknah-seal = { path = "../miknah-seal" }
+miknah-store = { path = "../miknah-store" }
+
+[dev-dependencies]
+galeed = { path = "../../vendor/galeed-crates/crates/galeed" }
+fakenode = { path = "../../tools/fakenode" }
+serde_json = "1"

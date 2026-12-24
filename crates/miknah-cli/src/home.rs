@@ -1,0 +1,395 @@
+use std::cell::{OnceCell, RefCell};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use miknah_chain::deploy::Floors;
+use miknah_chain::floor::Floor;
+use miknah_chain::nodes::net_of;
+use miknah_chain::{act, ChainSettings, Home, Net, NetSettings};
+use miknah_literals::constants as k7;
+use miknah_literals::json::Out;
+use miknah_literals::misuse::Misuse;
+use miknah_store::vault::Seat;
+use miknah_terms::derive::Party;
+use miknah_vault::acts::Desk;
+use miknah_vault::session::Session;
+use miknah_vault::sign::{Purpose, Signer};
+use miknah_vault::store::{self, Store};
+
+use crate::fault::{present, Fault, Rows, R};
+use crate::shared::{Flags, CTX_REQUIRED};
+
+pub const E_CHAIN_NOT_ADDED: &str = "E_CHAIN_NOT_ADDED";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Inline,
+    File,
+    Identity,
+    Factory,
+}
+
+impl Source {
+    pub const fn word(self) -> &'static str {
+        match self {
+            Source::Inline => "inline",
+            Source::File => "file",
+            Source::Identity => "identity",
+            Source::Factory => "factory",
+        }
+    }
+}
+
+pub struct Ctx {
+    pub data: String,
+    pub now: u64,
+    pub writer: String,
+    pub seat: Seat,
+    pub party: Party,
+    pub asked_chain: Option<u64>,
+    pub flags: Flags,
+    given: Option<NetSettings>,
+    session: OnceCell<Session>,
+    chain_home: OnceCell<Home>,
+    acts: RefCell<Vec<act::Act>>,
+    pub sent: RefCell<Vec<crate::send::One>>,
+    pub notes: RefCell<Vec<String>>,
+    pub received: OnceCell<Vec<(String, miknah_link::payload::Payload)>>,
+    pub promised: RefCell<Vec<((u64, String, String, Option<String>), miknah_terms::u256::U256)>>,
+}
+
+impl Ctx {
+    pub fn of(f: &Flags, seat: Seat) -> Result<Ctx, Misuse> {
+        let need = |k: &'static str| f.one(k).map(str::to_string).ok_or_else(|| Misuse::missing(k));
+        let (data, now) = (need(CTX_REQUIRED[0])?, need(CTX_REQUIRED[1])?);
+        let now = now.parse().map_err(|_| Misuse::not_int(CTX_REQUIRED[1], &now))?;
+        Ok(Ctx {
+            data,
+            now,
+            writer: f.one("--writer").unwrap_or(crate::verbs_own::PROGRAM).to_string(),
+            seat,
+            party: crate::seam::party_of(seat),
+            asked_chain: f.one("--chain").and_then(|c| c.parse().ok()),
+            flags: f.clone(),
+            given: None,
+            session: OnceCell::new(),
+            chain_home: OnceCell::new(),
+            acts: RefCell::new(Vec::new()),
+            sent: RefCell::new(Vec::new()),
+            notes: RefCell::new(Vec::new()),
+            received: OnceCell::new(),
+            promised: RefCell::new(Vec::new()),
+        })
+    }
+
+    pub fn bare(f: &Flags) -> R<Ctx> {
+        let machine = miknah_os::machine::here().map(|(m, _)| m.display().to_string()).unwrap_or_default();
+        let chain = f.int("--chain")?;
+        let mut c = Ctx {
+            data: machine,
+            now: store::now_secs(),
+            writer: crate::verbs_own::PROGRAM.to_string(),
+            seat: Seat::Serving,
+            party: Party::Serving,
+            asked_chain: chain,
+            flags: f.clone(),
+            given: None,
+            session: OnceCell::new(),
+            chain_home: OnceCell::new(),
+            acts: RefCell::new(Vec::new()),
+            sent: RefCell::new(Vec::new()),
+            notes: RefCell::new(Vec::new()),
+            received: OnceCell::new(),
+            promised: RefCell::new(Vec::new()),
+        };
+        c.given = Some(NetSettings { chains: chain.and_then(k7::network_of).map(|n| ChainSettings { chain: n.chain_id, nodes: n.factory.iter().map(|x| x.to_string()).collect(), indexes: Vec::new(), block_ms: None, floors: None }).into_iter().collect(), proxy: None });
+        Ok(c)
+    }
+
+    pub fn desk(&self) -> Desk {
+        Desk { data: self.data.clone(), seat: self.seat, writer: self.writer.clone(), now: self.now }
+    }
+
+    pub fn note(&self, line: String) {
+        let mut held = self.notes.borrow_mut();
+        if !held.contains(&line) {
+            held.push(line);
+        }
+    }
+
+    pub fn txs(&self) -> Out {
+        Out::A(self.sent.borrow().iter().map(crate::send::One::row).collect())
+    }
+
+    pub fn passcode(&self) -> R<&str> {
+        self.flags.one("--passcode").ok_or_else(|| Fault::down("H2", "E_VAULT_LOCKED", "要 --passcode-file 或 --passcode"))
+    }
+
+    pub fn machine(&self) -> R<PathBuf> {
+        crate::desk::machine_of(std::path::Path::new(&self.data)).map_err(|e| {
+            let (token, detail) = crate::sealed::unread_word(&e);
+            Fault::down("A5", "E_STORE_MACHINE", format!("{token} {detail}"))
+        })
+    }
+
+    pub fn session(&self) -> R<&Session> {
+        if let Some(s) = self.session.get() {
+            return Ok(s);
+        }
+        let mut s = Session::locked(&self.data);
+        match self.flags.one("--passcode") {
+            Some(p) => s.unlock(p)?,
+            None if crate::desk::writes_alone(&self.machine()?) => open_session(&mut s, self.now)?,
+            None => return Err(self.passcode().err().unwrap_or(Fault::State(String::new()))),
+        }
+        Ok(self.session.get_or_init(|| s))
+    }
+
+    pub fn read(&self) -> R<Store> {
+        self.session()?;
+        Ok(store::open_read(&self.data)?)
+    }
+
+    pub fn write(&self) -> R<Store> {
+        self.session()?;
+        Ok(store::open_write(&self.data, &self.writer, self.now)?)
+    }
+
+    pub fn writer_here(&self) -> R<()> {
+        if let Some(f) = miknah_store::writer::mark_trouble(&self.data) {
+            return Err(f.into());
+        }
+        if !std::path::Path::new(&self.data).is_dir() {
+            return Ok(());
+        }
+        if self.flags.sends() {
+            return self.write().map(drop);
+        }
+        if let Some(m) = miknah_store::writer::other_machine(&self.data)? {
+            return Err(miknah_store::fault::Fault::OtherMachine(miknah_store::writer::by_another(&m)).into());
+        }
+        miknah_store::mirror::gate(&self.data)?;
+        match miknah_store::writer::probe(&self.data)? {
+            Some(w) => Err(miknah_store::fault::Fault::Locked { holder: String::from_utf8_lossy(&miknah_literals::json::write(&Out::O(vec![("pid", Out::N(u64::from(w.pid))), ("since", Out::N(w.since)), ("writer", Out::S(w.writer))]))).into_owned() }.into()),
+            None => Ok(()),
+        }
+    }
+
+    pub fn who(&self) -> R<String> {
+        self.session()?;
+        Ok(self.desk().who(self.flags.one("--address")).map(|a| a.to_ascii_lowercase())?)
+    }
+
+    pub fn signer(&self, purpose: Purpose) -> R<Signer> {
+        Ok(Signer::of(self.session()?, self.seat, &self.who()?, purpose)?)
+    }
+
+    pub fn fund(&self) -> R<String> {
+        let who = self.who()?;
+        let own = present(store::read_identity(&self.data, &who))?.map(|s| match self.seat {
+            Seat::Serving => s.serving_fund,
+            Seat::Paying => s.paying_fund,
+        });
+        Ok(own.filter(|a| !a.is_empty()).map_or(who, |a| a.to_ascii_lowercase()))
+    }
+
+    pub fn payout(&self) -> R<String> {
+        let who = self.who()?;
+        let own = present(store::read_identity(&self.data, &who))?.map(|s| s.payout);
+        Ok(own.filter(|a| !a.is_empty()).map_or(who, |a| a.to_ascii_lowercase()))
+    }
+
+    pub fn keys(&self) -> R<Vec<String>> {
+        let who = self.who()?;
+        let mut keys = store::keys_of(&self.data, &who).map_err(Fault::from)?;
+        if !keys.iter().any(|k| k.eq_ignore_ascii_case(&who)) {
+            keys.push(who);
+        }
+        Ok(keys.into_iter().map(|k| k.to_ascii_lowercase()).collect())
+    }
+
+    fn settings(&self) -> R<NetSettings> {
+        if let Some(g) = &self.given {
+            return Ok(g.clone());
+        }
+        Ok(store::nets(&self.data, &self.who()?)?)
+    }
+
+    pub fn home_chains(&self) -> R<Vec<u64>> {
+        Ok(self.settings()?.chains.iter().map(|c| c.chain).collect())
+    }
+
+    pub fn chain(&self) -> R<u64> {
+        if let Some(c) = self.asked_chain {
+            return Ok(c);
+        }
+        Ok(store::network(&self.data, &self.who()?)?)
+    }
+
+    fn typed_nodes(&self) -> R<Option<(Vec<String>, Source)>> {
+        let inline = self.flags.many("--endpoint");
+        if !inline.is_empty() {
+            return Ok(Some((inline, Source::Inline)));
+        }
+        let Some(path) = self.flags.one("--table") else { return Ok(None) };
+        let body = std::fs::read(path).map_err(|e| Fault::Io(format!("{path}: {e}")))?;
+        let v = miknah_literals::json::read(&body).map_err(|e| Fault::Arg(format!("节点表读不成 JSON:{e}")))?;
+        let rows = v.get("endpoints").and_then(|a| a.as_arr()).ok_or_else(|| Fault::Arg("节点表里要有 endpoints 一列".into()))?;
+        let nodes: Option<Vec<String>> = rows.iter().map(|x| x.as_str().map(str::to_string)).collect();
+        Ok(Some((nodes.filter(|n| !n.is_empty()).ok_or_else(|| Fault::Arg("节点表的 endpoints 要是一列地址".into()))?, Source::File)))
+    }
+
+    pub fn net(&self, chain: u64) -> R<Net> {
+        let mut settings = self.settings()?;
+        let typed = self.typed_nodes()?;
+        let indexes = self.flags.many("--log-index");
+        let here = settings.chains.iter().position(|c| c.chain == chain);
+        let named = k7::network_of(chain).is_some();
+        match (typed, here) {
+            (Some((nodes, _)), at) => {
+                let was = at.map(|i| settings.chains.remove(i));
+                let floors = was.as_ref().map_or_else(|| (!named).then(Floors::default), |w| w.floors);
+                settings.chains.push(ChainSettings { chain, nodes, indexes, block_ms: was.and_then(|w| w.block_ms), floors });
+            }
+            (None, Some(i)) if !indexes.is_empty() => settings.chains[i].indexes = indexes,
+            (None, Some(_)) => {}
+            (None, None) => return Err(Fault::named(E_CHAIN_NOT_ADDED, format!("本机没有添过第 {chain} 条链;给 --endpoint 可以只用这一次"))),
+        }
+        if let Some(p) = self.flags.one("--proxy") {
+            settings.proxy = Some(p.to_string());
+        }
+        miknah_chain::nodes::take_route(&settings)?;
+        if let Some(path) = self.flags.one("--roots") {
+            trust(path)?;
+        }
+        let net = net_of(&settings, chain)?;
+        let opened = act::open(self.chain_home()?, std::slice::from_ref(&net));
+        self.acts.borrow_mut().push(opened);
+        self.heed_floors(&net)?;
+        Ok(net)
+    }
+
+    fn heed_floors(&self, net: &Net) -> R<()> {
+        if let Some(tx) = self.flags.one("--floor-tx") {
+            if miknah_chain::floor::told_tx(net, tx)?.is_none() {
+                return Err(Fault::down("A2", "E_CHAIN_UNREAD", format!("没有节点给得出 {tx},读到的可能早于它")));
+            }
+        }
+        if let Some(b) = self.flags.int("--floor-block")? {
+            if !miknah_chain::floor::told_block(net, b)? {
+                return Err(Fault::down("A2", "E_CHAIN_UNREAD", format!("节点还没有读到第 {b} 块")));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn source(&self, chain: u64) -> R<Source> {
+        if let Some((_, s)) = self.typed_nodes()? {
+            return Ok(s);
+        }
+        let factory = k7::network_of(chain).is_some_and(|n| self.settings().is_ok_and(|s| s.chains.iter().any(|c| c.chain == chain && c.nodes.iter().map(String::as_str).eq(n.factory.iter().copied()))));
+        Ok(if factory { Source::Factory } else { Source::Identity })
+    }
+
+    pub fn chain_home(&self) -> R<&Home> {
+        if let Some(h) = self.chain_home.get() {
+            return Ok(h);
+        }
+        let machine = self.machine()?;
+        let (keeper, floors): (Option<Arc<dyn miknah_chain::settled::Keep>>, Vec<Floor>) = if self.given.is_some() {
+            (None, Vec::new())
+        } else {
+            self.session()?;
+            let rows = present(store::read_floors(&self.data, &self.who()?))?.unwrap_or_default().rows;
+            (Some(Arc::new(miknah_send::checked::Logs(miknah_send::checked::Sealed(machine.clone())))), rows.into_iter().map(|r| Floor { chain: r.chain, block: r.block, at: r.at }).collect())
+        };
+        Ok(self.chain_home.get_or_init(|| Home::new(machine, keeper, floors)))
+    }
+
+    pub fn keep_floors(&self) -> R<()> {
+        let Some(h) = self.chain_home.get() else { return Ok(()) };
+        let who = self.who()?;
+        store::change_floors(&self.data, &who, |f| {
+            for x in h.floors() {
+                f.put(miknah_store::floor::Row { chain: x.chain, block: x.block, node: String::new(), at: x.at });
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    pub fn nodes_said(&self, net: &Net) -> R<Rows> {
+        Ok(vec![("endpointCount", Out::N(net.nodes().len() as u64)), ("endpointSource", Out::S(self.source(net.chain())?.word().to_string()))])
+    }
+
+    pub fn decimals(&self, chain: u64, token: &str) -> R<u8> {
+        let rows = miknah_vault::tokens::list(&self.data);
+        if let Some(d) = miknah_vault::tokens::decimals_of(&rows, chain, token, None) {
+            return Ok(d);
+        }
+        let net = self.net(chain)?;
+        let (at, _) = miknah_chain::view::height(&net)?;
+        let (raw, _) = miknah_chain::view::call(&net, token, "0x313ce567", at)?;
+        let digits = raw.trim_start_matches("0x");
+        u8::from_str_radix(digits.get(digits.len().saturating_sub(2)..).unwrap_or_default(), 16)
+            .ok()
+            .filter(|d| *d <= 77 && digits.len() == 64 && digits[..62].bytes().all(|b| b == b'0'))
+            .ok_or_else(|| Fault::named("E_TOKEN_DECIMALS", format!("读不出 {token} 的小数位数,请用 --amount 给最小单位")))
+    }
+}
+
+pub fn open_session(s: &mut Session, now: u64) -> R<()> {
+    let refused = |t: miknah_seal::Trouble| crate::named::credential(&t).unwrap_or_else(|| Fault::from(miknah_vault::fault::Fault::from(t)));
+    let u = crate::sealed::unlocked(now, std::path::Path::new(s.data())).map_err(refused)?;
+    if u.account != miknah_vault::places::key_account() {
+        let at = crate::desk::machine_of(std::path::Path::new(s.data())).unwrap_or_default();
+        return Err(refused(miknah_seal::Trouble::new(miknah_seal::Code::CredentialShape, miknah_seal::credential::path(&at, &u.account).display().to_string())));
+    }
+    Ok(s.opened()?)
+}
+
+pub fn store_refused(f: &miknah_store::fault::Fault) -> crate::out::Answer {
+    crate::verbwire::answer_of(&crate::answer::refuse(&Fault::from(f.clone())))
+}
+
+pub fn this_machines(home: &std::path::Path, machine: &std::path::Path) -> Result<(), miknah_store::fault::Fault> {
+    use miknah_store::fault::Fault;
+    miknah_store::writer::machine_at(Some(machine.to_path_buf()));
+    let data = home.display().to_string();
+    if let Some(f) = miknah_store::writer::mark_trouble(&data) {
+        return Err(Fault::OtherMachine(format!("写者标读不懂:{};标原样留着,请回原来写它的那台机器写", f.detail())));
+    }
+    match miknah_store::writer::other_machine(&data)? {
+        Some(m) => Err(Fault::OtherMachine(miknah_store::writer::by_another(&m))),
+        None => Ok(()),
+    }
+}
+
+fn trust(path: &str) -> R<()> {
+    let bad = || Fault::Arg("--roots 要是一张 PEM 证书".into());
+    let text = std::fs::read_to_string(path).map_err(|e| Fault::Io(format!("{path}: {e}")))?;
+    let body = text.split("-----BEGIN CERTIFICATE-----").nth(1).and_then(|t| t.split("-----END CERTIFICATE-----").next()).ok_or_else(bad)?;
+    let mut der = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for b in body.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=') {
+        let v = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err(bad()),
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            der.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    if der.is_empty() {
+        return Err(bad());
+    }
+    Ok(miknah_chain::nodes::trust(&der)?)
+}

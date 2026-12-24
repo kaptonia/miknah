@@ -8,7 +8,27 @@ Miknah is a desktop client for standing service contracts. A provider and a paye
 
 The client is under development and has not been released. The standard contracts are not deployed on any chain.
 
-This repository currently holds `base/` only: the specification texts, reference implementations, conformance corpora and standard contracts that Miknah is built against.
+This repository holds the client's source and what it is built against: the specification texts, reference implementations, conformance corpora and standard contracts. What works today is the half without a window: the command-line program `miknah`, with a command for each step (drafting, signing an offer, activating, paying, amending, claiming, releasing), which can also serve AI assistants over MCP. The desktop application with a window is still being built.
+
+## What is in this repository
+
+| Path | Contents |
+|---|---|
+| `crates/` | The client's Rust source: implementations of the four document specifications, chain reading and sending, encrypted local storage and the key store, the command line |
+| `vendor/` | Libraries from [Galeed](https://github.com/kaptonia/galeed) and [Zikaron](https://github.com/kaptonia/zikaron), included as they publish them |
+| `tools/` | Small tools for development and testing |
+| `base/` | Specification texts, reference implementations, conformance corpora and standard contracts; see the next section |
+| `CLI-SCHEMA.md` | Every command, flag, exit code and refusal of the command line |
+
+## Building
+
+Rust 1.97.1 is required (see `rust-toolchain.toml`).
+
+```
+cargo build --release -p app --no-default-features --bin miknah
+```
+
+The program is built at `target/release/miknah`; `miknah contract` lists every command.
 
 ## What is in `base/`
 
@@ -28,4 +48,4 @@ Miknah belongs to the same family as [Eravon](https://github.com/kaptonia/eravon
 
 ## License
 
-The specification texts, standard contracts, conformance corpora and reference implementations under `base/`, wherever the copyright in them belongs to Kaptonia, are dedicated to the public domain: the copyright holder, Kaptonia, waives all copyright and related rights in them under CC0 1.0, see [`LICENSE-CC0`](LICENSE-CC0). The waiver applies whatever licence line a file there carries. Third-party material there is not covered and keeps its own licence: `base/contracts/lib/forge-std` (the Foundry test library). Code and documents outside `base/` are under the MIT licence, see [`LICENSE`](LICENSE).
+The specification texts, standard contracts, conformance corpora and reference implementations under `base/`, wherever the copyright in them belongs to Kaptonia, are dedicated to the public domain: the copyright holder, Kaptonia, waives all copyright and related rights in them under CC0 1.0, see [`LICENSE-CC0`](LICENSE-CC0). The waiver applies whatever licence line a file there carries. Third-party material there is not covered and keeps its own licence: `base/contracts/lib/forge-std` (the Foundry test library). Code and documents outside `base/` are under the MIT licence, see [`LICENSE`](LICENSE); the licences of third-party libraries are in [`THIRD-PARTY-LICENSES.txt`](THIRD-PARTY-LICENSES.txt).

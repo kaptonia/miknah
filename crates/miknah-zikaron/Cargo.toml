@@ -1,0 +1,20 @@
+[package]
+name = "miknah-zikaron"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ZIKARON reader: finds this machine's ZIKARON folder as ZIKARON does, lists its disclosure kits from kits/index.json, gives a chosen kit as manifest items and finds each original again; read-only"
+
+[dependencies]
+miknah-evidence = { path = "../miknah-evidence" }
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-os = { path = "../miknah-os" }
+miknah-store = { path = "../miknah-store" }
+
+[[bin]]
+name = "mkz"
+path = "src/bin/mkz.rs"

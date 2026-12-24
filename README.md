@@ -8,7 +8,27 @@ Miknah 是常设服务合同的桌面客户端。服务方与付款方签一份�
 
 客户端还在开发，没有发布过版本；标准合约还没有部署到任何一条链上。
 
-这个仓库现在只有 `base/`：Miknah 所依据的规范文本、参考实现、一致性语料与标准合约。
+这个仓库里是客户端的源码，和它所依据的规范文本、参考实现、一致性语料与标准合约。眼下做成的是不带窗口的一半：命令行程序 `miknah`，起草、签要约、激活、付款、修正案、索赔、放行各步都有对应的命令，也能作为 MCP 服务供 AI 助手调用。带窗口的桌面应用还在做。
+
+## 仓库里有什么
+
+| 路径 | 内容 |
+|---|---|
+| `crates/` | 客户端的 Rust 源码：四部文书规范的实现、读链与发交易、本机加密存储与密钥库、命令行 |
+| `vendor/` | 取自 [Galeed](https://github.com/kaptonia/galeed) 与 [Zikaron](https://github.com/kaptonia/zikaron) 的库，照它们发布的原样收入 |
+| `tools/` | 开发与测试用的小工具 |
+| `base/` | 规范文本、参考实现、一致性语料与标准合约，见下一节 |
+| `CLI-SCHEMA.md` | 命令行的全部命令、参数、退出码与拒绝原因 |
+
+## 怎样编
+
+需要 Rust 1.97.1（见 `rust-toolchain.toml`）。
+
+```
+cargo build --release -p app --no-default-features --bin miknah
+```
+
+编出的程序在 `target/release/miknah`；`miknah contract` 列出全部命令。
 
 ## `base/` 里有什么
 
@@ -28,4 +48,4 @@ Miknah 与 [Eravon](https://github.com/kaptonia/eravon)、[Galeed](https://githu
 
 ## 许可
 
-`base/` 下的规范文本、标准合约、一致性语料与参考实现，凡版权属 Kaptonia 的，由版权人 Kaptonia 以 CC0 1.0 放弃全部著作权及相关权利，归入公有领域，见 [`LICENSE-CC0`](LICENSE-CC0)；各档内若另有许可标注，此项放弃仍然适用。其中的第三方材料不在此列，保留其原有许可：`base/contracts/lib/forge-std`（Foundry 测试库）。`base/` 之外的代码与文档以 MIT 许可，见 [`LICENSE`](LICENSE)。
+`base/` 下的规范文本、标准合约、一致性语料与参考实现，凡版权属 Kaptonia 的，由版权人 Kaptonia 以 CC0 1.0 放弃全部著作权及相关权利，归入公有领域，见 [`LICENSE-CC0`](LICENSE-CC0)；各档内若另有许可标注，此项放弃仍然适用。其中的第三方材料不在此列，保留其原有许可：`base/contracts/lib/forge-std`（Foundry 测试库）。`base/` 之外的代码与文档以 MIT 许可，见 [`LICENSE`](LICENSE)；所用第三方库的许可见 [`THIRD-PARTY-LICENSES.txt`](THIRD-PARTY-LICENSES.txt)。

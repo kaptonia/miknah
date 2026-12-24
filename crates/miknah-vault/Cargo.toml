@@ -1,0 +1,43 @@
+[package]
+name = "miknah-vault"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Key store, passcode and seats: one phrase gives two seats two keys, one place signs, records sealed one by one, whole backup and restore, one writer per data folder"
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-os = { path = "../miknah-os" }
+miknah-store = { path = "../miknah-store" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-seal = { path = "../miknah-seal" }
+miknah-send = { path = "../miknah-send" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-net = { path = "../miknah-net" }
+scrypt = { version = "0.11", default-features = false }
+aes = "0.8"
+ctr = "0.9"
+bip39 = { version = "2", default-features = false, features = ["alloc"] }
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha2 = "0.10"
+k256 = { version = "0.13", default-features = false, features = ["arithmetic"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+hkdf = "0.12"
+
+[features]
+testing = []
+
+[[bin]]
+name = "mks"
+path = "src/bin/mks.rs"
+
+[dev-dependencies]
+miknah-vault = { path = ".", features = ["testing"] }
+miknah-literals = { path = "../miknah-literals", features = ["kill-points"] }
+miknah-terms = { path = "../miknah-terms" }
+serde_json = "1"

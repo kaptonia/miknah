@@ -1,0 +1,21 @@
+[package]
+name = "miknah-evidence"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Evidence manifest access (thin layer over galeed-evidence): turns a folder or a list of items into a manifest, each file under a name of its own; library plus the `mke` command"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+galeed-evidence = { path = "../../vendor/galeed-crates/crates/galeed-evidence" }
+miknah-literals = { path = "../miknah-literals" }
+
+[[bin]]
+name = "mke"
+path = "src/bin/mke.rs"
+
+[dev-dependencies]
+galeed = { path = "../../vendor/galeed-crates/crates/galeed" }
+serde_json = "1"

@@ -1,0 +1,23 @@
+[package]
+name = "miknah-draft"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+miknah-amend = { path = "../miknah-amend" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-roster = { path = "../miknah-roster" }
+miknah-cands = { path = "../miknah-cands" }
+miknah-fundset = { path = "../miknah-fundset" }
+miknah-file = { path = "../miknah-file" }
+miknah-store = { path = "../miknah-store" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-scan = { path = "../miknah-scan" }

@@ -1,0 +1,19 @@
+[package]
+name = "miknah-dossier"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "miknah.dossier/1: the index and the twelve offline steps over one directory; library plus the `mkd` command"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+miknah-amend = { path = "../miknah-amend" }
+
+[[bin]]
+name = "mkd"
+path = "src/bin/mkd.rs"

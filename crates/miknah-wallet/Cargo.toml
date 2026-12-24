@@ -1,0 +1,21 @@
+[package]
+name = "miknah-wallet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah-literals = { path = "../miknah-literals" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-scan = { path = "../miknah-scan" }
+miknah-store = { path = "../miknah-store" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-cli = { path = "../miknah-cli" }
+miknah-send = { path = "../miknah-send" }
+miknah-addrbook = { path = "../miknah-addrbook" }
+miknah-ethbridge = { path = "../miknah-ethbridge" }
+miknah-qr = { path = "../miknah-qr" }

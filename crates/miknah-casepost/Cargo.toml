@@ -1,0 +1,12 @@
+[package]
+name = "miknah-casepost"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-net = { path = "../miknah-net" }
+miknah-os = { path = "../miknah-os" }

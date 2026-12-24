@@ -1,0 +1,20 @@
+[package]
+name = "miknah-roster"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Roster access and the pool: a thin layer over galeed-roster, plus the panel checks, the pool the contract keeps and the place it draws; library plus the `mkj` command"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-literals = { path = "../miknah-literals" }
+galeed-roster = { path = "../../vendor/galeed-crates/crates/galeed-roster" }
+
+[target.'cfg(unix)'.dev-dependencies]
+serde_json = "1"
+
+[[bin]]
+name = "mkj"
+path = "src/bin/mkj.rs"

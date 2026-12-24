@@ -1,0 +1,28 @@
+[package]
+name = "miknah-chain"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-net = { path = "../miknah-net" }
+miknah-os = { path = "../miknah-os" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-seal = { path = "../miknah-seal" }
+zikaron-core = { package = "zikaron", path = "../../vendor/zikaron-crates/crates/zikaron" }
+zikaron-net = { path = "../../vendor/zikaron-crates/crates/zikaron-net" }
+zikaron-anchor = { path = "../../vendor/zikaron-crates/crates/zikaron-anchor" }
+zikaron-send = { path = "../../vendor/zikaron-crates/crates/zikaron-send" }
+
+[[bin]]
+name = "mkc"
+path = "src/bin/mkc.rs"
+
+[dev-dependencies]
+miknah-store = { path = "../miknah-store" }
+fakenode = { path = "../../tools/fakenode" }
+serde_json = "1"

@@ -1,0 +1,19 @@
+[package]
+name = "miknah-seal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-os = { path = "../miknah-os" }
+miknah-literals = { path = "../miknah-literals" }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+hkdf = "0.12"
+hmac = "0.12"
+sha2 = "0.10"
+scrypt = { version = "0.11", default-features = false }
+aes = "0.8"
+ctr = "0.9"

@@ -1,0 +1,127 @@
+use miknah_literals::misuse::Misuse;
+use miknah_literals::units;
+use miknah_terms::u256::U256;
+
+use crate::fault::{Fault, R};
+
+#[derive(Clone, Debug)]
+pub struct Flags {
+    pairs: Vec<(String, String)>,
+}
+
+pub const WAIT: u64 = 60;
+
+pub const CTX_REQUIRED: &[&str] = &["--data", "--now"];
+
+pub fn ctx_musts() -> &'static [&'static str] {
+    CTX_REQUIRED
+}
+
+impl Flags {
+    pub fn read(args: &[String]) -> Result<Flags, Misuse> {
+        Ok(Flags { pairs: miknah_literals::schema::read_pairs(args)? })
+    }
+
+    pub fn pairs(&self) -> &[(String, String)] {
+        &self.pairs
+    }
+
+    pub fn one(&self, k: &str) -> Option<&str> {
+        self.pairs.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str())
+    }
+
+    pub fn many(&self, k: &str) -> Vec<String> {
+        self.pairs.iter().filter(|(a, _)| a == k).map(|(_, v)| v.clone()).collect()
+    }
+
+    pub fn need(&self, k: &str) -> R<&str> {
+        self.one(k).ok_or_else(|| Fault::Arg(format!("要 {k}")))
+    }
+
+    pub fn int(&self, k: &str) -> R<Option<u64>> {
+        self.one(k).map(|v| v.parse().map_err(|_| Fault::Arg(format!("{k} 要是十进制整数")))).transpose()
+    }
+
+    pub fn need_int(&self, k: &str) -> R<u64> {
+        self.int(k)?.ok_or_else(|| Fault::Arg(format!("要 {k}")))
+    }
+
+    pub fn place(&self, k: &str) -> R<Option<u64>> {
+        match self.int(k)? {
+            Some(0) => Err(Fault::Arg(format!("{k} 从 1 起"))),
+            n => Ok(n.map(|n| n - 1)),
+        }
+    }
+
+    pub fn on(&self, k: &str) -> bool {
+        self.one(k) == Some("true")
+    }
+
+    pub fn sends(&self) -> bool {
+        self.on("--send")
+    }
+
+    pub fn wait(&self) -> R<u64> {
+        Ok(self.int("--wait")?.unwrap_or(WAIT))
+    }
+
+    pub fn amount(&self, decimals: impl FnOnce() -> R<u8>) -> R<Option<U256>> {
+        if let Some(raw) = self.one("--amount") {
+            return U256::from_dec(raw).map(Some).ok_or_else(|| Fault::Arg("--amount 要是最小单位的十进制整数".into()));
+        }
+        let Some(text) = self.one("--amount-text") else { return Ok(None) };
+        let raw = units::units_of(text, decimals()?).map_err(|why| Fault::Arg(format!("金额 {text:?} 无效:{why}")))?;
+        U256::from_dec(&raw).map(Some).ok_or_else(|| Fault::Arg("--amount-text 的数超出范围".into()))
+    }
+}
+
+const SWITCHES: [&str; 2] = ["--send", "--auto-resign"];
+
+const ONLY_ON: [&str; 3] = ["--all-due", "--pay-periods", "--units-text"];
+
+fn bad(flag: &str, zh: &'static str, en: &'static str) -> Misuse {
+    Misuse::new(miknah_literals::misuse::Reason::Args, miknah_literals::misuse::Subject::flag(flag), miknah_literals::misuse::Said { zh, en })
+}
+
+fn tabs(name: &str) -> &'static [&'static str] {
+    match name.split_once('-').map(|(_, v)| v) {
+        Some("draft-list") => &["out", "in"],
+        Some("offer-list") => &["active", "done", "out", "in"],
+        _ => &["active", "done"],
+    }
+}
+
+pub fn shape(name: &str, f: &Flags) -> Result<(), Misuse> {
+    miknah_literals::schema::one_value(f.pairs(), |k| crate::verbs_own::many(name, k.trim_start_matches('-')))?;
+    for (k, v) in f.pairs() {
+        if SWITCHES.contains(&k.as_str()) && !matches!(v.as_str(), "true" | "false") {
+            return Err(bad(k, "只收 true 或 false", "takes true or false"));
+        }
+        if ONLY_ON.contains(&k.as_str()) && v != "true" {
+            return Err(bad(k, "只收 true;不要它时不写这一枚", "takes true; leave it out otherwise"));
+        }
+        if k == "--test-mode" && !matches!(v.as_str(), "on" | "off") {
+            return Err(bad(k, "只收 on 或 off", "takes on or off"));
+        }
+        if k == "--tab" && !tabs(name).contains(&v.as_str()) {
+            return Err(bad(k, "不是这张列表的一栏", "is not a tab of this list"));
+        }
+        if k == "--by" && v != "consent" {
+            return Err(bad(k, "只收 consent", "takes consent"));
+        }
+        if matches!(k.as_str(), "--now" | "--chain" | "--wait" | "--period" | "--index" | "--seq" | "--claim" | "--seat" | "--copies" | "--valid-days" | "--expiry" | "--floor-block" | "--gas-limit" | "--max-fee" | "--priority-fee") && v.parse::<u64>().is_err() {
+            return Err(Misuse::not_int(k, v));
+        }
+        if matches!(k.as_str(), "--contract" | "--address" | "--who" | "--token") && !miknah_galeed::hexform::is_hex20(&v.to_ascii_lowercase()) {
+            return Err(bad(k, "不是一个地址", "is not an address"));
+        }
+    }
+    let nodes_given = ["--endpoint", "--table", "--log-index"].iter().any(|k| f.one(k).is_some());
+    if ["contract-list", "offer-list"].iter().any(|v| name.ends_with(v)) && nodes_given && f.one("--chain").is_none() {
+        return Err(bad("--chain", "给了节点时要写明是哪一条链的", "name the chain the nodes given belong to"));
+    }
+    if f.one("--max-fee").is_some() != f.one("--priority-fee").is_some() {
+        return Err(Misuse::both(&["--max-fee", "--priority-fee"], miknah_literals::misuse::Said { zh: "两枚要么同给,要么都不给", en: "give both or neither" }));
+    }
+    Ok(())
+}

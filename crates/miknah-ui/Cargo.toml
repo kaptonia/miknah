@@ -1,0 +1,11 @@
+[package]
+name = "miknah-ui"
+version.workspace = true
+edition = "2024"
+license = "MIT"
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+egui = { version = "0.34", default-features = false }
+miknah-os = { path = "../miknah-os" }

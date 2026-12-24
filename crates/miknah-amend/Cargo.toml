@@ -1,0 +1,18 @@
+[package]
+name = "miknah-amend"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "miknah.amendment/1: the amendment document, its envelope, and the chain with the figures of each link; library plus the `mka` command"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+
+[[bin]]
+name = "mka"
+path = "src/bin/mka.rs"

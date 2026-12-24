@@ -1,0 +1,19 @@
+[package]
+name = "miknah-home"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah-contracts = { path = "../miknah-contracts" }
+miknah-term = { path = "../miknah-term" }
+miknah-watch = { path = "../miknah-watch" }
+miknah-claims = { path = "../miknah-claims" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-store = { path = "../miknah-store" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-terms = { path = "../miknah-terms" }

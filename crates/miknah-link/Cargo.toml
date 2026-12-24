@@ -1,0 +1,17 @@
+[package]
+name = "miknah-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "miknah.link/1: the payload, the receipt, the contract pack, the settlement and release offers, their bindings and their texts; library plus the `mkl` command"
+
+[dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-terms = { path = "../miknah-terms" }
+
+[[bin]]
+name = "mkl"
+path = "src/bin/mkl.rs"

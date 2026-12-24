@@ -1,0 +1,3318 @@
+{
+ "schema": 1,
+ "product": "MIKNAH",
+ "release": "0.1.0",
+ "components": [
+  {
+   "id": "transport",
+   "familyVersion": 18,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 17
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "传输件"
+  },
+  {
+   "id": "node-answer",
+   "familyVersion": 22,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 21
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [
+    "crates/miknah-vault/src/chainx.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/chainx.rs",
+     "name": "a_node_is_said_by_its_kind_without_its_code"
+    }
+   ],
+   "nameZh": "读节点应答与拒因表"
+  },
+  {
+   "id": "log-scan",
+   "familyVersion": 25,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 24
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "扫日志"
+  },
+  {
+   "id": "tx-send",
+   "familyVersion": 32,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 31
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [
+    "crates/miknah-vault/src/chainx.rs",
+    "crates/miknah-vault/src/key.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/chainx.rs",
+     "name": "a_node_is_said_by_its_kind_without_its_code"
+    }
+   ],
+   "nameZh": "发送、nonce、收据、费率与 gas"
+  },
+  {
+   "id": "node-agreement",
+   "familyVersion": 27,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 26
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [
+    "crates/miknah-vault/src/chainx.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/chainx.rs",
+     "name": "a_node_is_said_by_its_kind_without_its_code"
+    }
+   ],
+   "nameZh": "多节点一致与链头"
+  },
+  {
+   "id": "os-platform",
+   "familyVersion": 13,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 12
+   },
+   "home": [
+    "crates/miknah-os/Cargo.toml",
+    "crates/miknah-os/src/lib.rs",
+    "crates/miknah-os/src/msi.rs",
+    "crates/miknah-os/src/proxy.rs",
+    "crates/miknah-os/src/unix.rs",
+    "crates/miknah-os/src/windows.rs",
+    "crates/miknah-os/tests/entropy_said.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_child_never_runs_holding_a_listed_lock"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_folder_is_the_same_however_it_is_spelled"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_is_listed_while_it_is_open"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_let_go_while_a_child_starts_waits_for_the_start"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_name_is_given_by_the_first_way_the_volume_supports"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_wipe_leaves_zeros_where_the_secret_was"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_entry_is_going_when_it_is_not_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_owner_only_file_reads_back_as_one"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "entropy_is_read_and_differs"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "every_error_names_its_interface_and_path_and_keeps_its_kind"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "one_lock_more_than_the_list_holds_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "replace_takes_the_place_whether_or_not_the_target_is_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_data_folder_named_by_the_variable_is_taken_only_whole"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_home_is_the_systems_own_variable_first"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "a_proxy_place_is_read_or_left"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "gnome_settings_are_read_from_the_dconf_database_and_the_keyfile"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "kde_settings_are_read"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_desktop_files_are_read_by_desktop"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_environment_is_read"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_macos_configuration_is_read"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_system_is_read_without_writing"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_terminal_comes_before_the_system_for_the_command_line"
+    },
+    {
+     "path": "crates/miknah-os/src/proxy.rs",
+     "name": "the_windows_forms_are_read"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_command_line_on_the_path_where_it_ships_is_provided"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_made_runnable_runs_for_its_owner_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_others_may_read_is_not_owner_only"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_folder_reached_by_a_link_is_the_same_folder"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_link_to_a_moved_app_is_off_and_made_again"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_place_not_writable_and_no_command_line_are_named"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_window_following_the_system_is_given_no_appearance_and_a_chosen_one_is_pinned"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "an_appimage_is_not_supported"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "each_notice_is_named_once_with_a_method_of_its_own"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "on_and_off_make_and_remove_the_one_link"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_administrator_dialog_is_read_by_what_it_said"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_toolbar_shows_on_the_desktop_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "what_another_install_put_there_is_never_touched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_command_line_in_a_folder_an_install_record_names_is_provided_and_never_switched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_held_past_the_wait_is_refused_as_before"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_waits_out_a_file_held_for_a_moment"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_stand_in_home_keeps_the_app_folder_under_it"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "long_paths_take_the_extended_form"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_access_list_reads_back"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_profile_spelled_otherwise_is_still_the_profile"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_switchs_own_entry_is_never_read_as_provided"
+    },
+    {
+     "path": "crates/miknah-os/tests/entropy_said.rs",
+     "name": "an_entropy_error_names_its_interface_and_source"
+    }
+   ],
+   "nameZh": "平台件"
+  },
+  {
+   "id": "durable-write",
+   "familyVersion": 22,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 21
+   },
+   "home": [
+    "crates/miknah-glue/Cargo.toml",
+    "crates/miknah-glue/src/codes.rs",
+    "crates/miknah-glue/src/landing.rs",
+    "crates/miknah-glue/src/layout.rs",
+    "crates/miknah-glue/src/ledger.rs",
+    "crates/miknah-glue/src/lib.rs",
+    "crates/miknah-glue/src/trace.rs",
+    "crates/miknah-glue/tests/io_said.rs",
+    "crates/miknah-glue/tests/io_said_landing.rs",
+    "crates/miknah-glue/tests/landing_bare.rs",
+    "crates/miknah-glue/tests/landing_file_levels.rs",
+    "crates/miknah-glue/tests/landing_levels.rs",
+    "crates/miknah-glue/tests/storage.rs",
+    "crates/miknah-glue/tests/system_side.rs",
+    "crates/miknah-os/src/lib.rs",
+    "crates/miknah-os/tests/bare_names.rs",
+    "crates/miknah-seal/src/land.rs",
+    "crates/miknah-vault/src/home.rs",
+    "crates/miknah-vault/src/identity.rs",
+    "crates/miknah-vault/src/lang.rs",
+    "crates/miknah-vault/src/local.rs",
+    "crates/miknah-vault/src/machine.rs",
+    "crates/miknah-vault/src/places.rs",
+    "crates/miknah-vault/src/register.rs",
+    "crates/miknah-vault/src/settings.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-glue/tests/io_said.rs",
+     "name": "a_disk_failure_carries_the_systems_words"
+    },
+    {
+     "path": "crates/miknah-glue/tests/io_said_landing.rs",
+     "name": "a_landing_or_a_temporary_write_that_fails_says_the_operation_and_path"
+    },
+    {
+     "path": "crates/miknah-glue/tests/landing_bare.rs",
+     "name": "a_bare_name_lands_in_the_working_directory_and_syncs_it"
+    },
+    {
+     "path": "crates/miknah-glue/tests/landing_bare.rs",
+     "name": "the_child_lands_a_bare_name_where_it_was_started"
+    },
+    {
+     "path": "crates/miknah-glue/tests/landing_file_levels.rs",
+     "name": "a_file_lands_by_each_way_and_a_file_there_is_refused"
+    },
+    {
+     "path": "crates/miknah-glue/tests/landing_levels.rs",
+     "name": "an_empty_file_under_an_entrys_name_is_a_write_in_flight_and_is_taken_over"
+    },
+    {
+     "path": "crates/miknah-glue/tests/landing_levels.rs",
+     "name": "each_way_lands_and_never_replaces"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_copy_of_an_archive_reads_the_same_bytes"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_directory_that_cannot_be_listed_is_named_by_every_reader"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_name_that_is_not_utf8_is_named_not_dropped"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_named_file_is_read_as_it_lies_whatever_its_name"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_path_never_leaves_the_archive"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_symlink_wearing_an_entry_name_is_not_an_entry"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_write_cut_at_any_of_its_three_steps_leaves_a_legal_archive"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "a_write_over_the_cap_is_refused_before_anything_is_written"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "an_abandoned_write_leaves_the_archive_as_it_was"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "an_append_lands_the_bytes_and_leaves_no_residue"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "an_entry_is_owner_only_from_its_temporary_to_its_place"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "an_entry_name_is_sixty_four_lowercase_hex_and_nothing_else"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "an_oversize_file_is_refused_by_the_strict_read_and_disclosed_by_the_lenient_one"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "any_directory_is_a_legal_archive"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "concurrent_appends_of_the_same_name_settle_on_one_answer"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "different_bytes_under_a_taken_name_are_refused_and_change_nothing"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "every_name_falls_into_exactly_one_of_three_classes"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "only_a_regular_file_of_the_exact_tmp_shape_is_ours_to_sweep"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "the_binary_holds_no_verb_that_deletes"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "the_lenient_read_takes_any_directory_and_discloses_every_skip"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "the_same_bytes_twice_is_one_entry_and_no_second_write"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "the_strict_read_is_the_pile_and_refuses_rather_than_shorten"
+    },
+    {
+     "path": "crates/miknah-glue/tests/storage.rs",
+     "name": "the_sweep_takes_only_our_own_exact_shape"
+    },
+    {
+     "path": "crates/miknah-glue/tests/system_side.rs",
+     "name": "a_directory_under_a_system_name_is_not_the_systems"
+    },
+    {
+     "path": "crates/miknah-glue/tests/system_side.rs",
+     "name": "every_other_name_is_refused_as_before"
+    },
+    {
+     "path": "crates/miknah-glue/tests/system_side.rs",
+     "name": "the_systems_files_beside_this_crates_names_are_the_systems"
+    },
+    {
+     "path": "crates/miknah-glue/tests/writer_lock.rs",
+     "name": "a_parent_that_cannot_be_written_still_lets_the_folder_be_locked"
+    },
+    {
+     "path": "crates/miknah-glue/tests/writer_lock.rs",
+     "name": "a_writer_locks_the_folder_itself_and_lays_no_file_inside_or_beside_it"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_child_never_runs_holding_a_listed_lock"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_folder_is_the_same_however_it_is_spelled"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_is_listed_while_it_is_open"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_let_go_while_a_child_starts_waits_for_the_start"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_name_is_given_by_the_first_way_the_volume_supports"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_wipe_leaves_zeros_where_the_secret_was"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_entry_is_going_when_it_is_not_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_owner_only_file_reads_back_as_one"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "entropy_is_read_and_differs"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "every_error_names_its_interface_and_path_and_keeps_its_kind"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "one_lock_more_than_the_list_holds_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "replace_takes_the_place_whether_or_not_the_target_is_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_data_folder_named_by_the_variable_is_taken_only_whole"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_home_is_the_systems_own_variable_first"
+    },
+    {
+     "path": "crates/miknah-os/tests/bare_names.rs",
+     "name": "a_paths_directory_is_its_parent_or_the_working_directory"
+    },
+    {
+     "path": "crates/miknah-os/tests/bare_names.rs",
+     "name": "each_form_lands_and_says_so"
+    },
+    {
+     "path": "crates/miknah-os/tests/bare_names.rs",
+     "name": "each_form_syncs_the_directory_it_landed_in"
+    },
+    {
+     "path": "crates/miknah-os/tests/bare_names.rs",
+     "name": "the_child_writes_its_form_where_it_was_started"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_canonical_path_is_shown_plainly"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_move_is_said_once_per_place_it_came_from"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_recorded_home_follows_the_machine_directory_it_lay_in"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "every_temporary_name_this_product_writes_is_read_as_one"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "a_custom_cell_this_build_cannot_read_is_written_back_whole"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "a_custom_networks_log_index_nodes_are_kept_beside_its_nodes_and_an_old_cell_reads_none"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "a_name_another_identity_holds_is_refused_and_its_own_name_is_kept"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "a_network_cell_this_build_lacks_is_carried"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "delete_is_allowed_only_with_a_backup_or_a_handover"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "each_identity_is_entered_at_the_seat_it_was_left_in"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "registry_refuses_named_columns"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "registry_round_trips_without_key_material"
+    },
+    {
+     "path": "crates/miknah-vault/src/identity.rs",
+     "name": "the_network_cell_reads_into_one_choice"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_known_member_with_a_value_this_version_does_not_know_refuses_the_whole_file"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_proxy_cell_that_is_not_text_is_carried_until_chosen_again"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_outranks_the_desktop_switch_on"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_with_the_desktop_switch_off_is_alone_too"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "both_switches_off_leave_the_command_line_no_way_to_write"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "idle_is_due_at_the_mark_and_not_before"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "rest_keys_are_sealed_settings_carried_whole_and_never_said"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_anchoring_cell_reads_each_form"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_switches_round_trip_in_the_sealed_part_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_plain_file_reads_the_language_and_appearance_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "through_the_desktop_on_and_alone_off_is_the_door"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "unknown_members_and_the_proxy_cell_are_carried"
+    }
+   ],
+   "nameZh": "落盘与读不懂的档"
+  },
+  {
+   "id": "single-writer",
+   "familyVersion": 24,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 23
+   },
+   "home": [
+    "crates/miknah-cli/src/sealed.rs",
+    "crates/miknah-os/src/lib.rs",
+    "crates/miknah-os/src/unix.rs",
+    "crates/miknah-os/src/windows.rs",
+    "crates/miknah-seal/src/writer.rs",
+    "crates/miknah-store/src/lock.rs",
+    "crates/miknah-vault/src/lang.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_child_never_runs_holding_a_listed_lock"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_folder_is_the_same_however_it_is_spelled"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_is_listed_while_it_is_open"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_let_go_while_a_child_starts_waits_for_the_start"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_name_is_given_by_the_first_way_the_volume_supports"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_wipe_leaves_zeros_where_the_secret_was"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_entry_is_going_when_it_is_not_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_owner_only_file_reads_back_as_one"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "entropy_is_read_and_differs"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "every_error_names_its_interface_and_path_and_keeps_its_kind"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "one_lock_more_than_the_list_holds_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "replace_takes_the_place_whether_or_not_the_target_is_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_data_folder_named_by_the_variable_is_taken_only_whole"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_home_is_the_systems_own_variable_first"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_command_line_on_the_path_where_it_ships_is_provided"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_made_runnable_runs_for_its_owner_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_others_may_read_is_not_owner_only"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_folder_reached_by_a_link_is_the_same_folder"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_link_to_a_moved_app_is_off_and_made_again"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_place_not_writable_and_no_command_line_are_named"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_window_following_the_system_is_given_no_appearance_and_a_chosen_one_is_pinned"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "an_appimage_is_not_supported"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "each_notice_is_named_once_with_a_method_of_its_own"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "on_and_off_make_and_remove_the_one_link"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_administrator_dialog_is_read_by_what_it_said"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_toolbar_shows_on_the_desktop_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "what_another_install_put_there_is_never_touched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_command_line_in_a_folder_an_install_record_names_is_provided_and_never_switched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_held_past_the_wait_is_refused_as_before"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_waits_out_a_file_held_for_a_moment"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_stand_in_home_keeps_the_app_folder_under_it"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "long_paths_take_the_extended_form"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_access_list_reads_back"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_profile_spelled_otherwise_is_still_the_profile"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_switchs_own_entry_is_never_read_as_provided"
+    },
+    {
+     "path": "crates/miknah-seal/src/writer.rs",
+     "name": "another_machines_mark_or_one_that_does_not_read_is_no_license"
+    },
+    {
+     "path": "crates/miknah-seal/src/writer.rs",
+     "name": "one_holder_writes_and_a_second_is_told_it_is_busy"
+    }
+   ],
+   "nameZh": "单写者锁与跨机写者标"
+  },
+  {
+   "id": "local-seal",
+   "familyVersion": 14,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 13
+   },
+   "home": [
+    "crates/miknah-glue/src/sealed.rs",
+    "crates/miknah-seal/src/crypto.rs",
+    "crates/miknah-seal/src/envelope.rs",
+    "crates/miknah-seal/src/names.rs",
+    "crates/miknah-vault/src/cryptx.rs",
+    "crates/miknah-vault/src/local.rs",
+    "crates/miknah-vault/src/names.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "bip32_vector_one"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "hkdf_and_xchacha_vectors"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "phrase_round_trip"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "scrypt_rfc_vector"
+    }
+   ],
+   "nameZh": "本机封存档"
+  },
+  {
+   "id": "passcode-gate",
+   "familyVersion": 18,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 17
+   },
+   "home": [
+    "crates/miknah-seal/src/keybox.rs",
+    "crates/miknah-vault/src/keybox.rs"
+   ],
+   "tests": [],
+   "nameZh": "口令门协议"
+  },
+  {
+   "id": "key-file",
+   "familyVersion": 11,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 10
+   },
+   "home": [
+    "crates/miknah-seal/src/crypto.rs",
+    "crates/miknah-seal/src/kdf.rs",
+    "crates/miknah-vault/src/cryptx.rs",
+    "crates/miknah-vault/src/family.rs",
+    "crates/miknah-vault/src/keystore.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "bip32_vector_one"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "hkdf_and_xchacha_vectors"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "phrase_round_trip"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "scrypt_rfc_vector"
+    },
+    {
+     "path": "crates/miknah-vault/src/keystore.rs",
+     "name": "eight_digits_in_a_run_are_weak_and_a_long_mixed_phrase_is_strong"
+    },
+    {
+     "path": "crates/miknah-vault/src/keystore.rs",
+     "name": "ks_fixed_dump"
+    }
+   ],
+   "nameZh": "密钥文件"
+  },
+  {
+   "id": "machine-backup",
+   "familyVersion": 19,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 18
+   },
+   "home": [
+    "crates/miknah-vault/src/backup.rs",
+    "crates/miknah-vault/src/machine.rs",
+    "crates/miknah-vault/src/rekey.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/backup.rs",
+     "name": "a_backup_password_is_judged_in_one_place"
+    },
+    {
+     "path": "crates/miknah-vault/src/backup.rs",
+     "name": "a_member_is_plain_segments_on_every_system"
+    },
+    {
+     "path": "crates/miknah-vault/src/backup.rs",
+     "name": "a_package_carrying_an_index_is_refused"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "bip32_vector_one"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "hkdf_and_xchacha_vectors"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "phrase_round_trip"
+    },
+    {
+     "path": "crates/miknah-vault/src/cryptx.rs",
+     "name": "scrypt_rfc_vector"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_known_member_with_a_value_this_version_does_not_know_refuses_the_whole_file"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_proxy_cell_that_is_not_text_is_carried_until_chosen_again"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_outranks_the_desktop_switch_on"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_with_the_desktop_switch_off_is_alone_too"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "both_switches_off_leave_the_command_line_no_way_to_write"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "idle_is_due_at_the_mark_and_not_before"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "rest_keys_are_sealed_settings_carried_whole_and_never_said"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_anchoring_cell_reads_each_form"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_switches_round_trip_in_the_sealed_part_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_plain_file_reads_the_language_and_appearance_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "through_the_desktop_on_and_alone_off_is_the_door"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "unknown_members_and_the_proxy_cell_are_carried"
+    }
+   ],
+   "nameZh": "整机备份"
+  },
+  {
+   "id": "ui-kit",
+   "familyVersion": 32,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 30
+   },
+   "home": [
+    "crates/miknah-ui/Cargo.toml",
+    "crates/miknah-ui/fonts/Inter-Medium.ttf",
+    "crates/miknah-ui/fonts/Inter-Regular.ttf",
+    "crates/miknah-ui/fonts/Inter-SemiBold.ttf",
+    "crates/miknah-ui/fonts/JetBrainsMono-Bold.ttf",
+    "crates/miknah-ui/fonts/JetBrainsMono-Regular.ttf",
+    "crates/miknah-ui/fonts/NotoSansSC-Regular.otf",
+    "crates/miknah-ui/fonts/OFL-Inter.txt",
+    "crates/miknah-ui/fonts/OFL-JetBrainsMono.txt",
+    "crates/miknah-ui/fonts/OFL-NotoSansSC.txt",
+    "crates/miknah-ui/src/band.rs",
+    "crates/miknah-ui/src/button.rs",
+    "crates/miknah-ui/src/callout.rs",
+    "crates/miknah-ui/src/card.rs",
+    "crates/miknah-ui/src/cells.rs",
+    "crates/miknah-ui/src/compose.rs",
+    "crates/miknah-ui/src/covers.rs",
+    "crates/miknah-ui/src/datepick.rs",
+    "crates/miknah-ui/src/drop.rs",
+    "crates/miknah-ui/src/dropline.rs",
+    "crates/miknah-ui/src/fields.rs",
+    "crates/miknah-ui/src/figcard.rs",
+    "crates/miknah-ui/src/flow.rs",
+    "crates/miknah-ui/src/fold.rs",
+    "crates/miknah-ui/src/fonts.rs",
+    "crates/miknah-ui/src/formparts.rs",
+    "crates/miknah-ui/src/full.rs",
+    "crates/miknah-ui/src/grid.rs",
+    "crates/miknah-ui/src/hand.rs",
+    "crates/miknah-ui/src/headtabs.rs",
+    "crates/miknah-ui/src/icons.rs",
+    "crates/miknah-ui/src/inform.rs",
+    "crates/miknah-ui/src/input.rs",
+    "crates/miknah-ui/src/kv.rs",
+    "crates/miknah-ui/src/lasts.rs",
+    "crates/miknah-ui/src/layer.rs",
+    "crates/miknah-ui/src/lib.rs",
+    "crates/miknah-ui/src/mark.rs",
+    "crates/miknah-ui/src/material.rs",
+    "crates/miknah-ui/src/menu.rs",
+    "crates/miknah-ui/src/motion.rs",
+    "crates/miknah-ui/src/nav.rs",
+    "crates/miknah-ui/src/page.rs",
+    "crates/miknah-ui/src/paint.rs",
+    "crates/miknah-ui/src/palette.rs",
+    "crates/miknah-ui/src/pick.rs",
+    "crates/miknah-ui/src/pin.rs",
+    "crates/miknah-ui/src/probe.rs",
+    "crates/miknah-ui/src/rail.rs",
+    "crates/miknah-ui/src/scroll.rs",
+    "crates/miknah-ui/src/secret.rs",
+    "crates/miknah-ui/src/seg.rs",
+    "crates/miknah-ui/src/sheet.rs",
+    "crates/miknah-ui/src/sheetparts.rs",
+    "crates/miknah-ui/src/skin.rs",
+    "crates/miknah-ui/src/states.rs",
+    "crates/miknah-ui/src/table.rs",
+    "crates/miknah-ui/src/toast.rs",
+    "crates/miknah-ui/src/toggle.rs",
+    "crates/miknah-ui/src/tokens.rs",
+    "crates/miknah-ui/src/toolbar.rs",
+    "crates/miknah-ui/src/width.rs",
+    "crates/miknah-ui/tests/compose.rs",
+    "crates/miknah-ui/tests/controls.rs",
+    "crates/miknah-ui/tests/covers_motion.rs",
+    "crates/miknah-ui/tests/field_reason.rs",
+    "crates/miknah-ui/tests/font_focus.rs",
+    "crates/miknah-ui/tests/hand.rs",
+    "crates/miknah-ui/tests/icon_pairs.rs",
+    "crates/miknah-ui/tests/layers.rs",
+    "crates/miknah-ui/tests/layout_rules.rs",
+    "crates/miknah-ui/tests/menus_hover.rs",
+    "crates/miknah-ui/tests/motion_clock.rs",
+    "crates/miknah-ui/tests/motion_edges.rs",
+    "crates/miknah-ui/tests/motion_frames.rs",
+    "crates/miknah-ui/tests/note_row.rs",
+    "crates/miknah-ui/tests/outside_pages.rs",
+    "crates/miknah-ui/tests/pane_on_top.rs",
+    "crates/miknah-ui/tests/reveal.rs",
+    "crates/miknah-ui/tests/row_geometry.rs",
+    "crates/miknah-ui/tests/rows_structure.rs",
+    "crates/miknah-ui/tests/setting_rows.rs",
+    "crates/miknah-ui/tests/sheet_details.rs",
+    "crates/miknah-ui/tests/size_with_content.rs",
+    "crates/miknah-ui/tests/table_sight.rs",
+    "crates/miknah-ui/tests/toast_wrap.rs",
+    "crates/miknah-ui/tests/whole_rows.rs",
+    "crates/miknah-vault/src/when.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-ui/src/band.rs",
+     "name": "only_the_top_under_a_heading_rule_is_square"
+    },
+    {
+     "path": "crates/miknah-ui/src/card.rs",
+     "name": "the_heads_pill_shows_its_words_whole"
+    },
+    {
+     "path": "crates/miknah-ui/src/covers.rs",
+     "name": "the_glide_runs_from_nothing_to_whole"
+    },
+    {
+     "path": "crates/miknah-ui/src/datepick.rs",
+     "name": "a_bound_takes_the_days_up_to_it"
+    },
+    {
+     "path": "crates/miknah-ui/src/datepick.rs",
+     "name": "calendar_arithmetic"
+    },
+    {
+     "path": "crates/miknah-ui/src/datepick.rs",
+     "name": "calendar_edges"
+    },
+    {
+     "path": "crates/miknah-ui/src/kv.rs",
+     "name": "the_key_column_fits_its_widest_key_between_its_bounds"
+    },
+    {
+     "path": "crates/miknah-ui/src/lasts.rs",
+     "name": "a_number_keeps_its_digits_without_leading_zeros"
+    },
+    {
+     "path": "crates/miknah-ui/src/lasts.rs",
+     "name": "the_parts_add_up_each_to_its_own_most"
+    },
+    {
+     "path": "crates/miknah-ui/src/material.rs",
+     "name": "a_sheets_wash_stops_short"
+    },
+    {
+     "path": "crates/miknah-ui/src/material.rs",
+     "name": "a_solid_key_is_one_opaque_ground"
+    },
+    {
+     "path": "crates/miknah-ui/src/material.rs",
+     "name": "glass_keeps_its_translucency"
+    },
+    {
+     "path": "crates/miknah-ui/src/probe.rs",
+     "name": "a_foot_laid_past_its_row_is_out"
+    },
+    {
+     "path": "crates/miknah-ui/src/table.rs",
+     "name": "narrow_the_free_words_give_way_then_the_body_and_last_what_is_kept"
+    },
+    {
+     "path": "crates/miknah-ui/src/table.rs",
+     "name": "the_type_column_fits_its_widest_tag_between_its_bounds"
+    },
+    {
+     "path": "crates/miknah-ui/src/width.rs",
+     "name": "a_name_is_the_last_part_of_a_path"
+    },
+    {
+     "path": "crates/miknah-ui/src/width.rs",
+     "name": "eliding_by_characters_keeps_both_ends_and_never_splits_a_character"
+    },
+    {
+     "path": "crates/miknah-ui/tests/compose.rs",
+     "name": "a_box_holds_only_what_was_committed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/compose.rs",
+     "name": "a_box_without_the_focus_keeps_its_value_while_another_composes"
+    },
+    {
+     "path": "crates/miknah-ui/tests/compose.rs",
+     "name": "every_text_box_of_the_kit_draws_through_the_one_entrance"
+    },
+    {
+     "path": "crates/miknah-ui/tests/compose.rs",
+     "name": "submitting_or_leaving_mid_composition_keeps_the_letters_out"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_centred_field_draws_its_number_and_its_hint_in_the_middle"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_drop_lands_on_the_zone_under_the_pointer_and_else_on_the_first"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_face_is_found_by_its_full_name"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_new_toast_enters_once_the_one_it_replaces_has_left"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_page_gives_up_itself_to_hand_out_its_one_primary"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_pen_gives_itself_up_to_press_its_one_commit_key"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_scrolling_full_window_column_keeps_its_right_edge_clear_of_the_bar"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_staying_toast_is_reworded_by_its_id_in_place"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "a_toast_is_one_at_a_time_and_a_failing_one_stays_open_with_its_raw_words"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "bytes_are_embedded_only_where_the_closed_table_says_so"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "eliding_never_cuts_a_character_in_half"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "every_glyph_is_drawn_here_inside_its_box"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "every_icon_is_drawn_here_and_none_is_borrowed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "one_key_shape_six_roles"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "only_the_system_taken_faces_have_a_fallback_and_the_strong_face_is_the_simplified_semibold"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "sentences_said_in_one_beat_come_on_screen_in_turn_and_a_later_one_replaces"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_blend_moves_every_role_between_its_two_values"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_corners_are_the_designed_family"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_font_roles_name_their_faces_and_the_cjk_one_is_the_mainland_set"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_parts_draw_and_read_egui_input"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_spacing_and_sizes_are_the_designed_ones"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_timings_are_the_designed_ones"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_two_colour_tables_hold_the_designed_values"
+    },
+    {
+     "path": "crates/miknah-ui/tests/controls.rs",
+     "name": "the_type_scale_is_the_designs"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_chosen_radio_dot_pops"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_cover_fades_in_and_settles_from_1004"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_cover_that_has_gone_leaves_no_copy_over_the_window"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_dot_pops_and_a_refused_row_shakes"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_step_that_becomes_done_pops_and_turns"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "a_steps_card_slides_in_and_the_old_one_leaves_the_other_way"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "the_done_mark_pops_and_draws_its_check"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "the_way_out_fades_in_rising_4"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "the_window_comes_back_from_half_and_0993_over_045"
+    },
+    {
+     "path": "crates/miknah-ui/tests/covers_motion.rs",
+     "name": "the_words_veil_clears_over_03"
+    },
+    {
+     "path": "crates/miknah-ui/tests/field_reason.rs",
+     "name": "a_reason_too_long_stands_whole_under_the_name"
+    },
+    {
+     "path": "crates/miknah-ui/tests/field_reason.rs",
+     "name": "a_row_field_keeps_its_height_and_its_control_its_place_whatever_it_says"
+    },
+    {
+     "path": "crates/miknah-ui/tests/field_reason.rs",
+     "name": "a_stacked_field_keeps_its_height_and_its_control_its_place_whatever_it_says"
+    },
+    {
+     "path": "crates/miknah-ui/tests/field_reason.rs",
+     "name": "an_empty_field_told_wrong_is_framed_red_and_says_nothing"
+    },
+    {
+     "path": "crates/miknah-ui/tests/font_focus.rs",
+     "name": "a_missing_font_role_is_handed_back_by_name"
+    },
+    {
+     "path": "crates/miknah-ui/tests/font_focus.rs",
+     "name": "an_input_box_keeps_focus_when_a_row_comes_or_goes_above_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/font_focus.rs",
+     "name": "twelve_words_typed_one_key_at_a_time_land_like_twelve_words_pasted"
+    },
+    {
+     "path": "crates/miknah-ui/tests/hand.rs",
+     "name": "a_cursor_the_frame_chose_is_kept"
+    },
+    {
+     "path": "crates/miknah-ui/tests/hand.rs",
+     "name": "only_machine_values_carry_a_copy_key"
+    },
+    {
+     "path": "crates/miknah-ui/tests/hand.rs",
+     "name": "the_details_copy_icon_shows_the_hand_and_its_label_does_not"
+    },
+    {
+     "path": "crates/miknah-ui/tests/hand.rs",
+     "name": "whatever_takes_a_click_shows_the_hand_unless_it_only_swallows_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/icon_pairs.rs",
+     "name": "back_and_forward_are_one_shape_mirrored"
+    },
+    {
+     "path": "crates/miknah-ui/tests/icon_pairs.rs",
+     "name": "open_and_shut_are_one_shape_turned"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_banner_wraps_a_long_sentence_and_never_cuts_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_card_opened_inside_an_overlay_stays_above_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_card_with_room_on_neither_side_stays_inside_the_window"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_detail_heads_pills_are_drawn_whole"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_file_name_is_read_with_either_separator"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_floating_card_stays_inside_its_anchors_room"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_hint_too_long_for_its_field_ends_in_an_ellipsis_inside_the_frame"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_hover_tip_does_not_stay_over_a_press"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_key_value_tables_widest_key_stands_whole"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_leaving_layer_fades_every_colour_but_the_placeholder"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_menu_in_a_sheet_closed_by_a_press_outside_works_when_opened_again"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_menu_leaves_back_up_the_way_it_came_down"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_menu_opened_again_halfway_out_comes_back_from_halfway"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_menu_with_no_room_under_its_anchor_opens_above_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_name_that_says_the_sheet_title_again_is_not_drawn"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_notice_in_a_card_or_a_sheet_is_drawn_without_a_box_and_on_a_page_with_one"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_passcode_row_under_a_sheet_takes_no_keys"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_pick_list_and_the_date_card_with_no_room_under_open_above"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_pill_in_a_table_cell_its_own_width_stays_whole"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_pill_in_too_little_room_ends_in_an_ellipsis"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_press_on_a_cover_reaches_nothing_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_press_on_a_sheets_scrim_reaches_nothing_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_press_outside_a_menu_closes_it_and_reaches_nothing_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_press_outside_a_pick_list_reaches_nothing_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_radio_row_not_open_is_drawn_grey_and_takes_no_press"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_row_with_no_line_under_its_title_centres_the_title"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_sheets_pressable_rows_light_one_size_of_block_clear_of_the_lines_between_them"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "a_toast_takes_no_press_beside_it_and_lies_above_a_sheet"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "esc_goes_to_the_overlay_opened_last_whatever_order_they_ask_in"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "every_overlay_area_is_made_in_one_place_without_egui_fade_in"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "every_overlay_is_placed_in_one_place"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "every_row_of_a_menu_lights_one_size_of_block_clear_of_its_lines"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "every_row_of_a_pick_list_lights_one_size_of_block_the_first_under_the_search_field_too"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "one_esc_closes_the_calendar_and_not_the_sheet_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layers.rs",
+     "name": "the_overlay_opened_last_lies_on_top"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "a_cell_keeps_its_id_whatever_was_laid_before_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "a_fields_name_stands_over_its_control_by_the_one_measure"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "a_nested_area_at_its_end_keeps_the_wheel_and_the_page_stays"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "a_nested_area_under_another_layer_keeps_nothing_of_its_wheel"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "a_nested_area_with_nothing_more_to_show_lets_the_wheel_reach_the_page"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "every_scroll_area_goes_in_through_scroll"
+    },
+    {
+     "path": "crates/miknah-ui/tests/layout_rules.rs",
+     "name": "no_widget_opens_a_row_in_the_layout_it_was_handed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/menus_hover.rs",
+     "name": "a_pill_cut_short_shows_its_whole_words_on_hover"
+    },
+    {
+     "path": "crates/miknah-ui/tests/menus_hover.rs",
+     "name": "a_table_tag_past_its_cap_is_elided_and_whole_on_hover"
+    },
+    {
+     "path": "crates/miknah-ui/tests/menus_hover.rs",
+     "name": "esc_closes_an_open_key_menu"
+    },
+    {
+     "path": "crates/miknah-ui/tests/menus_hover.rs",
+     "name": "pressing_the_menus_own_key_while_it_is_open_closes_it_and_it_stays_closed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_clock.rs",
+     "name": "a_frame_nothing_moving_asked_for_teaches_it_no_refresh"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_clock.rs",
+     "name": "a_run_of_close_frames_does_not_lock_the_refresh_short"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_clock.rs",
+     "name": "after_a_rest_or_a_stall_it_is_the_time"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_clock.rs",
+     "name": "uneven_frames_step_evenly"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_card_that_changes_width_puts_its_rows_at_once"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_pill_that_changes_state_crosses_in_place"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_row_that_comes_opens_in_place_and_the_rows_below_slide_one_way"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_row_that_goes_closes_where_it_was_and_the_rows_below_slide_up"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_run_turned_midway_goes_on_from_its_place_and_speed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "a_run_turned_twice_in_one_frame_stays_between_its_ends"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "under_reduced_motion_a_fold_opens_at_once_and_its_rows_fade"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "under_reduced_motion_a_sheet_opens_at_its_size_and_fades"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_edges.rs",
+     "name": "under_reduced_motion_rows_arrive_at_once_and_still_fade"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_centred_columns_head_and_cells_share_one_middle_line"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_floating_card_stays_with_its_anchor_while_the_page_scrolls"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_fold_opened_low_takes_the_page_along"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_folds_height_falls_to_its_head_with_no_step_at_the_end"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_list_lights_the_one_row_under_the_pointer"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_long_action_keeps_its_width"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_page_grown_shorter_is_placed_by_its_new_height_in_that_frame"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_scrolling_list_lights_no_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "a_sheet_follows_its_content_in_height"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "changed_words_cross_fade_in_place"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "momentum_scrolling_lights_no_row_until_it_stands_still"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "rows_below_a_row_that_leaves_move_up_in_one_run"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "the_calendar_goes_up_and_down_its_three_levels"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "the_knob_stretches_then_settles_round"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "the_pointer_on_the_line_between_two_rows_lights_one"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "the_rail_foot_items_are_its_items"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "the_thumb_stretches_on_its_way_and_lands_at_its_size"
+    },
+    {
+     "path": "crates/miknah-ui/tests/motion_frames.rs",
+     "name": "under_reduced_motion_the_thumb_arrives_at_once"
+    },
+    {
+     "path": "crates/miknah-ui/tests/note_row.rs",
+     "name": "a_note_sits_in_the_middle_of_its_cell_in_a_card_and_in_a_sheet_as_large_as_a_title_and_grey"
+    },
+    {
+     "path": "crates/miknah-ui/tests/note_row.rs",
+     "name": "a_note_that_wraps_keeps_as_much_room_over_it_as_under_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/outside_pages.rs",
+     "name": "a_segment_picked_on_its_page_keeps_the_page"
+    },
+    {
+     "path": "crates/miknah-ui/tests/outside_pages.rs",
+     "name": "an_outside_page_table_is_drawn_moved_through_and_backed_out_of_by_the_same_shell"
+    },
+    {
+     "path": "crates/miknah-ui/tests/outside_pages.rs",
+     "name": "the_shell_names_no_page"
+    },
+    {
+     "path": "crates/miknah-ui/tests/pane_on_top.rs",
+     "name": "a_row_lights_under_the_pointer_in_the_step_card"
+    },
+    {
+     "path": "crates/miknah-ui/tests/pane_on_top.rs",
+     "name": "the_covers_column_beside_the_card_stays_on_top"
+    },
+    {
+     "path": "crates/miknah-ui/tests/pane_on_top.rs",
+     "name": "the_kit_passcode_row_takes_keys_in_the_step_card"
+    },
+    {
+     "path": "crates/miknah-ui/tests/pane_on_top.rs",
+     "name": "the_light_follows_the_pointer_in_the_step_card"
+    },
+    {
+     "path": "crates/miknah-ui/tests/pane_on_top.rs",
+     "name": "the_wizards_sheet_passcode_cells_take_keys_in_the_step_card"
+    },
+    {
+     "path": "crates/miknah-ui/tests/reveal.rs",
+     "name": "a_drop_down_near_the_foot_takes_the_page_along"
+    },
+    {
+     "path": "crates/miknah-ui/tests/reveal.rs",
+     "name": "a_fold_in_a_card_is_brought_into_view_as_it_opens"
+    },
+    {
+     "path": "crates/miknah-ui/tests/reveal.rs",
+     "name": "a_fold_of_its_own_is_brought_into_view_as_it_opens"
+    },
+    {
+     "path": "crates/miknah-ui/tests/reveal.rs",
+     "name": "a_fold_opened_over_a_bottom_bar_ends_above_the_bar"
+    },
+    {
+     "path": "crates/miknah-ui/tests/reveal.rs",
+     "name": "a_row_that_comes_while_the_window_scrolls_on_its_own_still_opens_in"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_file_row_in_a_narrow_form_says_its_whole_head_and_cuts_the_file_name"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_fold_lights_no_block"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_form_rows_words_take_their_width_before_its_trail"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_lit_block_keeps_the_gap_to_the_card_and_meets_the_lines"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_lit_blocks_edge_lies_under_the_line_it_meets"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_menu_rows_lit_block_is_where_it_takes_the_pointer"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_reading_line_in_a_row_sits_on_the_keys_middle_line"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_small_inputs_figures_start_where_its_hint_starts"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_tables_lit_row_is_square_only_under_its_head_rule"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "a_value_with_line_breaks_is_drawn_a_line_each_whatever_its_kind"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "chosen_rows_that_touch_are_one_block"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "each_face_of_an_amount_shows_it_whole_on_hover_where_it_is_cut"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "every_widget_that_stands_in_rows_sits_on_the_rows_middle_line"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "two_lines_in_a_row_as_tall_as_they_are_sit_on_the_keys_middle_line"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "under_a_scaled_layer_the_row_drawn_under_the_pointer_is_the_one_lit"
+    },
+    {
+     "path": "crates/miknah-ui/tests/row_geometry.rs",
+     "name": "what_follows_a_small_or_a_joined_field_starts_outside_its_box"
+    },
+    {
+     "path": "crates/miknah-ui/tests/rows_structure.rs",
+     "name": "a_key_in_a_row_is_in_its_row_and_a_loose_key_is_told"
+    },
+    {
+     "path": "crates/miknah-ui/tests/setting_rows.rs",
+     "name": "a_length_setting_saves_its_parts_total_on_enter"
+    },
+    {
+     "path": "crates/miknah-ui/tests/setting_rows.rs",
+     "name": "a_row_that_opens_opens_from_its_value_words_and_a_plain_value_stays_selectable"
+    },
+    {
+     "path": "crates/miknah-ui/tests/setting_rows.rs",
+     "name": "a_setting_saves_on_enter_says_saved_and_says_why_it_will_not"
+    },
+    {
+     "path": "crates/miknah-ui/tests/setting_rows.rs",
+     "name": "a_status_with_a_small_line_keeps_both_lines_inside_its_row_and_a_one_line_row_keeps_its_height"
+    },
+    {
+     "path": "crates/miknah-ui/tests/setting_rows.rs",
+     "name": "the_words_beside_a_setting_box_stand_off_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_fold_row_ending_a_page_form_card_stands_off_its_keys_as_a_field_does"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_fold_row_ending_the_body_stands_off_the_keys_as_a_field_does"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_foot_laid_past_its_row_is_said"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_pass_drawn_by_nobody_does_not_bring_the_sheet_again"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_scroll_bar_shows_only_when_the_body_does_not_fit"
+    },
+    {
+     "path": "crates/miknah-ui/tests/sheet_details.rs",
+     "name": "a_sheet_widens_to_the_keys_it_lays"
+    },
+    {
+     "path": "crates/miknah-ui/tests/size_with_content.rs",
+     "name": "a_block_around_an_easing_block_moves_with_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/size_with_content.rs",
+     "name": "a_folds_rows_give_up_their_height_as_they_fade"
+    },
+    {
+     "path": "crates/miknah-ui/tests/size_with_content.rs",
+     "name": "a_key_is_as_wide_as_what_it_says_now"
+    },
+    {
+     "path": "crates/miknah-ui/tests/size_with_content.rs",
+     "name": "new_content_is_first_seen_at_its_own_size"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "a_head_that_sorts_answers_its_press"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "a_key_in_a_row_is_its_own_press_and_a_two_line_name_makes_the_rows_sixty_high"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "a_table_kept_whole_scrolls_sideways_where_its_columns_are_wider_than_its_room"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "narrow_a_span_of_dates_is_kept_whole_and_the_words_give_way"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "the_columns_are_measured_once_per_generation_of_the_data"
+    },
+    {
+     "path": "crates/miknah-ui/tests/table_sight.rs",
+     "name": "the_rows_a_frame_asks_for_go_with_the_rows_in_sight_not_with_how_many_there_are"
+    },
+    {
+     "path": "crates/miknah-ui/tests/toast_wrap.rs",
+     "name": "an_english_toast_breaks_between_words_and_a_chinese_one_anywhere"
+    },
+    {
+     "path": "crates/miknah-ui/tests/toast_wrap.rs",
+     "name": "an_english_value_breaks_between_words_and_a_chinese_one_anywhere"
+    },
+    {
+     "path": "crates/miknah-ui/tests/toast_wrap.rs",
+     "name": "opening_a_toasts_details_moves_none_of_its_keys"
+    },
+    {
+     "path": "crates/miknah-ui/tests/whole_rows.rs",
+     "name": "a_value_shown_whole_fills_each_line"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "a_date_range_holds_both_ends_and_drops_the_unanchored"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "days_from_civil_inverts_civil"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "posix_rules_give_daylight_offsets_on_both_hemispheres"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "the_default_zone_is_the_systems_and_a_chosen_utc_stays"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "the_switch_happens_at_the_named_local_second"
+    },
+    {
+     "path": "crates/miknah-vault/src/when.rs",
+     "name": "utc_moment_has_no_t_and_keeps_seconds"
+    }
+   ],
+   "nameZh": "界面件库与窗壳"
+  },
+  {
+   "id": "bilingual-table",
+   "familyVersion": 24,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 23
+   },
+   "home": [
+    "crates/miknah-vault/src/lang.rs"
+   ],
+   "tests": [],
+   "nameZh": "两语文案表与检查"
+  },
+  {
+   "id": "app-skeleton",
+   "familyVersion": 26,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 25
+   },
+   "home": [
+    ".cargo/config.toml",
+    "crates/miknah-chain/tests/anchoring.rs",
+    "crates/miknah-cli/src/lib.rs",
+    "crates/miknah-glue/src/trace.rs",
+    "crates/miknah-vault/src/fault.rs",
+    "crates/miknah-vault/src/feature.rs",
+    "crates/miknah-vault/src/home.rs",
+    "crates/miknah-vault/src/local.rs",
+    "crates/miknah-vault/src/trace.rs",
+    "crates/miknah/src/trace.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "a_broadcast_transaction_keeps_its_hash_even_when_the_endpoint_goes_quiet"
+    },
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "a_reading_stands_only_when_the_endpoints_agree"
+    },
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "a_value_keeps_the_bytes_it_was_written_as"
+    },
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "an_incomplete_receipt_is_an_answer_so_the_deadline_says_not_yet"
+    },
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "one_endpoint_on_one_chain_is_a_single_source_however_many_rounds_ran"
+    },
+    {
+     "path": "crates/miknah-chain/tests/anchoring.rs",
+     "name": "the_transport_reader_takes_what_the_law_does_not"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "a_node_reached_that_refused_is_never_said_unreachable"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "every_refusal_whose_next_step_points_to_the_nodes_words_shows_them"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "the_details_shown_carry_values_never_codes"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_canonical_path_is_shown_plainly"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_move_is_said_once_per_place_it_came_from"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_recorded_home_follows_the_machine_directory_it_lay_in"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "every_temporary_name_this_product_writes_is_read_as_one"
+    }
+   ],
+   "nameZh": "应用骨架"
+  },
+  {
+   "id": "cli-skeleton",
+   "familyVersion": 26,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 25
+   },
+   "home": [
+    "crates/app/src/bin/miknah.rs",
+    "crates/miknah-cli/Cargo.toml",
+    "crates/miknah-cli/src/args.rs",
+    "crates/miknah-cli/src/codes.rs",
+    "crates/miknah-cli/src/lib.rs",
+    "crates/miknah-cli/src/mcp.rs",
+    "crates/miknah-cli/src/out.rs",
+    "crates/miknah-cli/src/verbs.rs",
+    "crates/miknah-cli/tests/mcp_engine.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-cli/src/out.rs",
+     "name": "a_shell_answer_says_ok_from_its_exit_and_nothing_given_overrides_it"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "a_refused_token_is_named_where_it_stands"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "a_row_of_the_desktops_verbs_can_be_offered_as_a_read_through_the_desktop"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "the_tools_are_read_off_the_verb_table_and_the_table_handed_in"
+    }
+   ],
+   "nameZh": "命令行骨架与契约自答"
+  },
+  {
+   "id": "packaging-release",
+   "familyVersion": 10,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 8
+   },
+   "home": [
+    "crates/miknah-os/src/version.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-os/src/version.rs",
+     "name": "a_release_says_three_numbers_and_a_small_version_four"
+    },
+    {
+     "path": "crates/miknah-os/src/version.rs",
+     "name": "the_small_number_is_read_with_or_without_its_line_end"
+    }
+   ],
+   "nameZh": "打包与发布"
+  },
+  {
+   "id": "ci-toolchain",
+   "familyVersion": 9,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 8
+   },
+   "home": [
+    ".github/workflows/test.yml",
+    "Cargo.toml",
+    "rust-toolchain.toml"
+   ],
+   "tests": [],
+   "nameZh": "CI 与工具链"
+  },
+  {
+   "id": "family-literals",
+   "familyVersion": 11,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 10
+   },
+   "home": [
+    "crates/miknah-vault/src/keybox.rs"
+   ],
+   "tests": [],
+   "nameZh": "家族字面登记"
+  },
+  {
+   "id": "structure-pins",
+   "familyVersion": 21,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 20
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "结构测试钉与秘密落盘检查"
+  },
+  {
+   "id": "cli-desktop",
+   "familyVersion": 31,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 30
+   },
+   "home": [
+    "crates/miknah-cli/src/args.rs",
+    "crates/miknah-cli/src/codes.rs",
+    "crates/miknah-cli/src/desk.rs",
+    "crates/miknah-cli/src/door.rs",
+    "crates/miknah-cli/src/named.rs",
+    "crates/miknah-cli/src/out.rs",
+    "crates/miknah-cli/src/sealed.rs",
+    "crates/miknah-cli/src/verbs.rs",
+    "crates/miknah-os/src/cli_path.rs",
+    "crates/miknah-os/src/door.rs",
+    "crates/miknah-os/src/lib.rs",
+    "crates/miknah-os/src/machine.rs",
+    "crates/miknah-os/src/unix.rs",
+    "crates/miknah-os/src/windows.rs",
+    "crates/miknah-seal/src/machine.rs",
+    "crates/miknah-vault/src/fault.rs",
+    "crates/miknah-vault/src/home.rs",
+    "crates/miknah-vault/src/lang.rs",
+    "crates/miknah-vault/src/machine.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-cli/src/door.rs",
+     "name": "a_door_is_named_by_its_places_as_the_system_resolves_them"
+    },
+    {
+     "path": "crates/miknah-cli/src/door.rs",
+     "name": "a_frame_reads_whole_or_not_at_all"
+    },
+    {
+     "path": "crates/miknah-cli/src/door.rs",
+     "name": "requests_and_replies_read_back_as_written"
+    },
+    {
+     "path": "crates/miknah-os/src/cli_path.rs",
+     "name": "a_program_is_installed_where_an_install_record_names_its_folder"
+    },
+    {
+     "path": "crates/miknah-os/src/cli_path.rs",
+     "name": "the_installer_provides_the_command_line_only_where_it_wrote_its_folder_into_its_own_path"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_client_gone_before_it_is_judged"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_client_in_the_doorway_when_it_closes_is_not_served"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_closed_door_opens_again_at_the_same_place"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_conversation_under_way_finishes_after_the_door_closes"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_door_carries_bytes_both_ways_and_closes"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_door_left_behind_is_replaced_and_an_open_one_is_not"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_place_too_long_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_read_waits_no_longer_than_its_deadline"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_waiting_door_wakes_on_its_close_with_its_place_gone"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "a_write_waits_no_longer_than_its_deadline"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "another_user_is_refused_both_ways"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "closing_twice_does_nothing_more"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "once_closed_nobody_reaches_the_door"
+    },
+    {
+     "path": "crates/miknah-os/src/door.rs",
+     "name": "the_door_is_its_owners_only"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_child_never_runs_holding_a_listed_lock"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_folder_is_the_same_however_it_is_spelled"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_is_listed_while_it_is_open"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_lock_let_go_while_a_child_starts_waits_for_the_start"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_name_is_given_by_the_first_way_the_volume_supports"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "a_wipe_leaves_zeros_where_the_secret_was"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_entry_is_going_when_it_is_not_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "an_owner_only_file_reads_back_as_one"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "entropy_is_read_and_differs"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "every_error_names_its_interface_and_path_and_keeps_its_kind"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "one_lock_more_than_the_list_holds_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "replace_takes_the_place_whether_or_not_the_target_is_there"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_data_folder_named_by_the_variable_is_taken_only_whole"
+    },
+    {
+     "path": "crates/miknah-os/src/lib.rs",
+     "name": "the_home_is_the_systems_own_variable_first"
+    },
+    {
+     "path": "crates/miknah-os/src/machine.rs",
+     "name": "a_machine_directory_inside_the_folder_is_kept_relative_and_follows_a_copied_home"
+    },
+    {
+     "path": "crates/miknah-os/src/machine.rs",
+     "name": "a_pointer_is_settled_to_its_one_form_and_never_laid"
+    },
+    {
+     "path": "crates/miknah-os/src/machine.rs",
+     "name": "the_machine_directory_is_read_level_by_level"
+    },
+    {
+     "path": "crates/miknah-os/src/machine.rs",
+     "name": "with_no_pointer_the_machine_directory_is_the_one_the_product_answers"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_command_line_on_the_path_where_it_ships_is_provided"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_made_runnable_runs_for_its_owner_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_file_others_may_read_is_not_owner_only"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_folder_reached_by_a_link_is_the_same_folder"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_link_to_a_moved_app_is_off_and_made_again"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_place_not_writable_and_no_command_line_are_named"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "a_window_following_the_system_is_given_no_appearance_and_a_chosen_one_is_pinned"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "an_appimage_is_not_supported"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "each_notice_is_named_once_with_a_method_of_its_own"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "on_and_off_make_and_remove_the_one_link"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_administrator_dialog_is_read_by_what_it_said"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "the_toolbar_shows_on_the_desktop_alone"
+    },
+    {
+     "path": "crates/miknah-os/src/unix.rs",
+     "name": "what_another_install_put_there_is_never_touched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_command_line_in_a_folder_an_install_record_names_is_provided_and_never_switched"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_held_past_the_wait_is_refused_as_before"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_move_waits_out_a_file_held_for_a_moment"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "a_stand_in_home_keeps_the_app_folder_under_it"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "long_paths_take_the_extended_form"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_access_list_reads_back"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_profile_spelled_otherwise_is_still_the_profile"
+    },
+    {
+     "path": "crates/miknah-os/src/windows.rs",
+     "name": "the_switchs_own_entry_is_never_read_as_provided"
+    },
+    {
+     "path": "crates/miknah-seal/src/machine.rs",
+     "name": "the_switch_sends_what_there_is_or_leaves_it"
+    },
+    {
+     "path": "crates/miknah-seal/src/machine.rs",
+     "name": "the_three_read_as_the_desktop_writes_them"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "a_node_reached_that_refused_is_never_said_unreachable"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "every_refusal_whose_next_step_points_to_the_nodes_words_shows_them"
+    },
+    {
+     "path": "crates/miknah-vault/src/fault.rs",
+     "name": "the_details_shown_carry_values_never_codes"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_canonical_path_is_shown_plainly"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_move_is_said_once_per_place_it_came_from"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "a_recorded_home_follows_the_machine_directory_it_lay_in"
+    },
+    {
+     "path": "crates/miknah-vault/src/home.rs",
+     "name": "every_temporary_name_this_product_writes_is_read_as_one"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_known_member_with_a_value_this_version_does_not_know_refuses_the_whole_file"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "a_proxy_cell_that_is_not_text_is_carried_until_chosen_again"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_outranks_the_desktop_switch_on"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "alone_on_with_the_desktop_switch_off_is_alone_too"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "both_switches_off_leave_the_command_line_no_way_to_write"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "idle_is_due_at_the_mark_and_not_before"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "rest_keys_are_sealed_settings_carried_whole_and_never_said"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_anchoring_cell_reads_each_form"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_command_line_switches_round_trip_in_the_sealed_part_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "the_plain_file_reads_the_language_and_appearance_only"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "through_the_desktop_on_and_alone_off_is_the_door"
+    },
+    {
+     "path": "crates/miknah-vault/src/machine.rs",
+     "name": "unknown_members_and_the_proxy_cell_are_carried"
+    }
+   ],
+   "nameZh": "命令行经桌面同源"
+  },
+  {
+   "id": "qr-code",
+   "familyVersion": 4,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 3
+   },
+   "home": [
+    "crates/miknah-qr/src/lib.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-qr/src/lib.rs",
+     "name": "every_version_reads_back_at_both_its_ends"
+    },
+    {
+     "path": "crates/miknah-qr/src/lib.rs",
+     "name": "the_mask_taken_scores_lowest_and_every_mask_reads_back"
+    },
+    {
+     "path": "crates/miknah-qr/src/lib.rs",
+     "name": "the_penalty_is_the_standards_four_rules"
+    },
+    {
+     "path": "crates/miknah-qr/src/lib.rs",
+     "name": "what_does_not_read_is_named"
+    }
+   ],
+   "nameZh": "二维码出码与回读自测"
+  },
+  {
+   "id": "sealed-layer",
+   "familyVersion": 15,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 14
+   },
+   "home": [
+    "crates/miknah-cli/src/sealed.rs",
+    "crates/miknah-seal/Cargo.toml",
+    "crates/miknah-seal/src/credential.rs",
+    "crates/miknah-seal/src/ground.rs",
+    "crates/miknah-seal/src/identities.rs",
+    "crates/miknah-seal/src/lib.rs",
+    "crates/miknah-seal/src/machine.rs",
+    "crates/miknah-seal/src/places.rs",
+    "crates/miknah-seal/src/trouble.rs",
+    "crates/miknah-seal/src/writer.rs",
+    "crates/miknah-seal/tests/closure.rs",
+    "crates/miknah-vault/src/keybox.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_key_never_added_deleted_or_not_in_its_form_opens_nothing_by_one_name"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_note_is_one_short_line_and_the_keys_are_bounded"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_reader_meanwhile_reads_a_whole_record"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_record_is_three_members_owner_only_and_holds_no_key"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_record_not_in_its_shape_is_refused_and_removed"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "a_record_that_never_expires_opens_at_any_time"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "deleting_one_key_leaves_the_other"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "one_key_opens_wherever_it_is_brought"
+    },
+    {
+     "path": "crates/miknah-seal/src/credential.rs",
+     "name": "the_record_is_judged_in_one_order"
+    },
+    {
+     "path": "crates/miknah-seal/src/ground.rs",
+     "name": "a_file_without_log_index_nodes_reads_them_as_none_and_writes_back_the_same_bytes"
+    },
+    {
+     "path": "crates/miknah-seal/src/ground.rs",
+     "name": "an_old_file_reads_as_one_record_a_chain"
+    },
+    {
+     "path": "crates/miknah-seal/src/ground.rs",
+     "name": "the_log_index_nodes_of_a_chain_read_back_apart_from_its_public_nodes"
+    },
+    {
+     "path": "crates/miknah-seal/src/ground.rs",
+     "name": "the_new_form_reads_back_what_it_wrote_and_keeps_one_record_a_chain"
+    },
+    {
+     "path": "crates/miknah-seal/src/identities.rs",
+     "name": "a_row_made_for_a_reroot_names_its_old_root"
+    },
+    {
+     "path": "crates/miknah-seal/src/identities.rs",
+     "name": "a_seat_names_its_next_and_former_keys"
+    },
+    {
+     "path": "crates/miknah-seal/src/identities.rs",
+     "name": "a_seat_names_its_root_generation_and_key_in_office"
+    },
+    {
+     "path": "crates/miknah-seal/src/machine.rs",
+     "name": "the_switch_sends_what_there_is_or_leaves_it"
+    },
+    {
+     "path": "crates/miknah-seal/src/machine.rs",
+     "name": "the_three_read_as_the_desktop_writes_them"
+    },
+    {
+     "path": "crates/miknah-seal/src/trouble.rs",
+     "name": "a_missing_path_below_a_file_is_not_a_folder"
+    },
+    {
+     "path": "crates/miknah-seal/src/writer.rs",
+     "name": "another_machines_mark_or_one_that_does_not_read_is_no_license"
+    },
+    {
+     "path": "crates/miknah-seal/src/writer.rs",
+     "name": "one_holder_writes_and_a_second_is_told_it_is_busy"
+    },
+    {
+     "path": "crates/miknah-seal/tests/closure.rs",
+     "name": "the_sealed_layers_closure_holds_no_window"
+    },
+    {
+     "path": "crates/miknah-seal/tests/closure.rs",
+     "name": "the_sealed_layers_third_party_crates_are_the_closed_seven"
+    }
+   ],
+   "nameZh": "封存层(桌面与命令行同一实现)"
+  },
+  {
+   "id": "md-editor",
+   "familyVersion": 6,
+   "origin": {
+    "by": "GALEED",
+    "from": "ERAVON",
+    "previous": 5
+   },
+   "home": [
+    "crates/miknah-ui/src/mdedit.rs",
+    "crates/miknah-ui/tests/own_layout_rules.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "a_frame_paints_the_text_as_it_was_written_again"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "a_tool_across_lines_or_prefixes_formats_each_line_and_hides_every_marker"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "a_tool_with_nothing_selected_takes_the_word_and_leaves_no_empty_pair"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "command_b_and_i_format_the_selection_and_type_nothing"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "line_tools_mark_and_unmark_every_touched_line"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "markers_are_hidden_and_what_they_enclose_is_formatted"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "seen_text_that_looks_like_a_prefix_or_a_list_stays_text"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "styles_combine_and_come_off_one_at_a_time"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "typing_and_deleting_edit_what_is_seen"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "words_still_composing_never_reach_the_text"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "wrapping_twice_takes_the_format_off"
+    },
+    {
+     "path": "crates/miknah-ui/src/mdedit.rs",
+     "name": "written_lines_read_back_as_they_were"
+    },
+    {
+     "path": "crates/miknah-ui/tests/own_layout_rules.rs",
+     "name": "an_editor_not_focused_leaves_the_wheel_to_the_page"
+    },
+    {
+     "path": "crates/miknah-ui/tests/own_layout_rules.rs",
+     "name": "every_scroll_area_of_the_own_widgets_goes_in_through_scroll"
+    },
+    {
+     "path": "crates/miknah-ui/tests/own_layout_rules.rs",
+     "name": "no_own_widget_opens_a_row_in_the_layout_it_was_handed"
+    },
+    {
+     "path": "crates/miknah-ui/tests/own_layout_rules.rs",
+     "name": "the_tool_row_stays_inside_its_region_at_any_width"
+    }
+   ],
+   "nameZh": "Markdown 正文编辑器与排版读块"
+  },
+  {
+   "id": "one-file",
+   "familyVersion": 7,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 6
+   },
+   "home": [
+    "crates/miknah-glue/src/container.rs",
+    "crates/miknah-glue/src/names.rs",
+    "crates/miknah-glue/src/onefile.rs",
+    "crates/miknah-glue/src/read.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-glue/src/onefile.rs",
+     "name": "a_set_lays_out_the_same_whatever_order_it_comes_in_and_reads_back_whole"
+    },
+    {
+     "path": "crates/miknah-glue/src/onefile.rs",
+     "name": "a_stream_is_read_item_by_item_without_a_bound_and_an_unread_rest_is_skipped"
+    },
+    {
+     "path": "crates/miknah-glue/src/onefile.rs",
+     "name": "each_bad_form_is_named"
+    },
+    {
+     "path": "crates/miknah-glue/src/onefile.rs",
+     "name": "the_writer_refuses_a_name_out_of_shape_or_order_before_writing_it"
+    }
+   ],
+   "nameZh": "单文件容器"
+  },
+  {
+   "id": "face-core",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [
+    "crates/miknah-face/Cargo.toml",
+    "crates/miknah-face/src/bin/mkf.rs",
+    "crates/miknah-face/src/carried.rs",
+    "crates/miknah-face/src/consent.rs",
+    "crates/miknah-face/src/input.rs",
+    "crates/miknah-face/src/lib.rs",
+    "crates/miknah-face/src/names.rs",
+    "crates/miknah-face/src/reading.rs",
+    "crates/miknah-face/src/shapes.rs",
+    "crates/miknah-face/tests/mkf_edges.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "a_character_device_is_read_to_its_end"
+    },
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "a_named_pipe_is_misuse_and_never_blocks"
+    },
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "an_argument_that_is_not_utf8_is_a_bad_argument"
+    },
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "the_first_barred_value_is_named"
+    },
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "the_signer_s_consent_holds_under_its_root_alone"
+    },
+    {
+     "path": "crates/miknah-face/tests/mkf_edges.rs",
+     "name": "the_sixteen_mebibyte_bound"
+    }
+   ],
+   "nameZh": "面法核"
+  },
+  {
+   "id": "face-glue",
+   "familyVersion": 7,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 6
+   },
+   "home": [
+    "crates/miknah-glue/src/face.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-glue/src/face.rs",
+     "name": "a_consent_text_reads_back_and_holds_under_its_root_alone"
+    }
+   ],
+   "nameZh": "面法粘合件"
+  },
+  {
+   "id": "background-audit",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [
+    "crates/miknah-send/src/behind.rs",
+    "crates/miknah-send/tests/behind.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "a_part_stands_only_while_auditing_and_the_whole_replaces_it"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "a_result_is_kept_by_its_key_and_read_back_after_a_restart"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "a_step_before_the_result_runs_first_and_its_error_is_the_audits"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "an_audit_gives_way_to_a_read_in_front"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "an_audit_is_not_audited_then_auditing_then_its_result"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "audits_asked_wait_in_one_queue_and_run_in_turn"
+    },
+    {
+     "path": "crates/miknah-send/tests/behind.rs",
+     "name": "the_steps_state_is_read_while_it_runs"
+    }
+   ],
+   "nameZh": "后台审计"
+  },
+  {
+   "id": "page-reads",
+   "familyVersion": 1,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": null
+   },
+   "home": [
+    "crates/miknah-vault/src/reads.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/reads.rs",
+     "name": "a_cell_derives_once_per_key"
+    },
+    {
+     "path": "crates/miknah-vault/src/reads.rs",
+     "name": "a_reading_lands_only_of_the_generation_last_asked_and_the_old_stays_shown"
+    },
+    {
+     "path": "crates/miknah-vault/src/reads.rs",
+     "name": "a_watched_file_changed_from_outside_is_seen_and_no_other"
+    }
+   ],
+   "nameZh": "窗的读页与画帧"
+  },
+  {
+   "id": "key-office",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "换钥立件"
+  },
+  {
+   "id": "identity-page",
+   "familyVersion": 5,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": 4
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "身份页"
+  },
+  {
+   "id": "first-run",
+   "familyVersion": 4,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 3
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "首启向导"
+  },
+  {
+   "id": "deploy-table",
+   "familyVersion": 4,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 3
+   },
+   "home": [
+    "crates/miknah-vault/src/deploy.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "a_kept_chain_takes_its_rows_log_index_node_once_and_one_removed_is_not_put_back"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "a_network_equal_to_a_row_is_that_row"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "a_row_of_three_nodes_is_read_by_all_three"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "a_rows_chain_and_registry_name_it_whatever_its_nodes"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "each_kind_is_read_by_its_kind_and_every_name_stays_known"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "every_row_is_well_formed_and_names_are_distinct"
+    },
+    {
+     "path": "crates/miknah-vault/src/deploy.rs",
+     "name": "six_rows_carry_one_log_index_node_and_the_row_is_judged_by_its_public_nodes_alone"
+    }
+   ],
+   "nameZh": "部署表"
+  },
+  {
+   "id": "chain-pages",
+   "familyVersion": 7,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": 5
+   },
+   "home": [
+    "crates/miknah-literals/src/factory.rs",
+    "crates/miknah-send/src/fingerprint.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-literals/src/factory.rs",
+     "name": "each_factory_row_names_its_chain_once_with_three_nodes_of_three_hosts"
+    }
+   ],
+   "nameZh": "网络页、添加网络与向导选网络"
+  },
+  {
+   "id": "read-together",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "各链同读"
+  },
+  {
+   "id": "amount-units",
+   "familyVersion": 1,
+   "origin": {
+    "by": "GALEED",
+    "from": "ERAVON",
+    "previous": null
+   },
+   "home": [
+    "crates/miknah-literals/src/units.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "a_comma_reads_only_as_a_thousands_separator"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "a_short_writing_comes_only_with_its_whole_one"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "an_action_takes_the_decimals_in_one_order"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "an_amount_is_written_one_way_with_what_the_caller_gives"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "signs_a_lone_point_and_blanks_are_no_amount"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "the_example_table_reads_and_writes_back_row_by_row"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "the_plain_writing_reads_back_to_the_same_integer"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "the_short_table_cuts_toward_zero"
+    },
+    {
+     "path": "crates/miknah-literals/src/units.rs",
+     "name": "the_whole_uint256_range_and_one_past_it"
+    }
+   ],
+   "nameZh": "金额单位:最小单位与整币的换算与写法"
+  },
+  {
+   "id": "address-book",
+   "familyVersion": 1,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": null
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "地址簿"
+  },
+  {
+   "id": "record-anchor",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [
+    "crates/miknah-chain/src/input.rs",
+    "crates/miknah-recordkit/src/kitdir.rs",
+    "crates/miknah-recordkit/src/reading.rs",
+    "crates/miknah-recordkit/src/v2/dispatch.rs",
+    "crates/miknah-recordkit/src/v2/doc.rs",
+    "crates/miknah-recordkit/src/v2/kit.rs",
+    "crates/miknah-recordkit/src/v2/mod.rs",
+    "crates/miknah-recordkit/src/v2/read.rs",
+    "crates/miknah-recordkit/src/v2/tokens.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-recordkit/src/kitdir.rs",
+     "name": "each_part_of_the_kit_path_rule_is_named_with_where"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_badge_of_one_grant_round_trips"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_badge_segment_that_is_no_entry_carries_the_parent_token"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_badge_that_starts_with_an_upstream_is_incomplete"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_badge_without_the_prefix_is_refused"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_broken_byte_link_names_its_segment"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_chain_whose_first_hop_states_an_upstream_is_incomplete"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_grant_that_is_no_entry_fails_check_one_and_leaves_the_rest_unknown"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_grant_with_no_audit_input_is_partial_at_best"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_green_grant_needs_an_anchor_a_covering_basis_and_a_complete_record"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_kit_carrying_an_entry_reports_its_bytes_and_its_invalids"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_kit_without_a_manifest_and_a_kit_with_an_extra_file"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_manifest_signed_by_another_key_is_refused"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_manifest_signed_under_the_ack_domain_is_refused"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_revocation_in_the_issuers_ledger_fails_check_six"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_self_signed_manifest_is_a_manifest"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "a_two_hop_chain_links_by_bytes_and_by_ledger"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "an_empty_badge_is_refused_on_both_sides"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "an_empty_chain_is_fail_with_chain_empty"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "an_empty_kit_is_ok_and_says_so_through_its_counts"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "an_entry_of_another_type_fails_check_one_as_not_a_grant"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "attribution_is_a_statement_about_bytes"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "base64url_is_canonical_and_unpadded"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "depth_reads_history_entries_of_one_digest"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "kit_paths_follow_7_2"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "manifest_decision_order"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "manifest_row_rules_carry_the_index"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "manifest_rows_must_be_distinct_and_sorted"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "pairing_walks_its_six_verdicts"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/kit_corners.rs",
+     "name": "reachability_starts_at_an_entry_the_ledger_need_not_hold"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_contents_row_outside_its_form_fails_contents"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_directory_originals_row_carries_any_string_as_its_name"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_grant_package_needs_a_root"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_grant_package_result_row_has_two_members"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_kit1_kit_is_read_by_kit1_and_refused_by_kit2"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "a_one_file_kit_is_read_under_the_law_its_manifest_names"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "an_old_badge_still_decodes"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "an_old_grant_checks_green_after_its_issuer_upgrades"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "an_old_grant_without_a_continuation_is_partial"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "old_documents_go_to_kit1"
+    },
+    {
+     "path": "crates/miknah-recordkit/tests/v2_kit.rs",
+     "name": "one_file_order_and_subjects"
+    }
+   ],
+   "nameZh": "核验记录包"
+  },
+  {
+   "id": "update-check",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ZIKARON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "检查更新"
+  },
+  {
+   "id": "eth-bridge",
+   "familyVersion": 4,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": 3
+   },
+   "home": [
+    "crates/miknah-literals/src/ethbridge.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/miknah-literals/src/ethbridge.rs",
+     "name": "a_deposit_record_starts_signing_and_moves_to_sent_only_once_its_hash_is_known"
+    },
+    {
+     "path": "crates/miknah-literals/src/ethbridge.rs",
+     "name": "a_kept_member_is_replaced_in_place_and_the_list_stays_sorted"
+    },
+    {
+     "path": "crates/miknah-literals/src/ethbridge.rs",
+     "name": "every_eth_lane_starts_and_ends_on_two_chains_and_is_found_by_its_two_ends_only"
+    }
+   ],
+   "nameZh": "ETH 跨链"
+  },
+  {
+   "id": "case-post",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "案内通信"
+  },
+  {
+   "id": "case-chat",
+   "familyVersion": 2,
+   "origin": {
+    "by": "ERAVON",
+    "from": "ERAVON",
+    "previous": 1
+   },
+   "home": [],
+   "tests": [],
+   "nameZh": "案内消息的对话卡"
+  }
+ ]
+}

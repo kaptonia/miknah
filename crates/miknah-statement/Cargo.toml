@@ -1,0 +1,20 @@
+[package]
+name = "miknah-statement"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+miknah-dossier = { path = "../miknah-dossier" }
+miknah-scan = { path = "../miknah-scan" }
+miknah-export = { path = "../miknah-export" }
+miknah-recheck = { path = "../miknah-recheck" }
+miknah-watch = { path = "../miknah-watch" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+miknah-literals = { path = "../miknah-literals" }

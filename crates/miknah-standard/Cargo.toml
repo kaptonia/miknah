@@ -1,0 +1,21 @@
+[package]
+name = "miknah-standard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mkp"
+path = "src/bin/mkp.rs"
+
+[dependencies]
+miknah-terms = { path = "../miknah-terms" }
+miknah-amend = { path = "../miknah-amend" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-literals = { path = "../miknah-literals" }
+
+[dev-dependencies]
+miknah-galeed = { path = "../miknah-galeed" }
+serde_json = "1"

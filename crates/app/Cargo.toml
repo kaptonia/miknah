@@ -1,0 +1,61 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "miknah"
+path = "src/bin/miknah.rs"
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-os = { path = "../miknah-os" }
+miknah-ui = { path = "../miknah-ui" }
+miknah-net = { path = "../miknah-net" }
+miknah-chain = { path = "../miknah-chain" }
+miknah-send = { path = "../miknah-send" }
+miknah-glue = { path = "../miknah-glue" }
+miknah-seal = { path = "../miknah-seal" }
+miknah-store = { path = "../miknah-store" }
+miknah-vault = { path = "../miknah-vault" }
+miknah-literals = { path = "../miknah-literals" }
+miknah-galeed = { path = "../miknah-galeed" }
+miknah-terms = { path = "../miknah-terms" }
+miknah-link = { path = "../miknah-link" }
+miknah-amend = { path = "../miknah-amend" }
+miknah-dossier = { path = "../miknah-dossier" }
+miknah-roster = { path = "../miknah-roster" }
+miknah-standard = { path = "../miknah-standard" }
+miknah-scan = { path = "../miknah-scan" }
+miknah-zikaron = { path = "../miknah-zikaron" }
+miknah-face = { path = "../miknah-face" }
+miknah-cands = { path = "../miknah-cands" }
+miknah-fundset = { path = "../miknah-fundset" }
+miknah-draft = { path = "../miknah-draft" }
+miknah-file = { path = "../miknah-file" }
+miknah-import = { path = "../miknah-import" }
+miknah-activate = { path = "../miknah-activate" }
+miknah-term = { path = "../miknah-term" }
+miknah-contracts = { path = "../miknah-contracts" }
+miknah-claims = { path = "../miknah-claims" }
+miknah-watch = { path = "../miknah-watch" }
+miknah-home = { path = "../miknah-home" }
+miknah-export = { path = "../miknah-export" }
+miknah-statement = { path = "../miknah-statement" }
+miknah-recheck = { path = "../miknah-recheck" }
+miknah-record = { path = "../miknah-record" }
+miknah-addrbook = { path = "../miknah-addrbook" }
+miknah-wallet = { path = "../miknah-wallet" }
+miknah-qr = { path = "../miknah-qr" }
+miknah-casepost = { path = "../miknah-casepost" }
+miknah-cli = { path = "../miknah-cli" }
+
+[dev-dependencies]
+serde_json = "1"

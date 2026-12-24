@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/miknah",
+    "crates/miknah-os",
+    "crates/miknah-net",
+    "crates/miknah-qr",
+    "crates/miknah-addrbook",
+    "crates/miknah-face",
+    "crates/miknah-galeed-scan",
+    "crates/miknah-recordkit",
+    "crates/miknah-pack",
+    "crates/miknah-ui",
+    "crates/miknah-glue",
+    "crates/miknah-casepost",
+    "crates/miknah-literals",
+    "crates/miknah-casepost-stand",
+    "crates/miknah-galeed",
+    "crates/miknah-seal",
+    "crates/miknah-store",
+    "crates/miknah-chain",
+    "crates/miknah-terms",
+    "crates/miknah-roster",
+    "crates/miknah-evidence",
+    "crates/miknah-send",
+    "crates/miknah-record",
+    "crates/miknah-ethbridge",
+    "crates/miknah-link",
+    "crates/miknah-amend",
+    "crates/miknah-zikaron",
+    "crates/miknah-vault",
+    "crates/miknah-dossier",
+    "crates/miknah-file",
+    "crates/miknah-standard",
+    "crates/miknah-scan",
+    "crates/miknah-fundset",
+    "crates/miknah-cands",
+    "crates/miknah-term",
+    "crates/miknah-recheck",
+    "crates/miknah-watch",
+    "crates/miknah-draft",
+    "crates/miknah-import",
+    "crates/miknah-contracts",
+    "crates/miknah-export",
+    "crates/miknah-claims",
+    "crates/miknah-statement",
+    "crates/miknah-home",
+    "crates/miknah-activate",
+    "crates/miknah-cli",
+    "crates/miknah-wallet",
+    "crates/app",
+]
+exclude = ["vendor", "tools"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MIT"
+publish = false
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+overflow-checks = true

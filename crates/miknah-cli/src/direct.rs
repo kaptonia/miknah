@@ -1,0 +1,160 @@
+use miknah_chain::fate::Fate;
+use miknah_chain::send as chain_send;
+use miknah_chain::view;
+use miknah_literals::json::Out;
+use miknah_standard::gate::Gate;
+use miknah_standard::order::{addr_of, b32_of, hex_of};
+use miknah_store::record::Record;
+use miknah_vault::sign::Purpose;
+
+use crate::answer::{ok, s};
+use crate::fault::{Fault, R};
+use crate::home::Ctx;
+use crate::send::{called, deed_of, field, sent_by, settle, Sending, INCLUDED, LOST, REVERTED, SUBMITTED, VOID};
+use crate::shared::Flags;
+
+struct Found {
+    who: String,
+    tx: String,
+    chain: u64,
+    record: Record,
+}
+
+impl Found {
+    fn by_this_key(&self) -> bool {
+        sent_by(&self.record, &self.who).eq_ignore_ascii_case(&self.who)
+    }
+}
+
+fn found(c: &Ctx, f: &Flags) -> R<Found> {
+    let tx = f.need("--tx")?.to_ascii_lowercase();
+    b32_of("--tx", &tx).map_err(|_| Fault::Arg("--tx 要是一枚交易号".into()))?;
+    let who = c.who()?;
+    let bare = tx.trim_start_matches("0x");
+    let record = crate::send::receipts(c, &who)?.into_iter().find(|r| r.id == bare).ok_or_else(|| Fault::Missing(format!("本机没有记过这一笔:{tx}")))?;
+    let chain = field(&record, "chain").and_then(|n| n.parse().ok()).ok_or_else(|| Fault::State(format!("这一笔的记录里没有链号:{tx}")))?;
+    Ok(Found { who, tx, chain, record })
+}
+
+struct Known {
+    word: &'static str,
+    block: Option<u64>,
+    another_landed: bool,
+}
+
+fn judged(c: &Ctx, net: &miknah_chain::Net, x: &Found) -> R<Known> {
+    if let Some(word) = field(&x.record, "state").and_then(|w| [INCLUDED, REVERTED, VOID].into_iter().find(|k| *k == w)) {
+        return Ok(Known { word, block: field(&x.record, "block").and_then(|b| b.parse().ok()), another_landed: crate::send::landed_beside(c, &x.who, &x.record)? });
+    }
+    let got = crate::send::judged(c, net, &x.who, &x.record)?;
+    let known = |word, block| Ok(Known { word, block, another_landed: got.landed_other });
+    match got.fate {
+        Some(Fate::Included { block, .. }) => known(INCLUDED, Some(block)),
+        Some(Fate::Reverted { block, .. }) => known(REVERTED, Some(block)),
+        Some(Fate::Held { .. }) => known(SUBMITTED, None),
+        Some(Fate::Unused { .. }) => known(LOST, None),
+        Some(Fate::Void) => known(VOID, None),
+        None => {
+            let said: Vec<String> = got.told.iter().map(|(n, f)| format!("{} {}", n.said(), f.as_ref().map_or_else(|e| e.detail(), |f| format!("{f:?}")))).collect();
+            Err(Fault::down("A2", "E_CHAIN_DISAGREE", format!("这一笔的去向未能确认:{}", said.join(";"))))
+        }
+    }
+}
+
+fn row(x: &Found, word: &str, block: Option<u64>) -> crate::fault::Rows {
+    let mut m = vec![("state", s(word)), ("tx", s(&x.tx))];
+    m.extend(block.map(|b| ("block", Out::N(b))));
+    m
+}
+
+fn check(c: &Ctx, f: &Flags) -> R<Out> {
+    let x = found(c, f)?;
+    let net = c.net(x.chain)?;
+    let Known { word, block, .. } = judged(c, &net, &x)?;
+    if [INCLUDED, REVERTED, VOID].contains(&word) && field(&x.record, "state") == Some(SUBMITTED) && c.writer_here().is_ok() {
+        settle(c, &x.who, &x.tx, word, block)?;
+    }
+    Ok(ok(row(&x, word, block)))
+}
+
+fn not_void(x: &Found, word: &str, block: Option<u64>) -> Fault {
+    let why = match word {
+        SUBMITTED => "节点仍持有该交易",
+        INCLUDED => "该交易已上链",
+        REVERTED => "该交易已上链,但链上没有执行",
+        _ => "该交易已作废",
+    };
+    let m = row(x, word, block).into_iter().filter(|(k, _)| *k != "tx").collect();
+    Fault::down("A2", "E_WATCH_NOT_VOID", format!("{}:{why}", x.tx)).with(m)
+}
+
+fn give_up(c: &Ctx, f: &Flags) -> R<Out> {
+    let x = found(c, f)?;
+    let net = c.net(x.chain)?;
+    let Known { word, block, another_landed } = judged(c, &net, &x)?;
+    if ![LOST, VOID].contains(&word) {
+        return Err(not_void(&x, word, block));
+    }
+    if let Some(nonce) = field(&x.record, "nonce").and_then(|n| n.parse().ok()).filter(|_| x.by_this_key() && !another_landed) {
+        chain_send::void(c.chain_home()?, &net, &c.signer(Purpose::Send)?, &deed_of(&x.record)?, nonce)?;
+    }
+    settle(c, &x.who, &x.tx, VOID, None)?;
+    Ok(ok(row(&x, VOID, None)))
+}
+
+fn gap(run: &Sending<'_>, nonce: u64) -> R<()> {
+    let rows: Vec<chain_send::Counted> = chain_send::counted(&run.net, &addr_of("发送者", &run.who)?)?.into_iter().filter_map(|(_, r)| r.ok()).collect();
+    match rows.iter().map(|r| r.pending.max(r.used)).max() {
+        Some(next) if next < nonce => Err(Fault::down("A2", "E_NONCE_GAP", format!("账户下一个序号是 {next},这一笔的序号是 {nonce},中间空着;这个账户在这条链上再发任何一笔即补上")).with(vec![("nonce", Out::N(nonce))])),
+        _ => Ok(()),
+    }
+}
+
+fn resend(c: &Ctx, f: &Flags) -> R<Out> {
+    let x = found(c, f)?;
+    let run = Sending::on(c, x.chain)?;
+    let deed = deed_of(&x.record)?;
+    let Known { word, block, .. } = judged(c, &run.net, &x)?;
+    if word != LOST {
+        return Err(not_void(&x, word, block));
+    }
+    if !x.by_this_key() {
+        return Err(Fault::Precheck { gate: Gate::Current.word(), why: format!("{} 是由已换下的钥 {} 发出的,不能重发", x.tx, sent_by(&x.record, &x.who)), contract: None });
+    }
+    gap(&run, field(&x.record, "nonce").and_then(|n| n.parse().ok()).unwrap_or(0))?;
+    let to = hex_of(&deed.to);
+    if let Err(said) = view::preview(&run.net, &run.who, &to, &hex_of(&deed.data), run.at()?)? {
+        let r = miknah_standard::fault::Refusal::of(&said, None);
+        if miknah_standard::fund::deadline_passed(r.name) {
+            return Err(Fault::down("A1", "E_RESEND_LATE", "该操作的期限已过,未重发"));
+        }
+        return Err(miknah_standard::fault::Fault::Precheck { gate: Gate::of(r.name), refusal: r, why: "重发之前的预演".into() }.into());
+    }
+    let mut m = row(&x, LOST, None);
+    m.push(("was", s(&x.tx)));
+    if !c.flags.sends() {
+        m.retain(|(k, _)| *k != "tx");
+        m.extend([("sent", Out::B(false)), ("tx", called(&to, &deed.data)), ("why", s(crate::send::NOT_ASKED))]);
+        return Ok(ok(m));
+    }
+    let more: Vec<(String, String)> = ["contract", "period"].into_iter().filter_map(|k| Some((k.to_string(), field(&x.record, k)?.to_string()))).collect();
+    let one = run.deed(&deed, field(&x.record, "what").unwrap_or_default(), &more)?;
+    if !one.tx.eq_ignore_ascii_case(&x.tx) {
+        settle(c, &x.who, &x.tx, VOID, None)?;
+    }
+    m.retain(|(k, _)| !matches!(*k, "state" | "tx"));
+    m.extend([("sent", Out::B(true)), ("state", s(if one.block.is_some() { INCLUDED } else { SUBMITTED })), ("tx", s(&one.tx))]);
+    m.extend(one.block.map(|b| ("block", Out::N(b))));
+    m.extend(one.rows());
+    m.push(("txs", run.txs()));
+    Ok(ok(m))
+}
+
+pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {
+    Some(match verb {
+        "direct-check" => check(c, f),
+        "direct-give-up" => give_up(c, f),
+        "direct-resend" => resend(c, f),
+        _ => return None,
+    })
+}

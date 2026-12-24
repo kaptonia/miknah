@@ -1,0 +1,19 @@
+[package]
+name = "miknah-literals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Family literal registry and fixed constants: the registry is the contract the checker reads"
+
+[dependencies]
+miknah = { path = "../miknah" }
+miknah-os = { path = "../miknah-os" }
+miknah-glue = { path = "../miknah-glue" }
+
+[features]
+kill-points = []
+
+[[bin]]
+name = "miknah-literals-check"
+path = "src/bin/miknah-literals-check.rs"
