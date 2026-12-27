@@ -169,8 +169,9 @@ mod tests {
         let _alone = INBOX_ALONE.lock().unwrap_or_else(|e| e.into_inner());
         let url = Arrived::of(" miknah://open?e=AAAA ");
         assert_eq!(url, Arrived::Url("miknah://open?e=AAAA".into()));
-        assert_eq!(Arrived::of("/srv/me/x.miknah"), Arrived::File("/srv/me/x.miknah".into()));
-        assert_eq!(Arrived::of("file:///srv/%E5%90%88%E5%90%8C%20a.miknah"), Arrived::File("/srv/\u{5408}\u{540c} a.miknah".into()), "victim: one whose file has a Chinese name and does not open");
+        let whole = |p: &str| Arrived::File(std::path::absolute(p).expect("a path").display().to_string());
+        assert_eq!(Arrived::of("/srv/me/x.miknah"), whole("/srv/me/x.miknah"));
+        assert_eq!(Arrived::of("file:///srv/%E5%90%88%E5%90%8C%20a.miknah"), whole("/srv/\u{5408}\u{540c} a.miknah"), "victim: one whose file has a Chinese name and does not open");
         assert!(matches!(Arrived::of("x.miknah"), Arrived::File(p) if std::path::Path::new(&p).is_absolute()), "the window that takes it runs in another folder");
         push("miknah://open?e=AAAA".into());
         arrive(Arrived::File("/x.miknah".into()));

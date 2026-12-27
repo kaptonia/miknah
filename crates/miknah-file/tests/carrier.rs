@@ -70,9 +70,10 @@ fn a_file_is_measured_before_it_is_read() {
     let d = scratch("size");
     let sparse = d.join("sparse.miknah");
     let f = std::fs::File::create(&sparse).expect("made");
-    f.set_len(64 << 30).expect("sixty-four gigabytes of nothing");
+    let huge = if cfg!(windows) { 2 * PACK_MAX_BYTES } else { 64 << 30 };
+    f.set_len(huge).expect("a file of nothing, far past the bound");
     let began = std::time::Instant::now();
-    assert_eq!(refused(&sparse), Refusal::TooLarge { bytes: 64 << 30, cap: PACK_MAX_BYTES }, "victim: one whose machine a file from a stranger fills");
+    assert_eq!(refused(&sparse), Refusal::TooLarge { bytes: huge, cap: PACK_MAX_BYTES }, "victim: one whose machine a file from a stranger fills");
     assert!(began.elapsed() < std::time::Duration::from_secs(2));
     f.set_len(PACK_MAX_BYTES).expect("at the bound");
     assert_eq!(refused(&sparse), Refusal::NotOurs, "a file at the bound is read, and is no document");

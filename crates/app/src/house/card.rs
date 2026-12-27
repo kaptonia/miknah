@@ -517,6 +517,7 @@ mod tests {
     }
 
     fn said(verb: &str, body: &str, lang: Lang) -> Vec<Line> {
+        miknah_vault::testing::fresh();
         crate::lang::set(lang);
         let a = ACTS.iter().find(|a| a.verb == verb).expect("a row");
         let f = Facts { title: "软件维护".into(), chain: 1, token: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48".into(), fee: "100000000".into(), period: 2_592_000, ..Facts::default() };
