@@ -27,10 +27,11 @@ Still to come: claims in the window (filing, answering and settling a claim are 
 Rust 1.97.1 is required (see `rust-toolchain.toml`).
 
 ```
+cargo fetch --locked
 cargo build --release -p app
 ```
 
-This builds two programs: `target/release/miknah-app` is the application with a window, and `target/release/miknah` is the command line; `miknah contract` lists every command. For the command line alone:
+The first line fetches every dependency; the build lists their licences. This builds two programs: `target/release/miknah-app` is the application with a window, and `target/release/miknah` is the command line; `miknah contract` lists every command. For the command line alone:
 
 ```
 cargo build --release -p app --no-default-features --bin miknah

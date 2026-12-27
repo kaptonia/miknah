@@ -27,10 +27,11 @@ Miknah 是常设服务合同的桌面客户端。服务方与付款方签一份�
 需要 Rust 1.97.1（见 `rust-toolchain.toml`）。
 
 ```
+cargo fetch --locked
 cargo build --release -p app
 ```
 
-编出两个程序：`target/release/miknah-app` 是带窗口的应用，`target/release/miknah` 是命令行，`miknah contract` 列出全部命令。只要命令行时：
+第一条取齐全部依赖，编译时要列出它们的许可。编出两个程序：`target/release/miknah-app` 是带窗口的应用，`target/release/miknah` 是命令行，`miknah contract` 列出全部命令。只要命令行时：
 
 ```
 cargo build --release -p app --no-default-features --bin miknah
