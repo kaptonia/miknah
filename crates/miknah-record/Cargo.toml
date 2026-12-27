@@ -3,14 +3,13 @@ name = "miknah-record"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
 publish.workspace = true
+description = "A record kit's entries read against the publisher's ledger and its anchors on chain, as ZIKARON's record-anchor component: what the update check stands on"
 
 [dependencies]
-miknah = { path = "../miknah" }
+miknah = { package = "zikaron", path = "../../vendor/zikaron-crates/crates/zikaron" }
 miknah-chain = { path = "../miknah-chain" }
 miknah-face = { path = "../miknah-face" }
 miknah-glue = { path = "../miknah-glue" }
 miknah-recordkit = { path = "../miknah-recordkit" }
 miknah-os = { path = "../miknah-os" }
-zikaron = { path = "../../vendor/zikaron-crates/crates/zikaron" }

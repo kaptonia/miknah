@@ -275,22 +275,26 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "app",
  "bip39",
  "eframe",
  "egui",
  "galeed",
+ "galeed-addrbook",
  "galeed-anchor",
+ "galeed-casepost",
  "galeed-chain",
  "galeed-cli",
+ "galeed-ethbridge",
  "galeed-evidence",
  "galeed-glue",
  "galeed-net",
  "galeed-os",
  "galeed-pack",
  "galeed-papers",
+ "galeed-record",
  "galeed-roster",
  "galeed-scan",
  "galeed-seal",
@@ -1696,6 +1700,7 @@ dependencies = [
  "ff 0.13.1",
  "generic-array",
  "group 0.13.0",
+ "hkdf 0.12.4",
  "pkcs8 0.10.2",
  "rand_core 0.6.4",
  "sec1 0.7.3",
@@ -1803,6 +1808,10 @@ checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
 dependencies = [
  "num-traits",
 ]
+
+[[package]]
+name = "family-reg"
+version = "0.1.0"
 
 [[package]]
 name = "fastrlp"
@@ -2116,7 +2125,7 @@ dependencies = [
 
 [[package]]
 name = "galeed"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "aes",
  "age",
@@ -2135,8 +2144,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "galeed-addrbook"
+version = "0.1.4"
+
+[[package]]
 name = "galeed-anchor"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "alloy-primitives",
  "alloy-sol-types",
@@ -2146,7 +2159,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-campaign"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "app",
  "galeed",
@@ -2159,17 +2172,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "galeed-casepost"
+version = "0.1.4"
+dependencies = [
+ "chacha20 0.9.1",
+ "chacha20poly1305 0.10.1",
+ "galeed",
+ "galeed-net",
+ "galeed-os",
+ "hkdf 0.12.4",
+ "hmac 0.12.1",
+ "k256",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "galeed-casepost-stand"
+version = "0.1.4"
+dependencies = [
+ "galeed",
+ "galeed-casepost",
+ "galeed-net",
+ "rustls",
+]
+
+[[package]]
 name = "galeed-chain"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-net",
  "galeed-together",
+ "zikaron",
 ]
 
 [[package]]
 name = "galeed-cli"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-anchor",
@@ -2188,15 +2227,18 @@ dependencies = [
 
 [[package]]
 name = "galeed-desk-drive"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "app",
  "egui",
  "galeed",
+ "galeed-casepost",
  "galeed-chain",
  "galeed-cli",
+ "galeed-ethbridge",
  "galeed-evidence",
  "galeed-glue",
+ "galeed-net",
  "galeed-os",
  "galeed-papers",
  "galeed-roster",
@@ -2208,22 +2250,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "galeed-ethbridge"
+version = "0.1.4"
+dependencies = [
+ "galeed",
+ "galeed-chain",
+]
+
+[[package]]
 name = "galeed-evidence"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
 ]
 
 [[package]]
 name = "galeed-face"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "zikaron",
 ]
 
 [[package]]
 name = "galeed-glue"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-face",
@@ -2234,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-net"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed-os",
  "rquickjs",
@@ -2244,30 +2294,53 @@ dependencies = [
 
 [[package]]
 name = "galeed-os"
-version = "0.1.1"
+version = "0.1.4"
 
 [[package]]
 name = "galeed-pack"
-version = "0.1.1"
+version = "0.1.4"
+dependencies = [
+ "galeed-os",
+]
 
 [[package]]
 name = "galeed-papers"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-roster",
 ]
 
 [[package]]
+name = "galeed-record"
+version = "0.1.4"
+dependencies = [
+ "galeed",
+ "galeed-chain",
+ "galeed-glue",
+ "galeed-os",
+ "galeed-recordkit",
+ "galeed-store",
+ "zikaron",
+]
+
+[[package]]
+name = "galeed-recordkit"
+version = "0.1.4"
+dependencies = [
+ "zikaron",
+]
+
+[[package]]
 name = "galeed-roster"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
 ]
 
 [[package]]
 name = "galeed-scan"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-chain",
@@ -2275,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-seal"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "aes",
  "chacha20poly1305 0.10.1",
@@ -2292,13 +2365,14 @@ dependencies = [
 
 [[package]]
 name = "galeed-send"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-chain",
  "galeed-glue",
  "galeed-net",
  "galeed-os",
+ "galeed-record",
  "galeed-scan",
  "galeed-seal",
  "rustls",
@@ -2306,7 +2380,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-store"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-os",
@@ -2314,11 +2388,11 @@ dependencies = [
 
 [[package]]
 name = "galeed-together"
-version = "0.1.1"
+version = "0.1.4"
 
 [[package]]
 name = "galeed-ui"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "egui",
  "galeed-os",
@@ -2326,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-venue"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "galeed",
  "galeed-anchor",
@@ -3119,6 +3193,7 @@ dependencies = [
  "elliptic-curve 0.13.8",
  "once_cell",
  "sha2 0.10.9",
+ "signature",
 ]
 
 [[package]]

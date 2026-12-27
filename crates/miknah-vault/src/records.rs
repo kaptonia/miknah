@@ -82,7 +82,8 @@ pub fn seat_of(addr: &str) -> Result<(crate::identity::Row, Role), Fault> {
 
 pub fn row_of_key(reg: &crate::identity::Registry, want: crate::key::Address) -> Option<(crate::identity::Row, Role)> {
     let find = |names: &dyn Fn(&crate::identity::Row, Role) -> bool| reg.rows.iter().find_map(|row| Role::ALL.into_iter().find(|s| names(row, *s)).map(|s| (row.clone(), s)));
-    find(&|row, s| row.address(s) == Some(want) || row.current(s) == Some(want))
+    let same = |a: Option<crate::key::Address>| a == Some(want);
+    find(&|row, s| same(row.address(s)) || same(row.current(s)))
         .or_else(|| find(&|row, s| row.office(s).is_some_and(|o| o.former.contains(&want.0) || o.next == Some(want.0))))
 }
 

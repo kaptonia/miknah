@@ -4,17 +4,16 @@ pub mod accounts;
 pub mod acts;
 pub mod add;
 pub mod backup;
-#[allow(dead_code, unused_imports)]
-pub(crate) mod cryptx;
+pub mod cryptx;
 pub mod vfault;
 pub mod derive;
 pub mod glue;
 pub mod kdf;
-#[allow(dead_code, unused_imports)]
-pub(crate) mod keybox;
+pub mod keybox;
 pub mod keyfile;
 pub mod keystore;
 pub mod keyset;
+pub(crate) mod kept;
 pub mod session;
 pub use miknah_store::lock;
 pub mod onboard;
@@ -37,8 +36,7 @@ pub mod firstseat;
 pub mod fault;
 pub mod feature;
 pub mod home;
-#[allow(dead_code, unused_imports)]
-pub(crate) mod identity;
+pub mod identity;
 pub mod landwire;
 pub mod lang;
 pub mod local;
@@ -54,7 +52,7 @@ pub mod tokens;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod sign;
-pub(crate) use sign::key;
+pub use sign::key;
 pub mod register;
 pub mod rekey;
 pub mod roles;

@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::sync::{Arc, OnceLock};
 
 use zikaron_anchor::node::{self, Endpoint, Https, IndexTable};
@@ -19,7 +20,75 @@ pub const FACTS: judge::FactTables = judge::FactTables {
     receipt_maybe: &[],
 };
 
+thread_local! {
+    static WAY: RefCell<Option<zikaron_net::Choice>> = const { RefCell::new(None) };
+}
+
+pub fn way_here() -> Option<zikaron_net::Choice> {
+    WAY.with(|w| w.borrow().clone())
+}
+
+struct ByWay {
+    way: zikaron_net::Choice,
+    ep: Box<dyn rpc::Endpoint + Send>,
+}
+
+impl ByWay {
+    fn on<X>(&mut self, ask: impl FnOnce(&mut dyn rpc::Endpoint) -> X) -> X {
+        struct Back(Option<zikaron_net::Choice>);
+        impl Drop for Back {
+            fn drop(&mut self) {
+                WAY.with(|w| *w.borrow_mut() = self.0.take());
+            }
+        }
+        let _back = Back(WAY.with(|w| w.borrow_mut().replace(self.way.clone())));
+        ask(self.ep.as_mut())
+    }
+}
+
+impl rpc::Endpoint for ByWay {
+    fn call(&mut self, method: &str, params: &Value) -> Result<zikaron_anchor::wire::W, rpc::Trouble> {
+        self.on(|ep| ep.call(method, params))
+    }
+
+    fn call_within(&mut self, method: &str, params: &Value, within: std::time::Duration) -> Result<zikaron_anchor::wire::W, rpc::Trouble> {
+        self.on(|ep| ep.call_within(method, params, within))
+    }
+
+    fn waits_out_limits(&self, method: &str) -> bool {
+        self.ep.waits_out_limits(method)
+    }
+
+    fn asks_a_node(&self) -> bool {
+        self.ep.asks_a_node()
+    }
+
+    fn call_batch(&mut self, asks: &[rpc::Ask<'_>]) -> Option<Result<rpc::Batched, rpc::Trouble>> {
+        self.on(|ep| ep.call_batch(asks))
+    }
+
+    fn another(&self) -> Option<Box<dyn rpc::Endpoint + Send>> {
+        Some(Box::new(ByWay { way: self.way.clone(), ep: self.ep.another()? }))
+    }
+
+    fn name(&self) -> String {
+        self.ep.name()
+    }
+
+    fn place(&self) -> String {
+        self.ep.place()
+    }
+}
+
 fn opened(url: &str) -> Option<Box<dyn rpc::Endpoint + Send>> {
+    let ep = opened_plain(url)?;
+    Some(match crate::act::way_of_this_action() {
+        Some(way) => Box::new(ByWay { way, ep }),
+        None => ep,
+    })
+}
+
+fn opened_plain(url: &str) -> Option<Box<dyn rpc::Endpoint + Send>> {
     if let Some((base, _)) = rest::of_lane(url) {
         let base = base.to_string();
         return rest::Rest::open(url, move |f| rpc::transport_said(&base, &f)).map(|r| Box::new(r) as Box<dyn rpc::Endpoint + Send>);
@@ -218,6 +287,12 @@ pub fn take_route(settings: &NetSettings) -> R<()> {
     };
     set_way(choice);
     Ok(())
+}
+
+pub fn follow_the_terminal() {
+    if host().is_ok() {
+        zikaron_net::follow_the_terminal();
+    }
 }
 
 pub fn trust(der: &[u8]) -> R<()> {

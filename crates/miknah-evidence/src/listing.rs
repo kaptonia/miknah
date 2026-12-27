@@ -74,6 +74,33 @@ pub fn items_from_tree(
     Ok(Listed { files, links: out.links })
 }
 
+pub const AT_ONCE: usize = 150;
+
+pub fn loose(paths: &[&Path]) -> Result<Listed<(String, Vec<u8>)>, ListError> {
+    mark::mark(mark::FEATURE);
+    let mut out = Listed { files: Vec::new(), links: Vec::new() };
+    for p in paths {
+        let m = std::fs::symlink_metadata(p).map_err(|_| ListError::Unreadable)?;
+        if m.is_dir() {
+            walk(p, "", &mut out)?;
+            continue;
+        }
+        let name = p.file_name().and_then(|n| n.to_str()).ok_or(ListError::NameNotUtf8)?.to_string();
+        if m.is_symlink() {
+            out.links.push(name);
+            continue;
+        }
+        name_packable(&name).map_err(ListError::NameNotPortable)?;
+        if m.len() > FILE_BOUND {
+            return Err(ListError::TooBig);
+        }
+        out.files.push((name, std::fs::read(p).map_err(|_| ListError::Unreadable)?));
+    }
+    in_order(&mut out.files);
+    out.links.sort();
+    Ok(out)
+}
+
 fn tree_of(root: &Path) -> Result<Listed<(String, Vec<u8>)>, ListError> {
     let mut out = Listed { files: Vec::new(), links: Vec::new() };
     walk(root, "", &mut out)?;

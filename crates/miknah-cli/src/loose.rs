@@ -121,7 +121,20 @@ pub fn link_read(a: &Args) -> Answer {
     answered(f.need("--link").and_then(link_one))
 }
 
-fn link_one(link: &str) -> R<Out> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub chain: u64,
+    pub instance: String,
+    pub seat: Option<String>,
+    pub tab: &'static str,
+}
+
+pub fn link_one(link: &str) -> R<Out> {
+    let p = place_of(link)?;
+    Ok(ok(vec![("chainId", Out::N(p.chain)), ("instance", s(p.instance)), ("seat", crate::answer::maybe(p.seat)), ("tab", s(p.tab))]))
+}
+
+pub fn place_of(link: &str) -> R<Place> {
     let bad = |why: &str| Fault::named("E_CONTRACT_LINK_FORM", why.to_string());
     let link = link.trim();
     if link.len() > LINK_MAX || !link.is_ascii() {
@@ -148,7 +161,7 @@ fn link_one(link: &str) -> R<Out> {
         return Err(bad("seat 只有 serving 与 paying"));
     }
     let tab = tab.and_then(|t| LINK_TABS.into_iter().find(|x| *x == t)).unwrap_or(LINK_TABS[0]);
-    Ok(ok(vec![("chainId", Out::N(chain)), ("instance", s(at)), ("seat", crate::answer::maybe(seat.map(str::to_string))), ("tab", s(tab))]))
+    Ok(Place { chain, instance: at, seat: seat.map(str::to_string), tab })
 }
 
 pub fn documents_export(a: &Args) -> Answer {

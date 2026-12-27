@@ -22,6 +22,9 @@ pub enum Fault {
 
 pub type R<T> = Result<T, Fault>;
 
+pub const E_STANDARD_ABSENT: &str = "E_STANDARD_ABSENT";
+pub const E_VIEW_REFUSED: &str = "E_VIEW_REFUSED";
+
 pub const SEND_REFUSED: &str = "E_SEND_REFUSED";
 
 impl Fault {
@@ -35,6 +38,17 @@ impl Fault {
 
     pub fn with(self, more: Rows) -> Fault {
         Fault::With { stop: Box::new(self), more }
+    }
+
+    pub fn of_a_read(self) -> Fault {
+        match self {
+            Fault::Precheck { why, .. } => {
+                let absent = why.starts_with(miknah_standard::fault::STANDARD_ABSENT);
+                Fault::down("A1", if absent { E_STANDARD_ABSENT } else { E_VIEW_REFUSED }, why)
+            }
+            Fault::With { stop, more } => Fault::With { stop: Box::new(stop.of_a_read()), more },
+            other => other,
+        }
     }
 
     pub fn name(&self) -> &'static str {
@@ -145,6 +159,15 @@ impl From<miknah_vault::fault::Fault> for Fault {
     }
 }
 
+impl From<miknah_fundset::fault::Fault> for Fault {
+    fn from(f: miknah_fundset::fault::Fault) -> Fault {
+        match &f {
+            miknah_fundset::fault::Fault::Store { name, detail } => store_down(name, detail.clone()),
+            miknah_fundset::fault::Fault::Address(_) => Fault::down("H2", f.name(), f.detail()),
+        }
+    }
+}
+
 impl From<miknah_chain::Fault> for Fault {
     fn from(f: miknah_chain::Fault) -> Fault {
         Fault::down("A2", f.name(), f.detail())
@@ -195,6 +218,17 @@ impl From<miknah_link::token::Fault> for Fault {
 impl From<miknah_amend::token::Fault> for Fault {
     fn from(f: miknah_amend::token::Fault) -> Fault {
         of_law("K8", &f, |t| t.name())
+    }
+}
+
+impl Fault {
+    pub fn of_paper(r: miknah_file::refusal::Refusal, me: miknah_terms::derive::Party, by: miknah_terms::derive::Party) -> Fault {
+        let words = r.theirs().map(|(k, w)| (k, if k == "file" { Out::S(w.text().to_string()) } else { Out::A(vec![Out::S(w.text().to_string())]) }));
+        let stop = Fault::from(r);
+        match words {
+            Some(w) => stop.with(crate::theirs::said(me, by, vec![w])),
+            None => stop,
+        }
     }
 }
 

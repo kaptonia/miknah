@@ -1317,7 +1317,7 @@ mod tests {
     fn the_op_mainnet_row_is_the_one_read_off_its_chain_and_no_floor_is_above_a_deployment() {
         let op = network_of(10).expect("OP Mainnet is a preset");
         assert_eq!((op.name, op.kind, op.chain_id, op.block_ms, op.guild_lane), ("op-mainnet", PresetKind::Factory, 10, 2_000, true));
-        assert_eq!(op.factory, &["https://mainnet.optimism.io", "https://optimism.gateway.tenderly.co", "https://optimism-rpc.publicnode.com"]);
+        assert_eq!(op.factory, &["https://mainnet.optimism.io", "https://optimism.gateway.tenderly.co", "https://optimism.drpc.org"]);
         assert_eq!(op.records_first_block, 159_372_716);
         assert_eq!(op.registry_from(judge_registry()), Some(160_086_536));
         assert_eq!(op.lowest_block(), 159_372_716);

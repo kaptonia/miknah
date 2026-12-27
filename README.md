@@ -8,13 +8,15 @@ Miknah 是常设服务合同的桌面客户端。服务方与付款方签一份�
 
 客户端还在开发，没有发布过版本；标准合约还没有部署到任何一条链上。
 
-这个仓库里是客户端的源码，和它所依据的规范文本、参考实现、一致性语料与标准合约。眼下做成的是不带窗口的一半：命令行程序 `miknah`，起草、签要约、激活、付款、修正案、索赔、放行各步都有对应的命令，也能作为 MCP 服务供 AI 助手调用。带窗口的桌面应用还在做。
+这个仓库里是客户端的源码，和它所依据的规范文本、参考实现、一致性语料与标准合约。眼下做成的是一份合同从头走到尾的主干：带窗口的桌面应用与命令行程序 `miknah` 都能起草、签要约、导入、激活、付款、提交证据、签修正案、终止与放行。命令行也能作为 MCP 服务供 AI 助手调用。
+
+还没做的：窗口里的索赔（起诉、应诉、和解眼下只在命令行里有）、首页与通知、案内消息、换钥、钱包与兑换、公司当事方。带窗口的应用目前只在 macOS 上运行过。
 
 ## 仓库里有什么
 
 | 路径 | 内容 |
 |---|---|
-| `crates/` | 客户端的 Rust 源码：四部文书规范的实现、读链与发交易、本机加密存储与密钥库、命令行 |
+| `crates/` | 客户端的 Rust 源码：四部文书规范的实现、读链与发交易、本机加密存储与密钥库、桌面窗口、命令行 |
 | `vendor/` | 取自 [Galeed](https://github.com/kaptonia/galeed) 与 [Zikaron](https://github.com/kaptonia/zikaron) 的库，照它们发布的原样收入 |
 | `tools/` | 开发与测试用的小工具 |
 | `base/` | 规范文本、参考实现、一致性语料与标准合约，见下一节 |
@@ -25,10 +27,20 @@ Miknah 是常设服务合同的桌面客户端。服务方与付款方签一份�
 需要 Rust 1.97.1（见 `rust-toolchain.toml`）。
 
 ```
+cargo build --release -p app
+```
+
+编出两个程序：`target/release/miknah-app` 是带窗口的应用，`target/release/miknah` 是命令行，`miknah contract` 列出全部命令。只要命令行时：
+
+```
 cargo build --release -p app --no-default-features --bin miknah
 ```
 
-编出的程序在 `target/release/miknah`；`miknah contract` 列出全部命令。
+在 Ubuntu 24.04 上编带窗口的应用，要先装这些系统包：
+
+```
+sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+```
 
 ## `base/` 里有什么
 

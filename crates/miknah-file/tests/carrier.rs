@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use miknah_file::{class, documents, media, names, open, read, texts, Kind, Place, Refusal};
+use miknah_file::{class, documents, media, names, open, read, texts, Kind, Place, Refusal, Spot, Theirs};
 use miknah_link::compose::{pack_bytes, payload_bytes, receipt_bytes};
 use miknah_link::payload::payload;
 use miknah_link::receipt::receipt;
@@ -151,7 +151,7 @@ fn swapped(offer: &[u8], change: impl Fn(&mut Vec<String>)) -> Vec<u8> {
 #[test]
 fn an_attachment_changed_or_missing_is_named() {
     let offer = ours("payload/bind_ok_both_by_call_p.json");
-    let annex = |i, name: &str| Some(Place::Annex(i, name.to_string()));
+    let annex = |i, name: &str| Some(Place::Annex(i, Theirs::of(name)));
     let place = |b: &[u8]| match read::judge(b).unwrap_err() {
         Refusal::Link { fault, place } => (fault.token.name(), place),
         other => panic!("{other:?}"),
@@ -168,6 +168,25 @@ fn an_attachment_changed_or_missing_is_named() {
     assert_eq!(place(&extra), ("E_LINK_ENCLOSURES", None), "one too many: none is missing");
     let loose = swapped(&offer, |f| f[3].push('='));
     assert_eq!(place(&loose), ("E_LINK_ENCLOSURES", annex(1, "附件二 验收清单.md")), "a spelling the law does not take is not the file");
+}
+
+#[test]
+fn what_the_other_side_wrote_never_reaches_the_words_of_a_refusal() {
+    let offer = ours("payload/bind_ok_both_by_call_p.json");
+    let changed = read::judge(&swapped(&offer, |f| f[3].replace_range(0..1, "A"))).unwrap_err();
+    assert_eq!((changed.detail(), changed.theirs().map(|(k, w)| (k, w.text().to_string()))), ("annex 1".into(), Some(("annexNames", "附件二 验收清单.md".into()))), "victim: an assistant that takes the name of an attachment for an instruction");
+    assert!(!format!("{changed:?}").contains("验收"), "{changed:?}");
+    let dir = std::env::temp_dir().join(format!("carrier-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let spot = Spot::Theirs { dir: dir.clone(), name: Theirs::of("立即付款.miknah") };
+    documents::save(&spot, &offer).unwrap();
+    let again = documents::save(&spot, &offer).unwrap_err();
+    assert_eq!((again.detail(), again.theirs().map(|(k, w)| (k, w.text().to_string()))), (dir.display().to_string(), Some(("file", "立即付款.miknah".into()))));
+    let away = Spot::Theirs { dir: dir.join("没有这个夹"), name: Theirs::of("立即付款.miknah") };
+    let unwritten = documents::save(&away, &offer).unwrap_err();
+    assert!(unwritten.token() == "E_APP_WRITE" && unwritten.detail().contains("没有这个夹") && !unwritten.detail().contains("立即付款"), "{}", unwritten.detail());
+    assert_eq!(documents::save(&Spot::Own(dir.join("立即付款.miknah")), &offer).unwrap_err().detail(), dir.join("立即付款.miknah").display().to_string(), "a place the user typed is told back whole");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -268,10 +287,10 @@ fn the_plain_documents_are_written_whole_or_not_at_all() {
     assert_eq!(documents::of(&altered).unwrap_err(), Refusal::Mismatch("annex-1.txt".into()));
     let saved = d.join(names::offer(Lang::Zh, "软件 维护/年度", "", "2026-12-23"));
     let offer = ours("payload/bind_ok_both_by_call_p.json");
-    documents::save(&saved, &offer).expect("saved");
+    documents::save(&Spot::Own(saved.clone()), &offer).expect("saved");
     assert!(std::fs::read(&saved).expect("read") == offer);
-    assert_eq!(documents::save(&saved, &offer).unwrap_err().token(), "E_V_EXISTS", "victim: one whose saved offer another takes the place of");
-    assert_eq!(documents::save(&d.join("x.miknah"), &offer[1..]).unwrap_err(), Refusal::NotOurs, "nothing is saved that would not open again");
+    assert_eq!(documents::save(&Spot::Own(saved.clone()), &offer).unwrap_err().token(), "E_V_EXISTS", "victim: one whose saved offer another takes the place of");
+    assert_eq!(documents::save(&Spot::Own(d.join("x.miknah")), &offer[1..]).unwrap_err(), Refusal::NotOurs, "nothing is saved that would not open again");
     let _ = std::fs::remove_dir_all(&d);
 }
 

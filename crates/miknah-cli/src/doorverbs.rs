@@ -18,7 +18,7 @@ impl Flag {
 
 pub type Home = (&'static str, Vec<(&'static str, Flag)>);
 
-pub const PLACES: [&str; 14] = ["body-file", "data", "file", "forget", "kit", "machine", "manifest-dir", "manifest-file", "mnemonic-out", "new-home", "note-md", "out", "roots", "table"];
+pub const PLACES: [&str; 16] = ["body-file", "data", "file", "forget", "kit", "machine", "manifest-dir", "manifest-file", "mnemonic-out", "new-home", "note-md", "out", "rest-key-file", "roots", "table", "zikaron-dir"];
 
 pub fn is_place(flag: &str) -> bool {
     PLACES.contains(&flag)
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn the_desktop_is_never_handed_a_secret_or_a_folder_it_has_open() {
-        assert_eq!(HOME.len(), 171 - 6 - 2 * 5);
+        assert_eq!(HOME.len(), 257 - 6 - 2 * 5);
         for (verb, row) in HOME.iter() {
             assert!(row.iter().all(|(f, _)| !miknah_literals::schema::SECRET_FLAGS.contains(f) && !NOT_THROUGH.contains(f)), "{verb}");
         }

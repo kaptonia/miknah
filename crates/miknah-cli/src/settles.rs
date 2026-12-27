@@ -7,11 +7,11 @@ use miknah_standard::chain::{Asked, Live};
 use miknah_standard::consent::{act_digest, fund_now, payout_now};
 use miknah_standard::gate::Act;
 use miknah_standard::order::{bytes_of, hex_of, Deal};
-use miknah_standard::{ladder, named, state};
+use miknah_standard::{ladder, named};
+use miknah_term::end;
 use miknah_store::record::Kind;
 use miknah_terms::derive::{Action, Party};
 use miknah_terms::u256::U256;
-use miknah_vault::sign::Purpose;
 
 use crate::answer::{ok, s};
 use crate::book::{self, Opening};
@@ -46,17 +46,21 @@ fn consent_looked(c: &Ctx, f: &Flags, o: &Opening, digest: [u8; 32], then: Diges
     crate::offers::consent_looked(&Sending::on(c, o.contract.chain)?, &o.contract.deal, digest, then)
 }
 
-fn sig_or_consent(c: &Ctx, f: &Flags, o: &Opening, digest: [u8; 32], id: &str, m: &mut Rows) -> R<String> {
+fn sig_or_consent(c: &Ctx, f: &Flags, o: &Opening, digest: [u8; 32], id: &str, m: &mut Rows) -> R<(String, Option<Fault>)> {
     if f.one("--by").is_some() {
         let run = Sending::on(c, o.contract.chain)?;
         let doc = format!("{}-{id}", book::contract_record(o.contract.chain, &o.contract.instance));
-        crate::offers::consented(c, &run, &o.contract.deal, digest, (Kind::Claim, &doc), m)?;
+        let before = c.sent.borrow().len();
+        let told = crate::offers::consented(c, &run, &o.contract.deal, digest, (Kind::Claim, &doc), m);
         m.push(("txs", run.txs()));
-        return Ok(String::new());
+        return match told {
+            Err(e) if c.sent.borrow().len() == before => Err(e),
+            told => Ok((String::new(), told.err())),
+        };
     }
-    let sig = c.signer(Purpose::Agree)?.agree(&digest)?;
+    let sig = c.agrees(&digest)?;
     m.push(("sig", s(&sig)));
-    Ok(sig)
+    Ok((sig, None))
 }
 
 fn settle_offer(c: &Ctx, f: &Flags) -> R<Out> {
@@ -86,12 +90,12 @@ fn settle_offer(c: &Ctx, f: &Flags) -> R<Out> {
         m.extend(consent_looked(c, f, &o, digest, if f.one("--expiry").is_some() { Digest::Same } else { Digest::Anew })?);
         return Ok(ok(m));
     }
-    let sig = sig_or_consent(c, f, &o, digest, &format!("c{n}"), &mut m)?;
+    let (sig, lost) = sig_or_consent(c, f, &o, digest, &format!("c{n}"), &mut m)?;
     let bytes = link::settle_bytes(&site(&o), c.party, n, &amount, expiry, &sig, o.live.current(c.party))?;
     let text = encode(lit::PREFIX_SETTLE, &bytes);
     keep_text(c, &o, &format!("c{n}"), book::SETTLE_OFFER, &text)?;
     m.extend([("sent", Out::B(true)), ("text", s(text))]);
-    Ok(ok(m))
+    lost.map_or_else(|| Ok(ok(m.clone())), |e| Err(e.with(m.clone())))
 }
 
 fn read(f: &Flags, flag: &str) -> R<Text> {
@@ -129,49 +133,47 @@ fn settle(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
-fn owed(asked: &Asked<'_>, d: &Deal, l: &Live) -> R<ladder::Owed> {
+pub fn owed(asked: &Asked<'_>, d: &Deal, l: &Live) -> R<ladder::Owed> {
     let (pf, sf, sp) = (fund_now(d, l, Party::Paying), fund_now(d, l, Party::Serving), payout_now(d, l));
     let apart = |who: &str, others: &[&str]| if others.iter().any(|x| x.eq_ignore_ascii_case(who)) { Ok(U256::ZERO) } else { asked.owed(d, who) };
     Ok(ladder::Owed { paying_fund: asked.owed(d, pf)?, serving_fund: apart(sf, &[pf])?, serving_payout: apart(sp, &[pf, sf])? })
 }
 
-fn returned(o: &Opening) -> R<Rows> {
-    let (d, l) = (&o.contract.deal, &o.live);
-    let r = ladder::returned(d, l, &owed(&Asked { net: &o.net, at: o.at }, d, l)?);
-    Ok(vec![
-        ("paying", s(r.paying_fund.to_dec())),
-        ("serving", s(ladder::plus(&r.serving_fund, &r.serving_payout).to_dec())),
-        ("to", Out::O(vec![("payingFund", s(r.paying_fund.to_dec())), ("servingFund", s(r.serving_fund.to_dec())), ("servingPayout", s(r.serving_payout.to_dec()))])),
-    ])
-}
-
-fn abandoned(o: &Opening, by: Party) -> Out {
-    let open = o.live.claims.iter().enumerate().filter(|(_, c)| matches!(c.step, 1..=3) && state::claimant(&o.live, c) == by.number());
-    Out::A(open.map(|(i, _)| Out::N(i as u64 + 1)).collect())
+fn returned(o: &Opening, closes: &[u64]) -> R<(Rows, miknah_term::seen::Figures)> {
+    let b = crate::standing::back(&o.net, o.at, &o.contract.deal, &o.live)?;
+    let f = b.figures(closes);
+    let to = &b.to;
+    let rows = vec![
+        ("abandons", Out::A(closes.iter().map(|i| Out::N(i + 1)).collect())),
+        ("paying", s(b.paying().to_dec())),
+        ("serving", s(b.serving().to_dec())),
+        ("to", Out::O(vec![("payingFund", s(to.paying_fund.to_dec())), ("servingFund", s(to.serving_fund.to_dec())), ("servingPayout", s(to.serving_payout.to_dec()))])),
+        crate::seen::told(&f),
+    ];
+    Ok((rows, f))
 }
 
 fn release_offer(c: &Ctx, f: &Flags) -> R<Out> {
     let o = book::asked(c)?;
     crate::contracts::need_begun(&o.live)?;
-    let other = crate::seam::other(c.party);
-    if let Some(t) = named::others_open(&o.live, other.number()) {
-        return Err(Fault::down("A1", t.name, "本席有在审的索赔,这份放行要约对方发不出;请在索赔了结后再签"));
-    }
+    end::may_offer(&o.live, c.party)?;
     let digest = act_digest(&o.contract.deal, &Action::Release);
+    let (back, figures) = returned(&o, &end::abandoned(&o.live, crate::seam::other(c.party)))?;
+    crate::seen::agreed(c, &figures, || back.clone())?;
     let mut m = o.triple();
-    m.extend(returned(&o)?);
-    m.extend([("abandons", abandoned(&o, other)), ("digest", s(hex_of(&digest)))]);
+    m.extend(back);
+    m.push(("digest", s(hex_of(&digest))));
     if !c.flags.sends() {
         m.extend([("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
         m.extend(consent_looked(c, f, &o, digest, Digest::Same)?);
         return Ok(ok(m));
     }
-    let sig = sig_or_consent(c, f, &o, digest, "release", &mut m)?;
+    let (sig, lost) = sig_or_consent(c, f, &o, digest, "release", &mut m)?;
     let bytes = link::release_bytes(&site(&o), c.party, &sig, o.live.current(c.party))?;
     let text = encode(lit::PREFIX_RELEASE, &bytes);
     keep_text(c, &o, "release", book::RELEASE_OFFER, &text)?;
     m.extend([("sent", Out::B(true)), ("text", s(text))]);
-    Ok(ok(m))
+    lost.map_or_else(|| Ok(ok(m.clone())), |e| Err(e.with(m.clone())))
 }
 
 fn release(c: &Ctx, f: &Flags) -> R<Out> {
@@ -189,13 +191,14 @@ fn release(c: &Ctx, f: &Flags) -> R<Out> {
     }
     let (serving, paying) = slots(c, given.as_ref().map_or("", |x| x.sig.as_str()))?;
     let run = Sending::on(c, o.contract.chain)?;
-    let due = state::releasable(&o.live);
-    let abandons = if due { Out::A(Vec::new()) } else { abandoned(&o, c.party) };
-    let back = returned(&o)?;
-    let (mut m, sent) = run.single(&o.contract.deal, &Act::Release { serving, paying }, &o.tag(), "E_RELEASE_NOT_YET", Then::Done)?;
+    let due = end::due(&o.live);
+    let closes = if due { Vec::new() } else { end::abandoned(&o.live, c.party) };
+    let (back, figures) = returned(&o, &closes)?;
+    crate::seen::agreed(c, &figures, || back.clone())?;
+    let (mut m, sent) = run.single(&o.contract.deal, &end::release(serving, paying), &o.tag(), "E_RELEASE_NOT_YET", Then::Done)?;
     m.extend(o.triple());
     m.extend(back);
-    m.extend([("abandons", abandons), ("due", Out::B(due))]);
+    m.push(("due", Out::B(due)));
     if matches!(sent, Sent::Landed(_)) {
         let left = run.at().and_then(|at| owed(&Asked { net: &run.net, at }, &o.contract.deal, &o.live));
         let left = left.map(|x| ladder::plus(&ladder::plus(&x.paying_fund, &x.serving_fund), &x.serving_payout));
@@ -210,20 +213,16 @@ fn terminate(c: &Ctx, _f: &Flags) -> R<Out> {
     let o = book::asked(c)?;
     let run = Sending::on(c, o.contract.chain)?;
     let (d, l) = (&o.contract.deal, &o.live);
-    let (mut m, sent) = run.single(d, &Act::Terminate { by: c.party, sig: Vec::new() }, &o.tag(), "E_NOTICE_GIVEN", Then::Done)?;
+    let said = |n: &end::Notice| vec![("last", Out::N(n.last + 1)), ("notice", Out::N(n.periods)), ("releaseFrom", Out::N(n.returnable)), ("stops", Out::N(n.stops)), crate::seen::told(&n.figures())];
+    let before = end::notice(d, l);
+    crate::seen::agreed(c, &before.figures(), || said(&before))?;
+    let (mut m, sent) = run.single(d, &end::terminate(c.party), &o.tag(), "E_NOTICE_GIVEN", Then::Done)?;
     let after = match sent {
-        Sent::Landed(_) => run.at().ok().and_then(|at| miknah_standard::chain::live(&run.net, d, at).ok()),
+        Sent::Landed(_) => run.at().ok().and_then(|at| miknah_standard::chain::live(&run.net, d, at).ok()).map(|l| end::notice(d, &l)),
         Sent::No | Sent::Out(_) => None,
-    }
-    .unwrap_or_else(|| l.clone());
-    let (last, stops) = if after.status.last_set {
-        (after.status.last_period, after.status.t_stop)
-    } else {
-        let last = ladder::period_at(d, l, l.now.timestamp) + l.head.notice;
-        (last, u64::try_from(ladder::starts(d, l, last + 1)).unwrap_or(u64::MAX))
     };
     m.extend(o.triple());
-    m.extend([("last", Out::N(last + 1)), ("releaseFrom", Out::N(state::release_from(l, stops))), ("stops", Out::N(stops))]);
+    m.extend(said(&after.unwrap_or(before)));
     Ok(ok(m))
 }
 

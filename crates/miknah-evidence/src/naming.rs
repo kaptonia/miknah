@@ -4,7 +4,7 @@ use miknah_galeed as k1;
 
 const RESERVED: [&str; 6] = ["terms.md", "payload.json", "receipt.json", "dossier.json", "manifest.json", "transcript.html"];
 
-const RESERVED_NUMBERED: [(&str, Option<&str>); 4] = [("class-", Some("md")), ("annex-", None), ("amendment-", Some("json")), ("entry-", Some("json"))];
+const RESERVED_NUMBERED: [(&str, Option<&str>); 5] = [("class-", Some("md")), ("annex-", None), ("amendment-", Some("json")), ("entry-", Some("json")), ("unlisted-entry-", Some("json"))];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {

@@ -271,6 +271,7 @@ pub struct Candidate {
     pub added_at: u64,
     pub seen: String,
     pub from: Option<From>,
+    pub chain: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -280,6 +281,7 @@ pub struct From {
 }
 
 pub const FROM: &str = "from";
+pub const ON_CHAIN: &str = "chainId";
 
 pub fn candidate_rows_seen(v: &In) -> R<Vec<Candidate>> {
     let four = candidate_rows(v)?;
@@ -300,7 +302,11 @@ pub fn candidate_rows_seen(v: &In) -> R<Vec<Candidate>> {
             },
             _ => None,
         };
-        out.push(Candidate { kind, address, label, added_at, seen, from });
+        let chain = match e.get(ON_CHAIN) {
+            Some(In::Int(n)) => u64::try_from(*n).ok(),
+            _ => None,
+        };
+        out.push(Candidate { kind, address, label, added_at, seen, from, chain });
     }
     Ok(out)
 }

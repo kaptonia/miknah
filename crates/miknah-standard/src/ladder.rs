@@ -88,6 +88,23 @@ pub fn dues_of(d: &Deal, l: &Live, a: u64, b: u64) -> U256 {
     sum
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Units {
+    pub item: usize,
+    pub count: u64,
+    pub amount: U256,
+}
+
+pub fn base_of(l: &Live, n: u64) -> U256 {
+    l.items.steps.get(base_from(l, n)).map_or(U256::ZERO, |s| s.dues)
+}
+
+pub fn own_in(d: &Deal, l: &Live, n: u64) -> Vec<Units> {
+    let falls = |o: &Own| units_through(d, l, o, n) - if n == 0 { 0 } else { units_through(d, l, o, n - 1) };
+    let row = |(item, o): (usize, &Own)| Some((item, falls(o), o)).filter(|(_, c, _)| *c > 0).map(|(item, c, o)| Units { item, count: u64::try_from(c).unwrap_or(u64::MAX), amount: times(&o.amount, &wide(c)) });
+    l.items.own.iter().enumerate().filter_map(row).collect()
+}
+
 fn unsettled(d: &Deal, l: &Live) -> U256 {
     if l.status.settled > l.status.last_period { U256::ZERO } else { dues_of(d, l, l.status.settled, l.status.last_period) }
 }
@@ -387,7 +404,7 @@ pub(crate) mod tests {
                 .map(|c| Type { claimant: c.claimant, claim_window: c.claim_window, no_judge_rung: c.no_judge_rung, filed: false, class_hash: [0; 32], ladder: c.ladder.clone() })
                 .collect(),
             claims: vec![],
-            seats: vec![Seat { judge: a(3), window_start: 0, window_end: 0, accepted: 10_000, state: 0, amount: n(340), standby_credited: U256::ZERO, ruling_credited: U256::ZERO, parties: vec![] }],
+            seats: vec![Seat { judge: a(3), terms_hash: [0; 32], window_start: 0, window_end: 0, accepted: 10_000, state: 0, amount: n(340), standby_credited: U256::ZERO, ruling_credited: U256::ZERO, parties: vec![] }],
             panel: Panel { root: a(0), index: 0, hash: [0; 32], size: 0, router: a(0) },
             paid_out: [U256::ZERO; 3],
             serving: a(1),

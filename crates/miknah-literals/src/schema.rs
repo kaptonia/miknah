@@ -109,6 +109,7 @@ pub const UNANSWERED: &[&str] = &[
     "E_NODE_REFUSED",
     "E_UNCHECKED",
     "E_ACT_LEDGER_UNDECIDED",
+    "E_CANDS_UNREACHABLE",
 ];
 
 pub fn class(token: &str) -> Exit {

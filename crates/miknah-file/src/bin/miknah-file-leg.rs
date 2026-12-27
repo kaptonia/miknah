@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use miknah_file::{class, documents, media, open, texts, Refusal};
+use miknah_file::{class, documents, media, open, texts, Refusal, Spot};
 use miknah_literals::json::{write, Out};
 use miknah_literals::misuse::{Lang, Misuse};
 use std::path::Path;
@@ -23,7 +23,7 @@ fn main() -> ExitCode {
         ["media", file] => bytes(file).map(|b| media::of(&b)).map(|m| vec![("extension", text(m.extension())), ("opens", Out::B(m.opens()))]),
         ["classes", lang @ ("zh" | "en"), file] => classes(if *lang == "zh" { Lang::Zh } else { Lang::En }, file),
         ["export", file, dir] => export(file, dir),
-        ["save", from, to] => bytes(from).and_then(|b| documents::save(Path::new(to), &b)).map(|()| vec![]),
+        ["save", from, to] => bytes(from).and_then(|b| documents::save(&Spot::Own(Path::new(to).to_path_buf()), &b)).map(|()| vec![]),
         _ => return misuse(&Misuse::verb(words.first().copied())),
     };
     let answer = match said {

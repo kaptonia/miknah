@@ -468,7 +468,10 @@ fn without_password(c: miknah_net::Choice) -> miknah_net::Choice {
 }
 
 pub fn proxy_now() -> miknah_net::Choice {
-    match read_face() {
+    if let Some(given) = miknah_chain::transport::way_here() {
+        return given;
+    }
+    match crate::kept::face() {
         Ok(m) if m.held => proxy_choice(&m),
         Ok(_) => LAST_ROUTE.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or(miknah_net::Choice::System),
         Err(_) => miknah_net::Choice::System,
@@ -476,8 +479,8 @@ pub fn proxy_now() -> miknah_net::Choice {
 }
 
 pub fn rest_keys_now() -> Vec<(String, String)> {
-    match read_face() {
-        Ok(m) if m.held => m.rest_keys.0,
+    match crate::kept::face() {
+        Ok(m) if m.held => m.rest_keys.0.clone(),
         _ => Vec::new(),
     }
 }
@@ -517,12 +520,24 @@ pub fn idle_due(last: f64, now: f64, secs: u64) -> bool {
 }
 
 pub fn idle_locks(m: &Machine, last: f64, now: f64) -> bool {
-    m.auto_lock && idle_due(last, now, m.auto_lock_secs)
+    locks_at(m, last).is_some() && idle_due(last, now, m.auto_lock_secs)
+}
+
+pub fn locks_at(m: &Machine, last: f64) -> Option<f64> {
+    m.auto_lock.then(|| last + m.auto_lock_secs as f64)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lock_that_is_off_has_no_time_and_one_that_is_on_locks_at_it() {
+        let on = Machine { auto_lock: true, auto_lock_secs: 300, ..Machine::default() };
+        let off = Machine { auto_lock: false, ..on.clone() };
+        assert_eq!((locks_at(&on, 10.0), locks_at(&off, 10.0)), (Some(310.0), None), "victim: one who turned the lock off and whose window is drawn twice a second from then on");
+        assert!(idle_locks(&on, 10.0, 310.0) && !idle_locks(&on, 10.0, 309.0) && !idle_locks(&off, 10.0, 9_999.0));
+    }
 
     #[test]
     fn unknown_members_and_the_proxy_cell_are_carried() {

@@ -352,7 +352,8 @@ impl Store {
                 let was = old.iter().find(|o| &o.kind == k && &o.address == a);
                 let seen = was.map(|o| o.seen.clone()).unwrap_or_default();
                 let from = was.and_then(|o| o.from.clone());
-                Candidate { kind: k.clone(), address: a.clone(), label: l.clone(), added_at: *t, seen, from }
+                let chain = was.and_then(|o| o.chain);
+                Candidate { kind: k.clone(), address: a.clone(), label: l.clone(), added_at: *t, seen, from, chain }
             })
             .collect();
         self.put_candidates_seen(addr, &full, now)
@@ -378,6 +379,7 @@ impl Store {
                                     ("kind", Out::S(c.kind.clone())),
                                     ("label", Out::S(c.label.clone())),
                                 ];
+                                m.extend(c.chain.map(|n| (miknah_store::record::ON_CHAIN, Out::N(n))));
                                 if !c.seen.is_empty() {
                                     m.push(("seen", Out::S(c.seen.clone())));
                                 }

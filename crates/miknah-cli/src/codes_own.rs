@@ -16,7 +16,7 @@ macro_rules! words {
 }
 
 words! {
-    Reason 16 {
+    Reason 23 {
         Args => "E_ARGS",
         Unreadable => "E_UNREADABLE",
         Key => "E_KEY",
@@ -33,6 +33,13 @@ words! {
         CredentialShape => "E_CREDENTIAL_SHAPE",
         CredentialPassMissing => "E_CREDENTIAL_PASS_MISSING",
         CredentialPassUnknown => "E_CREDENTIAL_PASS_UNKNOWN",
+        DoorUnread => "E_DOOR_UNREAD",
+        DoorShut => "E_DOOR_SHUT",
+        InFlight => "E_IN_FLIGHT",
+        Rekeying => "E_REKEYING",
+        Locked => "E_LOCKED",
+        NoHome => "E_NO_HOME",
+        Denied => "E_APP_DENIED",
     }
 }
 

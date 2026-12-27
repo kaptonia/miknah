@@ -325,7 +325,7 @@ pub fn fill_log_indexes(s: &mut Settings) -> bool {
 
 fn kept_columns(s: &Settings, fresh: Chain) -> Chain {
     match s.chain(fresh.chain_id) {
-        Some(c) => Chain { rest: c.rest.clone(), log_indexes: c.log_indexes.clone(), log_indexes_seeded: c.log_indexes_seeded.clone(), ..fresh },
+        Some(c) => Chain { rest: c.rest.clone(), log_indexes: c.log_indexes.clone(), log_indexes_seeded: c.log_indexes_seeded.clone(), nodes_seeded: c.nodes_seeded.clone(), ..fresh },
         None => fresh,
     }
 }
@@ -418,12 +418,22 @@ fn address_ok(a: &str) -> bool {
     a.len() == 42 && a.starts_with("0x") && a[2..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+fn typed_beside_a_preset(cells: &[String], n: &Network) -> bool {
+    let own = of_preset_cells(n);
+    let differs = |i: usize| !cell(cells, i).eq_ignore_ascii_case(cell(&own, i));
+    n.kind.trades() && cells.len() != WALLET_CELLS && (differs(CELL_TOKEN) || differs(CELL_FROM))
+}
+
 pub fn wanted(cells: &[String]) -> Vec<usize> {
+    let named = cell(cells, CELL_CHAIN).parse::<u64>().ok().and_then(k7::network_of);
+    if named.is_some_and(|n| typed_beside_a_preset(cells, &n)) {
+        return Vec::new();
+    }
     let want = match sheet_kind(cells) {
         Kind::Wallet if cell(cells, CELL_CHAIN).parse::<u64>().ok().and_then(k7::network_of).is_some() => vec![CELL_CHAIN, CELL_NODES],
         Kind::Wallet => vec![CELL_CHAIN, CELL_NODES, CELL_COINS],
         Kind::Trade => {
-            let mut want = vec![CELL_CHAIN, CELL_FROM, CELL_NODES];
+            let mut want = vec![CELL_CHAIN, CELL_NODES];
             want.extend(CELL_CONTRACTS..CELLS);
             want
         }
@@ -572,10 +582,15 @@ fn wallet_asked(cells: &[String], chain_id: u64) -> Result<Asked, Refused> {
     Ok(Asked { chain: Chain { name, nodes, rest: Vec::new(), ..base }, token: coins.first().cloned().unwrap_or_default(), kind: Kind::Wallet, coins })
 }
 
+pub fn from_typed(cells: &[String]) -> Result<Option<u64>, Refused> {
+    let typed = cell(cells, CELL_FROM);
+    if typed.is_empty() { Ok(None) } else { typed.parse().map(Some).map_err(|_| Refused::Whole(CELL_FROM)) }
+}
+
 pub fn asked_of(cells: &[String]) -> Result<Asked, Refused> {
     if let Some(n) = cell(cells, CELL_CHAIN).parse::<u64>().ok().and_then(k7::network_of) {
         let form = if cells.len() == WALLET_CELLS { Kind::Wallet } else { Kind::Trade };
-        if Kind::of_preset(&n) != form {
+        if Kind::of_preset(&n) != form || typed_beside_a_preset(cells, &n) {
             return Err(Refused::Preset(n.chain_id));
         }
     }
@@ -588,7 +603,7 @@ pub fn asked_of(cells: &[String]) -> Result<Asked, Refused> {
     if sheet_kind(cells) == Kind::Wallet {
         return wallet_asked(cells, chain_id);
     }
-    let from_block = whole(CELL_FROM)?;
+    let from_block = from_typed(cells)?.unwrap_or(0);
     for (i, at) in fixed().iter().enumerate() {
         let typed = cell(cells, CELL_CONTRACTS + i);
         if !address_ok(typed) {
@@ -835,6 +850,19 @@ mod tests {
     }
 
     #[test]
+    fn a_preset_number_typed_with_a_coin_or_a_start_of_ones_own_is_named_a_preset_and_its_cells_are_not_judged() {
+        let n = k7::network_of(11_155_111).expect("a shipped test chain");
+        let own = of_preset_cells(&n);
+        assert_eq!(asked_of(&own).map(|a| a.chain.chain_id), Ok(11_155_111));
+        for (i, v) in [(CELL_TOKEN, "0x396b8f619caa7b8624710d140dfb2689171c0c11"), (CELL_FROM, "1"), (CELL_TOKEN, "")] {
+            let mut c = own.clone();
+            c[i] = v.into();
+            assert_eq!(asked_of(&c), Err(Refused::Preset(11_155_111)), "victim: one told the coin he typed has no decimals when another coin was read");
+            assert!(wanted(&c).is_empty(), "nothing is asked for on a sheet that cannot be kept");
+        }
+    }
+
+    #[test]
     fn a_known_chain_reads_its_preset_cells_and_one_not_known_reads_what_was_measured() {
         let mut s = Settings::default();
         only(&mut s, factory(&k7::NETWORK_MAINNET));
@@ -895,8 +923,11 @@ mod tests {
         assert_eq!(with(CELL_TOKEN, "usdc"), Err(Refused::Address(CELL_TOKEN)));
         assert!(matches!(with(CELL_NODES, "not-a-node"), Err(Refused::Node(_))));
         assert!(matches!(with(CELL_REST, "http://api.example.org/v2/api"), Err(Refused::Rest(_))), "a REST row is https");
-        let op = with(CELL_CHAIN, "10").expect("the OP row by number");
-        assert_eq!((op.chain.from_block, op.chain.name.clone()), (k7::NETWORK_OP.lowest_block(), None), "a known chain keeps its own start and name whatever is typed");
+        assert_eq!(with(CELL_CHAIN, "10"), Err(Refused::Preset(10)), "victim: one whose typed coin is dropped without a word because the number is a shipped chain's");
+        let mut c = of_preset_cells(&k7::NETWORK_OP);
+        c[CELL_NODES] = "http://127.0.0.1:1".into();
+        let op = asked_of(&c).expect("the OP row by number");
+        assert_eq!((op.chain.from_block, op.chain.name.clone()), (k7::NETWORK_OP.lowest_block(), None), "a known chain keeps its own start and name");
     }
 
     #[test]

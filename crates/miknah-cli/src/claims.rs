@@ -90,10 +90,10 @@ fn filed_in(seen: &[Seen]) -> Vec<(u64, u64, U256)> {
 }
 
 fn file(c: &Ctx, f: &Flags) -> R<Out> {
-    let o = book::asked(c)?;
+    let mut o = book::asked(c)?;
     let asked = filings(f)?;
+    let evidence = crate::evidence::from_dir(c, f, &mut o)?;
     let (d, l) = (&o.contract.deal, &o.live);
-    let evidence = crate::bench::from_dir(c, f, &o)?;
     let act = Act::FileClaim { filings: asked.clone() };
     let run = Sending::on(c, o.contract.chain)?;
     let lost = crate::amends::unregistered(c, &o)?;
@@ -124,7 +124,7 @@ fn file(c: &Ctx, f: &Flags) -> R<Out> {
     m.push(("lost", Out::A(lost.into_iter().map(Out::N).collect())));
     m.push(("stops", Out::O(vec![("at", Out::N(after.status.t_stop)), ("lastPeriod", Out::N(after.status.last_period + 1))])));
     m.extend(o.triple());
-    crate::bench::then_commit(&run, &o, evidence, m)
+    crate::evidence::then_commit(&run, &o, evidence, m)
 }
 
 fn claim_no(f: &Flags) -> R<u64> {
@@ -151,7 +151,11 @@ fn pay(c: &Ctx, f: &Flags) -> R<Out> {
             if c.flags.sends() {
                 o = book::open_at(c, run.net.clone(), run.at()?, &o.contract.instance.clone())?;
             } else {
+                let first = run.preview(&o.contract.deal, &miknah_term::pay::pay(first))?;
+                let approvals = first.iter().find_map(|(k, v)| if let (&"approvals", Out::A(a)) = (k, v) { Some(a.len()) } else { None }).unwrap_or(0);
+                let many = [(miknah_standard::gate::Name::Pay, paid.len()), (miknah_standard::gate::Name::RespondPay, 1)];
                 let mut m = o.triple();
+                m.push(crate::fees::network(&run, crate::fees::several(&run, &many, approvals * paid.len()), run.at()?));
                 m.extend([("action", s("respondPay")), ("claim", Out::N(n + 1)), ("periods", Out::A(paid)), ("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
                 return Ok(ok(m));
             }
@@ -168,9 +172,9 @@ fn pay(c: &Ctx, f: &Flags) -> R<Out> {
 }
 
 fn dispute(c: &Ctx, f: &Flags, follow: bool) -> R<Out> {
-    let o = book::asked(c)?;
+    let mut o = book::asked(c)?;
     let n = claim_no(f)?;
-    let evidence = crate::bench::from_dir(c, f, &o)?;
+    let evidence = crate::evidence::from_dir(c, f, &mut o)?;
     let act = if follow { Act::FollowUp { claim: n, sig: Vec::new() } } else { Act::Contest { claim: n, sig: Vec::new() } };
     let run = Sending::on(c, o.contract.chain)?;
     let (d, l) = (&o.contract.deal, &o.live);
@@ -189,7 +193,7 @@ fn dispute(c: &Ctx, f: &Flags, follow: bool) -> R<Out> {
             m.push(if follow { ("ruleBy", Out::N(l.now.timestamp.saturating_add(d.quote.ruling_window))) } else { ("followBy", Out::N(l.now.timestamp.saturating_add(d.offer().follow_up_window))) });
         }
     }
-    crate::bench::then_commit(&run, &o, evidence, m)
+    crate::evidence::then_commit(&run, &o, evidence, m)
 }
 
 pub fn ends(seen: &[Seen]) -> Vec<Out> {

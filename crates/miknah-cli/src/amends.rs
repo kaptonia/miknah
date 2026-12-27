@@ -7,14 +7,11 @@ use miknah_literals::misuse::lang;
 use miknah_scan::scan;
 use miknah_standard::chain::Asked;
 use miknah_standard::consent::{key_of, signed_by, slot_that_stands};
-use miknah_standard::gate::Act;
 use miknah_standard::order::{bytes_of, hex_of};
-use miknah_standard::precheck;
 use miknah_store::record::{Kind, Record};
 use miknah_store::seam::Box_;
+use miknah_term::amend::{self, After, Stage};
 use miknah_terms::derive::Party;
-use miknah_terms::u256::U256;
-use miknah_vault::sign::Purpose;
 
 use crate::answer::{ok, s, strs};
 use crate::book::{self, Opening};
@@ -40,6 +37,10 @@ fn held(c: &Ctx, o: &Opening, seq: u64) -> R<Option<(Record, Envelope)>> {
     Ok(Some((r, e)))
 }
 
+pub fn kept(c: &Ctx, o: &Opening, seq: u64) -> R<Option<Envelope>> {
+    Ok(held(c, o, seq)?.map(|(_, e)| e))
+}
+
 fn need(c: &Ctx, o: &Opening, seq: u64) -> R<(Record, Envelope)> {
     held(c, o, seq)?.ok_or_else(|| Fault::Missing(format!("本机没有第 {seq} 份修正案")))
 }
@@ -58,7 +59,8 @@ fn keep(c: &Ctx, o: &Opening, mut e: Envelope, by: Party) -> R<Kept> {
             e.serving_sig = e.serving_sig.or(was.serving_sig);
             e.paying_sig = e.paying_sig.or(was.paying_sig);
         } else {
-            let signed: Vec<&str> = [(Party::Serving, &was.serving_sig), (Party::Paying, &was.paying_sig)].into_iter().filter(|(_, x)| x.is_some()).map(|(p, _)| p.name()).collect();
+            let consents = consent_words(o, &was)?.1;
+            let signed: Vec<&str> = [Party::Serving, Party::Paying].into_iter().zip(consents).filter(|(_, x)| *x).map(|(p, _)| p.name()).collect();
             if !signed.is_empty() {
                 replaced.push(("replaced", Out::O(vec![("hash", s(hex_of(&was.amendment.hash))), ("signed", strs(signed))])));
             }
@@ -70,43 +72,46 @@ fn keep(c: &Ctx, o: &Opening, mut e: Envelope, by: Party) -> R<Kept> {
     Ok(Kept { envelope: e, by, replaced })
 }
 
-fn standing(c: &Ctx, o: &mut Opening) -> R<Sheet> {
-    let l = &o.live;
-    if l.head.seq == 0 {
-        let of = o.contract.deal.offer();
-        return Ok(Sheet::standing(of.deposit_periods, of.deposit_extra.to_dec(), of.bond.to_dec(), l.head.notice));
-    }
-    let of = |a: &Amendment| Sheet::standing(a.deposit_periods, a.deposit_extra.to_dec(), a.bond.to_dec(), a.notice);
-    if let Some((_, e)) = held(c, o, l.head.seq)? {
-        if e.amendment.hash == l.head.hash {
-            return Ok(of(&e.amendment));
-        }
+pub fn from_head(c: &Ctx, o: &mut Opening) -> R<Sheet> {
+    let last = if o.live.head.seq == 0 { None } else { Some(last_link(c, o)?) };
+    Ok(amend::from_head(&o.contract.deal, &o.live, last.as_ref()))
+}
+
+fn last_link(c: &Ctx, o: &mut Opening) -> R<Amendment> {
+    if let Some((_, e)) = held(c, o, o.live.head.seq)?.filter(|(_, e)| e.amendment.hash == o.live.head.hash) {
+        return Ok(e.amendment);
     }
     let instance = o.contract.instance.clone();
     let opened = scan::opened_at(o.events()?, &instance)?;
-    let built = scan::rebuild(&o.net, &opened, o.at)?;
-    let last = built.links.last().filter(|x| x.amendment.hash == o.live.head.hash);
-    Ok(of(&last.ok_or_else(|| Fault::down("A3", "E_A3_REBUILD", "链头那一份修正案还原不出,本机也没有它的文件"))?.amendment))
+    let mut built = scan::rebuild(&o.net, &opened, o.at)?;
+    let last = built.links.pop().filter(|x| x.amendment.hash == o.live.head.hash);
+    Ok(last.ok_or_else(|| Fault::down("A3", "E_A3_REBUILD", "链头那一份修正案还原不出,本机也没有它的文件"))?.amendment)
 }
 
 fn nets(o: &Opening, a: &Amendment) -> Rows {
-    match precheck::figures(&o.contract.deal, &o.live, a) {
+    match amend::after(&o.contract.deal, &o.live, a) {
         Err(n) => vec![("net", Out::Null), ("refusedAt", Out::N(u64::from(n)))],
-        Ok(f) => {
-            let of = |x: Option<miknah_amend::wide::Wide>| x.map_or(Out::Null, |x| s(x.to_dec()));
-            let mut m = vec![
-                ("bond", s(a.bond.to_dec())),
-                ("deposit", s(f.escrow.deposit.to_dec())),
-                ("dues", s(f.dues.to_dec())),
-                ("moneyNow", Out::B([f.paying_net, f.serving_net].iter().flatten().any(|x| !x.or_zero().narrow().unwrap_or(U256::ZERO).is_zero()))),
-                ("net", Out::O(vec![("paying", of(f.paying_net)), ("serving", of(f.serving_net))])),
-            ];
-            if f.paying_net.is_none() || f.serving_net.is_none() {
-                m.push(("chainDecides", Out::B(true)));
-            }
-            m
-        }
+        Ok(x) => said(&x, a),
     }
+}
+
+fn said(x: &After, a: &Amendment) -> Rows {
+    let of = |x: Option<miknah_amend::wide::Wide>| x.map_or(Out::Null, |x| s(x.to_dec()));
+    let mut m = vec![
+        ("bond", s(x.bond.to_dec())),
+        ("counted", s(x.counted.to_dec())),
+        ("deposit", s(x.deposit.to_dec())),
+        ("dues", s(x.dues.to_dec())),
+        ("lf", x.lf.map_or(Out::Null, |x| s(x.to_dec()))),
+        ("moneyNow", Out::B(Party::ALL.iter().any(|p| x.brings(*p).is_some_and(|x| !x.is_zero())))),
+        ("net", Out::O(vec![("paying", of(x.paying)), ("serving", of(x.serving))])),
+        ("reserve", s(x.reserve.to_dec())),
+        crate::seen::told(&x.figures(a)),
+    ];
+    if x.paying.is_none() || x.serving.is_none() {
+        m.push(("chainDecides", Out::B(true)));
+    }
+    m
 }
 
 fn changes(a: &Amendment) -> Out {
@@ -156,24 +161,87 @@ fn consent_words(o: &Opening, e: &Envelope) -> R<(Out, [bool; 2])> {
     Ok((Out::O(vec![("paying", b.map_or(Out::Null, s)), ("serving", a.map_or(Out::Null, s))]), [a.is_some(), b.is_some()]))
 }
 
+#[derive(Clone, Debug)]
+pub struct Link {
+    pub seq: u64,
+    pub hash: String,
+    pub stage: Stage,
+    pub envelope: Option<Envelope>,
+    pub by: Option<Party>,
+    pub made: u64,
+    pub consents: [bool; 2],
+    pub after: Option<Result<After, u8>>,
+    pub landed: Option<crate::standing::Landed>,
+    pub overtaken: bool,
+}
+
+fn registered(c: &Ctx, o: &mut Opening) -> R<Vec<(Link, Option<Record>)>> {
+    let mut all: Vec<(u64, String, crate::standing::Landed)> = Vec::new();
+    let mut exact = usize::MAX;
+    for m in o.events()? {
+        match m.log.name {
+            "Registered" => {
+                let Some((seq, hash)) = m.log.args.first().and_then(|v| v.small().ok()).zip(m.log.args.get(1).and_then(|v| v.word().ok())) else { continue };
+                all.push((seq, hex_of(&hash), crate::standing::Landed { tx: m.tx.clone(), block: m.block, at: None }));
+            }
+            "OverduePaid" | "ClaimEnded" => exact = exact.min(all.len()),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for (seq, hash, landed) in all {
+        let kept = held(c, o, seq)?;
+        let overtaken = kept.as_ref().is_some_and(|(_, e)| hex_of(&e.amendment.hash) != hash);
+        let (r, e) = kept.filter(|_| !overtaken).map_or((None, None), |(r, e)| (Some(r), Some(e)));
+        let (by, made) = r.as_ref().map_or((None, 0), |r| (Some(book::written_by(r, c.party)), r.created));
+        out.push((Link { seq, hash, stage: Stage::Registered, envelope: e, by, made, consents: [true; 2], after: None, landed: Some(landed), overtaken }, r));
+    }
+    let docs: Vec<Option<Amendment>> = out.iter().map(|(l, _)| l.envelope.as_ref().map(|e| e.amendment.clone())).collect();
+    for ((l, _), x) in out.iter_mut().zip(amend::walked(&o.contract.deal, &o.live, &docs)).take(exact) {
+        l.after = x.map(Ok);
+    }
+    Ok(out)
+}
+
+fn waiting(c: &Ctx, o: &Opening) -> R<Option<(Link, Record)>> {
+    let Some((r, e)) = held(c, o, o.live.head.seq + 1)? else { return Ok(None) };
+    let (_, consents) = consent_words(o, &e)?;
+    let a = &e.amendment;
+    let stage = amend::stage(&o.live, a, consents, c.party);
+    let after = Some(amend::after(&o.contract.deal, &o.live, a));
+    Ok(Some((Link { seq: a.seq, hash: hex_of(&a.hash), stage, by: Some(book::written_by(&r, c.party)), made: r.created, consents, after, landed: None, overtaken: false, envelope: Some(e) }, r)))
+}
+
+pub fn links(c: &Ctx, o: &mut Opening) -> R<Vec<Link>> {
+    let mut out: Vec<Link> = registered(c, o)?.into_iter().map(|(l, _)| l).collect();
+    for l in out.iter_mut().filter_map(|l| l.landed.as_mut()) {
+        l.at = crate::standing::stamped(&o.net, l.block);
+    }
+    out.extend(waiting(c, o)?.map(|(l, _)| l));
+    Ok(out)
+}
+
 pub fn rows(c: &Ctx, o: &mut Opening) -> R<Out> {
     let mut out = Vec::new();
-    let registered: Vec<(u64, String, String)> = o.events()?.iter().filter(|m| m.log.name == "Registered").filter_map(|m| Some((m.log.args.first()?.small().ok()?, hex_of(&m.log.args.get(1)?.word().ok()?), m.tx.clone()))).collect();
-    for (seq, hash, tx) in &registered {
-        let mut m = vec![("hash", s(hash)), ("registered", Out::B(true)), ("seq", Out::N(*seq)), ("tx", s(tx))];
-        if let Some((r, e)) = held(c, o, *seq)?.filter(|(_, e)| hex_of(&e.amendment.hash) == *hash) {
+    for (l, r) in registered(c, o)? {
+        let mut m = vec![("hash", s(&l.hash)), ("registered", Out::B(true)), ("seq", Out::N(l.seq)), ("state", s(l.stage.word())), ("tx", s(l.landed.map(|x| x.tx).unwrap_or_default()))];
+        if l.overtaken {
+            m.push(("overtaken", Out::B(true)));
+        }
+        if let Some((r, e)) = r.zip(l.envelope) {
             m.extend([("changes", changes(&e.amendment)), ("digest", s(hex_of(&e.amendment.digest())))]);
             m.extend(words(c, book::written_by(&r, c.party), &e));
         }
         out.push(Out::O(m));
     }
-    let next = o.live.head.seq + 1;
-    if let Some((r, e)) = held(c, o, next)? {
-        let (consents, _) = consent_words(o, &e)?;
-        let mut m = vec![("changes", changes(&e.amendment)), ("consents", consents), ("digest", s(hex_of(&e.amendment.digest()))), ("hash", s(hex_of(&e.amendment.hash))), ("registered", Out::B(false)), ("seq", Out::N(next)), ("stale", Out::B(e.amendment.prev != o.live.head.hash))];
-        m.extend(nets(o, &e.amendment));
-        m.extend(words(c, book::written_by(&r, c.party), &e));
-        out.push(Out::O(m));
+    if let Some((l, r)) = waiting(c, o)? {
+        if let Some(e) = l.envelope {
+            let (consents, _) = consent_words(o, &e)?;
+            let mut m = vec![("changes", changes(&e.amendment)), ("consents", consents), ("digest", s(hex_of(&e.amendment.digest()))), ("hash", s(l.hash)), ("registered", Out::B(false)), ("seq", Out::N(l.seq)), ("stale", Out::B(l.stage == Stage::Stale)), ("state", s(l.stage.word()))];
+            m.extend(nets(o, &e.amendment));
+            m.extend(words(c, book::written_by(&r, c.party), &e));
+            out.push(Out::O(m));
+        }
     }
     Ok(Out::A(out))
 }
@@ -207,30 +275,26 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
 
 fn running(o: &Opening) -> R<()> {
     crate::contracts::need_begun(&o.live)?;
-    if o.live.stopped() {
-        return Err(Fault::down("A1", "E_AMENDMENT_STOPPED", "期已止,链上不再登记修正案"));
-    }
-    Ok(())
+    Ok(amend::running(&o.live)?)
 }
 
 fn fresh(o: &Opening, a: &Amendment) -> R<()> {
-    if a.seq != o.live.head.seq + 1 || a.prev != o.live.head.hash {
-        return Err(Fault::down("A1", "E_AMENDMENT_STALE", format!("链头是第 {} 环,这一份是第 {} 环", o.live.head.seq, a.seq)));
-    }
-    Ok(())
+    Ok(amend::fresh(&o.live, a)?)
 }
 
 fn draft(c: &Ctx, f: &Flags) -> R<Out> {
     let mut o = book::asked(c)?;
     running(&o)?;
-    let mut sheet = standing(c, &mut o)?;
+    let mut sheet = from_head(c, &mut o)?;
     if let Some(p) = f.one("--file") {
         let v = book::typed_json(&book::read_file(p, 1 << 20)?).map_err(|t| Fault::Arg(format!("起草档读不成:{t}")))?;
         sheet.read(&v)?;
     }
     for one in f.many("--set") {
-        let (k, v) = one.split_once('=').ok_or_else(|| Fault::Arg("--set 的形是 格=值".into()))?;
-        sheet.put(k, v)?;
+        match one.split_once('=').ok_or_else(|| Fault::Arg("--set 的形是 格=值".into()))? {
+            ("note", v) => sheet.note = Some(v.to_string()).filter(|n| !n.trim().is_empty()),
+            (k, v) => sheet.put(k, v)?,
+        }
     }
     if let Some(p) = f.one("--note-md") {
         sheet.note = Some(String::from_utf8(book::read_file(p, 1 << 20)?).map_err(|_| Fault::Arg("说明不是 UTF-8 文字".into()))?);
@@ -268,7 +332,7 @@ fn sign(c: &Ctx, f: &Flags) -> R<Out> {
         o.at = run.at()?;
         m.push(("txs", run.txs()));
     } else {
-        let sig = c.signer(Purpose::Agree)?.agree(&digest)?;
+        let sig = c.agrees(&digest)?;
         m.push(("sig", s(&sig)));
         match c.party {
             Party::Serving => e.serving_sig = Some(sig),
@@ -285,14 +349,14 @@ fn export(c: &Ctx, f: &Flags) -> R<Out> {
     let (r, e) = need(c, &o, f.need_int("--seq")?)?;
     let bytes = book::part(c, Box_::Contracts, &r.id, book::ENVELOPE)?;
     let name = miknah_file::names::amendment(lang(), &crate::contracts::title_of(&o.contract), e.amendment.seq, e.is_complete());
-    let at = book::landing(f.need("--out")?, &name, true)?;
-    let mut m = book::save(&at, &bytes)?;
+    let at = book::landing(c, book::author(c, &o.contract.deal.offer().terms_hash)?, f.need("--out")?, &name, true)?;
+    let mut m = at.save(&bytes)?;
     m.push(("consents", consent_words(&o, &e)?.0));
     Ok(ok(m))
 }
 
 fn import(c: &Ctx, f: &Flags) -> R<Out> {
-    let opened = crate::drafts::opened(f.need("--file")?, Sort::Amendment)?;
+    let opened = crate::drafts::opened(c, f.need("--file")?, Sort::Amendment)?;
     let Document::Amendment(e) = opened.document else { return Err(Fault::named("E_FILE_OTHER_KIND", "amendment")) };
     let (chain, instance) = (e.amendment.chain_id, e.amendment.instance.clone());
     if c.asked_chain.is_some_and(|x| x != chain) {
@@ -328,7 +392,10 @@ fn register(c: &Ctx, f: &Flags) -> R<Out> {
         let given = x.as_deref().map(|x| bytes_of("签名", x)).transpose()?.unwrap_or_default();
         Ok(slot_that_stands(&asked, key_of(&o.contract.deal, p), &digest, given)?)
     };
-    let act = Act::Register { amendment: Box::new(e.amendment.clone()), serving: slot(Party::Serving, &e.serving_sig)?, paying: slot(Party::Paying, &e.paying_sig)? };
+    let act = amend::register(e.amendment.clone(), slot(Party::Serving, &e.serving_sig)?, slot(Party::Paying, &e.paying_sig)?);
+    if let Ok(x) = amend::after(&o.contract.deal, &o.live, &e.amendment) {
+        crate::seen::agreed(c, &x.figures(&e.amendment), || said(&x, &e.amendment))?;
+    }
     let run = Sending::on(c, o.contract.chain)?;
     let (mut m, _) = run.single(&o.contract.deal, &act, &o.tag(), "E_AMENDMENT_STALE", Then::Done)?;
     m.extend(o.triple());

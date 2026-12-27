@@ -53,8 +53,13 @@ pub(crate) fn word(s: Seat) -> &'static str {
 pub fn find<'a>(v: &'a Vault, address: &str) -> R<&'a Identity> {
     v.identities
         .iter()
-        .find(|i| i.address.eq_ignore_ascii_case(address))
+        .find(|i| same_key(&i.address, address))
         .ok_or_else(|| Fault::NoIdentity(format!("身份表上没有 {address}")))
+}
+
+fn same_key(a: &str, b: &str) -> bool {
+    let ends = |x: &str| x.get(..6).zip(x.get(x.len().saturating_sub(4)..)).map(|(h, t)| format!("{h}{t}").to_ascii_lowercase());
+    a.eq_ignore_ascii_case(b) && ends(a).is_some() && ends(a) == ends(b)
 }
 
 pub fn find_in(data: &str, address: &str) -> R<Seat> {

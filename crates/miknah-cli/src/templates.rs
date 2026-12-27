@@ -1,3 +1,6 @@
+use miknah_draft::annex;
+use miknah_draft::bad::Bad;
+use miknah_draft::cells::missing;
 use miknah_literals::json::Out;
 use miknah_literals::misuse::{lang, Lang};
 use miknah_store::record::{Kind, Record};
@@ -5,7 +8,7 @@ use miknah_store::seam::Box_;
 use miknah_terms::compose::{self, BadCell, Cells};
 use miknah_terms::derive::Party;
 use miknah_terms::doc::terms;
-use miknah_terms::fee::escrow;
+use miknah_terms::fee::{escrow, Escrow};
 use miknah_terms::form;
 use miknah_terms::u256::U256;
 
@@ -15,6 +18,12 @@ use crate::fault::{Fault, Rows, R};
 use crate::home::Ctx;
 use crate::send::field;
 use crate::shared::Flags;
+
+impl From<Bad> for Fault {
+    fn from(b: Bad) -> Fault {
+        Fault::named("E_TEMPLATE_FORM", format!("{}:{}", b.cell, b.why))
+    }
+}
 
 impl From<BadCell> for Fault {
     fn from(b: BadCell) -> Fault {
@@ -36,26 +45,16 @@ fn read_cells(b: &[u8]) -> R<Cells> {
     Ok(compose::shaped(&v)?)
 }
 
-pub fn payer(cells: &Cells) -> Option<(&str, &str)> {
-    let key = compose::text_in(cells, "payingKey")?;
-    Some((key, compose::text_in(cells, "payingFund").unwrap_or(key)))
+fn onto(c: &Ctx, cells: &mut Cells, chain: u64) {
+    miknah_draft::cells::onto(cells, chain, first_token(c, chain));
 }
 
-fn onto(cells: &mut Cells, chain: u64) {
-    let moved = book::cell_int(cells, "chainId") != chain;
-    if moved && compose::cell(cells, "chainId").is_some() {
-        cells.retain(|(k, _)| k != "token");
-        cells.extend(first_token(chain).map(|t| ("token".to_string(), miknah_galeed::Value::Str(t))));
-        compose::lay(cells, "candidates", miknah_galeed::Value::Arr(Vec::new()));
-    }
-    compose::lay(cells, "chainId", miknah_galeed::Value::Int(chain));
+pub fn first_token(c: &Ctx, chain: u64) -> Option<String> {
+    c.session().ok()?;
+    miknah_draft::cells::first_token(chain).or_else(|| miknah_vault::tokens::list(&c.data).into_iter().find(|t| t.chain == chain).map(|t| t.address.to_ascii_lowercase()))
 }
 
-fn first_token(chain: u64) -> Option<String> {
-    miknah_literals::constants::network_of(chain).and_then(|n| n.tokens.first().map(|t| t.address.to_ascii_lowercase()))
-}
-
-fn says() -> &'static compose::Says {
+pub fn says() -> &'static compose::Says {
     if lang() == Lang::Zh { &compose::ZH } else { &compose::EN }
 }
 
@@ -69,13 +68,17 @@ fn edits(c: &Ctx, f: &Flags, cells: &mut Cells) -> R<()> {
     for (_, chain) in sets.iter().filter(|(name, _)| *name == "chainId") {
         let mut asked = Cells::new();
         compose::put(&mut asked, "chainId", chain)?;
-        onto(cells, book::cell_int(&asked, "chainId"));
+        onto(c, cells, book::cell_int(&asked, "chainId"));
     }
+    let coin = compose::text_in(cells, "token").map(str::to_string);
     for (name, v) in sets.iter().filter(|(name, _)| *name != "chainId") {
         compose::put(cells, name, v)?;
     }
+    if !sets.iter().any(|(name, _)| *name == "candidates") {
+        miknah_draft::cells::moved_coin(cells, coin.as_deref());
+    }
     if let Some(p) = f.one("--body-file") {
-        let body = String::from_utf8(book::read_file(p, 16 << 20)?).map_err(|_| Fault::named("E_TEMPLATE_FORM", "body:不是 UTF-8 文字"))?;
+        let body = String::from_utf8(book::read_file(p, miknah_literals::constants::FILE_MAX_BYTES)?).map_err(|_| Fault::named("E_TEMPLATE_FORM", "body:不是 UTF-8 文字"))?;
         compose::put(cells, "body", &body)?;
     }
     if let Some(t) = f.one("--title") {
@@ -84,6 +87,7 @@ fn edits(c: &Ctx, f: &Flags, cells: &mut Cells) -> R<()> {
     if let Some(v) = f.one("--auto-resign") {
         compose::put(cells, "autoResign", v)?;
     }
+    picks(c, f, cells)?;
     let mut annexes = book::annexes(cells);
     for gone in f.many("--annex-remove") {
         let before = annexes.len();
@@ -92,15 +96,56 @@ fn edits(c: &Ctx, f: &Flags, cells: &mut Cells) -> R<()> {
             return Err(Fault::Missing(format!("没有这一件附件:{gone}")));
         }
     }
-    for one in f.many("--annex") {
+    let added = f.many("--annex");
+    let classes = if added.is_empty() { Vec::new() } else { book::class_hashes(c, cells) };
+    let mut travels = if added.is_empty() { 0 } else { book::weight(c, cells) };
+    for one in added {
         let (name, path) = one.split_once('=').ok_or_else(|| Fault::Arg("--annex 的形是 备注名=文件".into()))?;
-        let sha = book::keep_annex(c, &book::read_file(path, miknah_literals::constants::FILE_MAX_BYTES)?)?;
+        let bytes = book::read_file(path, miknah_literals::constants::FILE_MAX_BYTES)?;
         annexes.retain(|(n, _)| n != name);
-        annexes.push((name.to_string(), sha));
+        travels += book::weighs(bytes.len());
+        let sha = miknah_galeed::hash::hex_encode(&miknah_galeed::hash::sha256(&bytes));
+        annex::admit(&annexes, &classes, &sha, travels).map_err(|no| annex_no(no, name))?;
+        let file = std::path::Path::new(path).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        annexes.push((name.to_string(), book::keep_annex_of(c, &bytes, &file)?));
     }
-    let row = |(n, h): &(String, String)| miknah_galeed::Value::Obj(vec![("name_md".into(), miknah_galeed::Value::Str(n.clone())), ("sha256".into(), miknah_galeed::Value::Str(h.clone()))]);
-    compose::lay(cells, "annexes", miknah_galeed::Value::Arr(annexes.iter().map(row).collect()));
-    *cells = compose::settled(std::mem::take(cells))?;
+    annex::lay(cells, &annexes);
+    *cells = miknah_draft::cells::settled(std::mem::take(cells))?;
+    Ok(())
+}
+
+fn annex_no(no: annex::No, name: &str) -> Fault {
+    match no {
+        annex::No::Full => Fault::named("E_TEMPLATE_FORM", format!("annexes:E_TERMS_ANNEXES 附件至多 {} 个", miknah_literals::constants::ANNEXES_MAX)),
+        annex::No::Held => Fault::named("E_TEMPLATE_FORM", format!("annexes:E_TERMS_DUP_ANNEX {name} 已添加")),
+        annex::No::ClassDocument => Fault::named("E_TEMPLATE_FORM", format!("annexes:E_TERMS_DUP_ANNEX {name} 与类别文书相同")),
+        annex::No::TooLarge => Fault::named("E_FILE_TOO_LARGE", format!("加上 {name} 之后,要约文件将超过 {} 字节", miknah_literals::constants::FILE_MAX_BYTES)),
+    }
+}
+
+pub fn parties<'a>(c: &Ctx, cells: &'a Cells, who: &'a str) -> Vec<&'a str> {
+    let named = if c.party == Party::Serving { compose::text_in(cells, "payingKey") } else { compose::text_in(cells, "servingKey") };
+    std::iter::once(who).chain(named).collect()
+}
+
+fn picks(c: &Ctx, f: &Flags, cells: &mut Cells) -> R<()> {
+    for gone in f.many("--candidate-remove") {
+        let at = miknah_roster::adapter::pointer(gone.trim()).map_or(gone.as_str(), |(_, a)| a);
+        if !miknah_draft::picks::drop(cells, at.trim()) {
+            return Err(Fault::Missing(format!("没有这一位候选:{gone}")));
+        }
+    }
+    let asked = f.many("--candidate");
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let who = c.who()?;
+    let token = compose::text_in(cells, "token").unwrap_or_default().to_string();
+    let fee = compose::text_in(cells, "fee").and_then(U256::from_dec);
+    for one in asked {
+        let got = crate::cands::taken_up(c, &one, &crate::cands::Pick { chain: book::cell_int(cells, "chainId"), token: &token, fee, parties: &parties(c, cells, &who) })?;
+        miknah_draft::picks::lay(cells, got);
+    }
     Ok(())
 }
 
@@ -119,7 +164,7 @@ fn head(c: &Ctx, r: &Record, cells: &Cells) -> Rows {
         ("candidates", count(compose::cell(cells, "candidates").and_then(form::as_arr).map_or(0, <[_]>::len))),
         ("chainId", Out::N(book::cell_int(cells, "chainId"))),
         ("id", s(&r.id)),
-        ("missing", strs(compose::missing(cells, c.party))),
+        ("missing", strs(missing(cells, c.party))),
         ("updatedAt", Out::N(r.updated)),
     ];
     m.extend(crate::theirs::said(c.party, book::written_by(r, c.party), vec![("title", s(compose::text_in(cells, "title").unwrap_or_default()))]));
@@ -127,23 +172,42 @@ fn head(c: &Ctx, r: &Record, cells: &Cells) -> Rows {
     m
 }
 
-pub fn escrow_row(t: &miknah_terms::doc::Terms, i: usize) -> Out {
+fn figured(address: &str, got: &Result<Escrow, miknah_terms::token::Fault>) -> Out {
     let figure = |x: Option<U256>| x.map_or(Out::Null, |x| s(x.to_dec()));
-    let address = s(t.candidates[i].who.address());
-    match escrow(t, i as u64) {
-        Ok(e) if e.lf.is_none() => Out::O(vec![("address", address), ("paying", Out::Null), ("serving", Out::Null), ("why", s("byReference"))]),
-        Ok(e) => Out::O(vec![("address", address), ("paying", figure(e.paying_total)), ("serving", figure(e.serving_total))]),
+    let address = s(address);
+    match got {
+        Ok(e) if e.lf.is_none() => Out::O(vec![("address", address), ("dueOf", s(e.due_of.to_dec())), ("paying", Out::Null), ("serving", Out::Null), ("why", s("byReference"))]),
+        Ok(e) => Out::O(vec![("address", address), ("dueOf", s(e.due_of.to_dec())), ("paying", figure(e.paying_total)), ("serving", figure(e.serving_total))]),
         Err(f) => Out::O(vec![("address", address), ("paying", Out::Null), ("serving", Out::Null), ("why", s(f.token.name()))]),
     }
 }
 
+pub fn warnings(t: &miknah_terms::doc::Terms) -> Out {
+    warned(&t.claim_types, t.bond.is_zero(), t.response_window, t.follow_up_window)
+}
+
+fn warned(types: &[miknah_terms::doc::ClaimType], bond_is_zero: bool, response: u64, follow_up: u64) -> Out {
+    use miknah_draft::warn::Warn;
+    let of = |w: Warn| {
+        let mut m = vec![("name", s(w.word()))];
+        match w {
+            Warn::LowerUnpaid { kind, low, high } => m.extend([("high", Out::N(high as u64)), ("low", Out::N(low as u64)), ("type", Out::N(kind as u64 + 1))]),
+            Warn::DefaultRung { kind, rung } => m.extend([("rung", Out::N(rung)), ("type", Out::N(kind as u64 + 1))]),
+            Warn::NoClaimWindow { kind } => m.push(("type", Out::N(kind as u64 + 1))),
+            Warn::NoBond | Warn::NoResponse | Warn::NoFollowUp => {}
+        }
+        Out::O(m)
+    };
+    Out::A(miknah_draft::warn::of(types, bond_is_zero, response, follow_up).into_iter().map(of).collect())
+}
+
+pub fn escrow_row(t: &miknah_terms::doc::Terms, i: usize) -> Out {
+    figured(t.candidates[i].who.address(), &escrow(t, i as u64))
+}
+
 fn escrows(cells: &Cells) -> Option<Out> {
-    let a = |n: u8| format!("0x{}", format!("{n:02x}").repeat(20));
-    let p = compose::Parties::open(&a(0x22), &a(0x22), &a(0x22));
-    let types = compose::claim_types(cells).ok()?;
-    let hashes: Vec<String> = (0..types.len()).map(|i| format!("0x{:064x}", i + 1)).collect();
-    let t = terms(&compose::document(cells, &p, &hashes, true, 0, 1).ok()?).ok()?;
-    (!t.is_draft()).then(|| Out::A((0..t.candidates.len()).map(|i| escrow_row(&t, i)).collect()))
+    let all = miknah_draft::trial::escrows(cells);
+    (!all.is_empty()).then(|| Out::A(all.iter().map(|(a, e)| figured(a, e)).collect()))
 }
 
 fn new(c: &Ctx, f: &Flags) -> R<Out> {
@@ -152,15 +216,15 @@ fn new(c: &Ctx, f: &Flags) -> R<Out> {
     }
     let by = f.one("--from").map(|id| author_at(c, id)).transpose()?;
     let mut made = match (f.one("--file"), f.one("--from")) {
-        (Some(p), _) => read_cells(&book::read_file(p, 16 << 20)?)?,
+        (Some(p), _) => read_cells(&book::read_file(p, 2 * miknah_literals::constants::FILE_MAX_BYTES)?)?,
         (_, Some(id)) => cells(c, id)?,
         _ => {
             let chain = c.chain()?;
-            compose::blank(chain, first_token(chain).as_deref(), says())
+            miknah_draft::cells::blank(chain, first_token(c, chain).as_deref(), says())
         }
     };
     if let Some(chain) = c.asked_chain {
-        onto(&mut made, chain);
+        onto(c, &mut made, chain);
     }
     edits(c, f, &mut made)?;
     keep(c, &book::fresh_id("t-")?, &made, by)
@@ -171,9 +235,9 @@ fn edit(c: &Ctx, f: &Flags) -> R<Out> {
     let mut held = cells(c, id)?;
     let by = author_at(c, id)?;
     if let Some(p) = f.one("--file") {
-        let given = read_cells(&book::read_file(p, 16 << 20)?)?;
+        let given = read_cells(&book::read_file(p, 2 * miknah_literals::constants::FILE_MAX_BYTES)?)?;
         if compose::cell(&given, "chainId").is_some() {
-            onto(&mut held, book::cell_int(&given, "chainId"));
+            onto(c, &mut held, book::cell_int(&given, "chainId"));
         }
         for (k, v) in given {
             compose::lay(&mut held, &k, v);
@@ -195,7 +259,7 @@ fn save(c: &Ctx, f: &Flags) -> R<Out> {
             (crate::drafts::payload_of(c, &r)?.payload, by)
         }
         (_, Some(path)) => {
-            let o = miknah_file::read::open(std::path::Path::new(path))?;
+            let o = miknah_file::read::open(std::path::Path::new(path)).map_err(|r| Fault::of_paper(r, c.party, crate::seam::other(c.party)))?;
             let p = o.document.payload().cloned().ok_or_else(|| Fault::named("E_FILE_OTHER_KIND", o.document.kind().word()))?;
             (p, crate::seam::other(c.party))
         }
@@ -233,6 +297,7 @@ fn list(c: &Ctx) -> R<Out> {
             ("period", Out::N(book::cell_int(&cells, "period"))),
             ("token", text("token")),
             ("updatedAt", Out::N(r.updated)),
+            ("who", strs(miknah_draft::picks::addresses(&cells))),
         ];
         row.extend(crate::theirs::said(c.party, book::written_by(&r, c.party), vec![("title", s(field(&r, "title").unwrap_or_default()))]));
         rows.push(Out::O(row));
@@ -256,7 +321,7 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
     let held = cells(c, id)?;
     let whole = compose::value(&held);
     let by = author_at(c, id)?;
-    let mut m = vec![("missing", strs(compose::missing(&held, c.party)))];
+    let mut m = vec![("missing", strs(missing(&held, c.party)))];
     match by == c.party {
         true => m.push(("template", book::out_of(&whole))),
         false => {
@@ -266,6 +331,7 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
         }
     }
     m.push(("escrow", escrows(&held).unwrap_or(Out::Null)));
+    m.push(("warnings", warned(&compose::claim_types(&held).unwrap_or_default(), compose::text_in(&held, "bond").is_none_or(|b| b == "0"), book::cell_int(&held, "responseWindow"), book::cell_int(&held, "followUpWindow"))));
     if f.on("--units-text") {
         if let (Some(fee), Some(token)) = (compose::text_in(&held, "fee"), compose::text_in(&held, "token")) {
             let d = c.decimals(book::cell_int(&held, "chainId"), token)?;

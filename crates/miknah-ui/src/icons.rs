@@ -566,7 +566,9 @@ pub fn draw_glyph_turned(p: &egui::Painter, k: Glyph, rect: egui::Rect, colour: 
 }
 
 pub fn glyph_at(p: &egui::Painter, k: Glyph, center: egui::Pos2, size: f32, colour: egui::Color32) {
-    draw_glyph(p, k, egui::Rect::from_center_size(center, egui::vec2(size, size)), colour);
+    let at = egui::Rect::from_center_size(center, egui::vec2(size, size));
+    crate::probe::spot(p.ctx(), &format!("{k:?}"), at);
+    draw_glyph(p, k, at, colour);
 }
 
 pub fn draw_glyph(p: &egui::Painter, k: Glyph, rect: egui::Rect, colour: egui::Color32) {

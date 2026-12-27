@@ -86,7 +86,7 @@ const NOW: (&str, &str) = ("以口令文件启动时要给 now(当前时刻,十�
 
 const UNSENT: (&str, &str) = ("不给 send=true 只答要发的内容,不签不发。", "Without send=true it only answers what would be sent; nothing is signed or sent.");
 
-pub const VERBS: [(&str, &str, &str); 72] = [
+pub const VERBS: [(&str, &str, &str); 116] = [
     ("contract", "答出命令行的契约:退出码、拒因、每枚动词的旗", "The command line's contract: exit codes, refusals, and each verb's flags"),
     ("file-read", "读一份 .miknah 文书并照法核一遍,答种类、摘要与两方", "Read a .miknah document and check it against the law: its kind, hash and parties"),
     ("text-read", "读一段回执、和解或放行文字,答里面写的各项", "Read a receipt, settlement or release text and answer what it says"),
@@ -110,6 +110,11 @@ pub const VERBS: [(&str, &str, &str); 72] = [
     ("direct-check", "核一笔已发交易的去向", "Check what became of a sent transaction"),
     ("direct-give-up", "作废一笔再也上不了链的交易", "Give up a transaction that can no longer be included"),
     ("direct-resend", "重发一笔没有上链的交易", "Resend a transaction that was not included"),
+    ("candidate-add", "往目录里添一位判官(地址)或一个行会(指针)", "Add a judge (an address) or a guild (a pointer) to the directory"),
+    ("candidate-list", "列判官与行会的目录;每一位都重新读一遍", "List the directory of judges and guilds; each one is read again"),
+    ("candidate-show", "看一位判官或一个行会:约法、报价、账本、受理与名册", "Show a judge or a guild: covenant, quotes, ledger, intake and panel"),
+    ("candidate-remove", "由目录移除一位判官或一个行会", "Remove a judge or a guild from the directory"),
+    ("candidate-rename", "改一位判官或一个行会的备注名", "Change the label of a judge or a guild"),
     ("template-new", "新建一份条款模板", "Make a terms template"),
     ("template-edit", "改一份条款模板", "Edit a terms template"),
     ("template-save", "把一份草案、要约或合同的条款存成模板", "Save the terms of a draft, offer or contract as a template"),
@@ -118,6 +123,7 @@ pub const VERBS: [(&str, &str, &str); 72] = [
     ("template-delete", "删除一份条款模板", "Delete a terms template"),
     ("terms-hash", "算一份条款文书的各个摘要", "Compute the hashes of a terms document"),
     ("terms-check", "照法核一份条款文书并答各数", "Check a terms document against the law and answer its figures"),
+    ("self-check", "自检:答办这件事的那个进程用着的字体与痕迹", "Self-check: the fonts and traces of the process that answers"),
     ("draft-list", "列草案", "List the drafts"),
     ("draft-show", "看一份草案", "Show a draft"),
     ("draft-export", "把条款模板写成草案文件", "Write a terms template out as a draft file"),
@@ -135,6 +141,12 @@ pub const VERBS: [(&str, &str, &str); 72] = [
     ("contract-show", "看一份合同的全部", "Show everything about a contract"),
     ("contract-import", "收下合同包文件,或由链上还原一份合同", "Take in a contract package, or rebuild a contract from the chain"),
     ("contract-export", "把合同包写成文件", "Write the contract package out as a file"),
+    ("contract-label", "给一份合同的对方或判官存一个备注名,只存本机", "Name the other side or the judge of a contract, on this machine only"),
+    ("book-list", "列地址簿里的备注名,连同合同里见过而没有备注的地址", "List the names in the address book, and the addresses met in contracts that have none"),
+    ("book-add", "给一个地址存备注名", "Save a name for an address"),
+    ("book-rename", "改一个地址的备注名", "Change the name of an address"),
+    ("book-readdress", "换掉一个备注名下的地址", "Move a name to another address"),
+    ("book-remove", "由地址簿移除一个地址", "Remove an address from the address book"),
     ("contract-credit", "把直接转进合同地址的款记入一期", "Credit money sent straight to the contract address to a period"),
     ("contract-claim-once", "记入一笔到时的一次性款", "Credit a one-time amount that is due"),
     ("amend-draft", "起草一份修正案", "Draft an amendment"),
@@ -155,10 +167,42 @@ pub const VERBS: [(&str, &str, &str); 72] = [
     ("release", "放行合同,退回托管的款", "Release the contract and return what it holds"),
     ("terminate", "通知终止:定下末期", "Give notice: the last period is set"),
     ("commit", "把证据清单的摘要登记上链", "Record the hash of an evidence list on the chain"),
+    ("seal", "把一份证据清单与原件封给在任判官,写成密文包;不发送", "Seal an evidence list and its files to the judge in office and write them out as a sealed package; nothing is sent"),
     ("advance", "推进到期的判官席或抽签", "Advance a judge's seat or a draw that is due"),
     ("redraw", "由名册抽出判官", "Draw the judge from the panel"),
     ("sweep", "取回合同里记在名下的款", "Collect what the contract owes"),
     ("pay", "付一期或全部到期的费用", "Pay one period, or all that are due"),
+    ("fund-set", "设本席金库:本席的钥,或一个外部地址", "Set this seat's fund: the seat's own key or an outside address"),
+    ("payout-set", "设服务方收款地址", "Set the serving side's payout address"),
+    ("payout-show", "看服务方收款地址", "Show the serving side's payout address"),
+    ("direct-handled", "把一笔已有结果的交易标为已处理,由待上链移去", "Mark a transaction whose outcome is known as handled, taking it off the pending list"),
+    ("settings-endpoints", "换一条链的节点表", "Replace the node list of a chain"),
+    ("settings-rest-add", "给一条链添一处 REST 服务,钥由文件取", "Add a REST service to a chain; its key is read from a file"),
+    ("settings-rest-remove", "移除一条链的一处 REST 服务", "Remove a REST service from a chain"),
+    ("settings-log-index-add", "给一条链添一处日志索引节点,只用于读日志", "Add a log index node to a chain, used only to read logs"),
+    ("settings-log-index-remove", "移除一处日志索引节点", "Remove a log index node"),
+    ("settings-rest-mode", "各链的 REST 读取一起开或关", "Turn REST reading on or off for every chain"),
+    ("settings-log-asks", "定一次日志读最多问一台节点几问", "Set how many questions one log read may ask a node"),
+    ("settings-zikaron", "设 ZIKARON 的本机目录,不给即自动找", "Set the ZIKARON folder on this machine; without one it is found by itself"),
+    ("settings-zikaron-link", "开关与 ZIKARON 的连接", "Turn the link with ZIKARON on or off"),
+    ("settings-zone", "设时区", "Set the time zone"),
+    ("settings-cli-path", "把 miknah 接进终端或取下", "Put miknah in the terminal's path or take it out"),
+    ("settings-update-check", "开关自动检查更新", "Turn the automatic check for updates on or off"),
+    ("settings-update-fetch", "开关自动下载更新", "Turn the automatic download of updates on or off"),
+    ("settings-update-small", "开关接收预览版", "Turn preview releases on or off"),
+    ("settings-proxy", "定本机出网走系统代理、直连或一个代理地址", "Set whether this machine goes out by the system proxy, straight or by a given proxy"),
+    ("settings-token-add", "往一条链的币种表添一枚币", "Add a token to a chain's list"),
+    ("settings-token-remove", "由币种表移除一枚币", "Remove a token from the list"),
+    ("settings-token-decimals", "改一枚手填位数的币的位数", "Change the decimals of a token whose decimals were typed by hand"),
+    ("chain-list", "列本家添过的链、节点与能做什么", "List the chains added, their nodes and what each can do"),
+    ("chain-check", "逐项核一条链,不存", "Check a chain item by item without saving it"),
+    ("chain-add", "逐项核过才添上一条链;可由现行钥部署缺少的合约", "Add a chain once every item passes; the current key can deploy the contracts that are missing"),
+    ("chain-remove", "移除一条链;上面还有东西时拒绝", "Remove a chain; refused while anything is left on it"),
+    ("chain-home", "把一条链设为家链", "Make a chain the home chain"),
+    ("update-check", "查有没有新版", "Check whether there is a new version"),
+    ("update-fetch", "下载新版并核验", "Download the new version and verify it"),
+    ("update-cancel", "取消下载", "Cancel the download"),
+    ("update-install", "打开核过的安装包", "Open the package that was verified"),
 ];
 
 fn describe(r: &Row, zh: bool) -> String {
@@ -198,10 +242,10 @@ mod tests {
     #[test]
     fn the_tools_are_the_verbs_less_what_is_left_to_people() {
         let here = WITHHELD.iter().filter(|w| BOOK.iter().any(|r| r.name == **w)).count();
-        assert_eq!((WITHHELD.len(), here), (43, 38), "five of them are verbs of later rounds");
+        assert_eq!((WITHHELD.len(), here), (43, 41), "the key change of each seat is of a later round");
         let all = listed(&TABLE);
         let tools: Vec<&str> = all.member("tools").and_then(Value::as_arr).expect("tools").iter().filter_map(|t| t.member("name").and_then(Value::as_str)).collect();
-        assert_eq!(tools.len(), 171 - 38 - 1);
+        assert_eq!(tools.len(), 257 - 41 - 1);
         assert!(tools.iter().all(|t| !WITHHELD.contains(t) && *t != "mcp"));
         assert!(BOOK.iter().filter(|r| given(&TABLE, r.name)).all(|r| tools.contains(&r.name)));
     }
@@ -214,7 +258,7 @@ mod tests {
             let name = t.member("name").and_then(Value::as_str).unwrap_or_default();
             let Some(Value::Obj(props)) = t.member("inputSchema").and_then(|s| s.member("properties")) else { panic!("{name}") };
             for (p, _) in props {
-                assert!(!miknah_literals::schema::SECRET_FLAGS.contains(&p.as_str()) && !p.ends_with("-file") || matches!(p.as_str(), "body-file" | "manifest-file"), "victim: one whose assistant is handed the passcode: {name} {p}");
+                assert!(!miknah_literals::schema::SECRET_FLAGS.contains(&p.as_str()) && !p.ends_with("-file") || matches!(p.as_str(), "body-file" | "manifest-file" | "rest-key-file"), "victim: one whose assistant is handed the passcode: {name} {p}");
                 keyed |= p == "now";
             }
             let (zh, en) = TOLD.get(name).copied().unwrap_or_default();

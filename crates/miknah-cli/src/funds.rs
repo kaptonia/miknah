@@ -1,3 +1,4 @@
+use miknah_fundset::ways::{self, Edit};
 use miknah_literals::constants as k7;
 use miknah_literals::json::Out;
 use miknah_scan::{consents, succession};
@@ -19,6 +20,7 @@ fn token_of(c: &Ctx, f: &Flags, chain: u64) -> R<String> {
     if let Some(t) = f.one("--token") {
         return Ok(t.to_ascii_lowercase());
     }
+    c.session()?;
     let first = k7::network_of(chain).and_then(|n| n.tokens.first().map(|t| t.address.to_ascii_lowercase()));
     first.or_else(|| miknah_vault::tokens::list(&c.data).into_iter().find(|t| t.chain == chain).map(|t| t.address.to_ascii_lowercase())).ok_or_else(|| Fault::Arg("这条链没有出厂的结算币,要 --token".into()))
 }
@@ -27,18 +29,11 @@ type Unscanned = Vec<(u64, String)>;
 
 fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<(Out, U256, Unscanned)> {
     let chain = asked.net.chain();
-    let known: Vec<(u64, String)> = book::all_kept(c)?.into_iter().filter(|k| k.chain == chain).map(|k| (chain, k.instance)).collect();
-    let got = crate::contracts::found(c, std::slice::from_ref(asked.net), c.party, &c.keys()?, &known)?;
+    let got = crate::contracts::owned_on(c, asked.net)?;
     let mut unscanned = got.unscanned;
-    let mut all: Vec<String> = known.into_iter().map(|(_, at)| at).collect();
-    for (_, o) in got.contracts {
-        if !all.iter().any(|x| x.eq_ignore_ascii_case(&o.instance)) {
-            all.push(o.instance);
-        }
-    }
     let mut contracts = Vec::new();
-    for at in all {
-        let o = match book::open_at(c, asked.net.clone(), asked.at, &at) {
+    for x in got.rows {
+        let o = match book::open_at(c, asked.net.clone(), asked.at, &x.instance) {
             Ok(o) => o,
             Err(e) if matches!(e.token(), book::E_CONTRACT_NONE | "E_CONTRACT_PENDING") => continue,
             Err(e) => {
@@ -49,17 +44,24 @@ fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<(Out, U256, 
         let (d, l) = (&o.contract.deal, &o.live);
         let mine = d.offer().token.eq_ignore_ascii_case(token) && miknah_standard::consent::fund_now(d, l, c.party).eq_ignore_ascii_case(fund);
         if mine && matches!(l.status.phase, 1 | 2) {
-            contracts.push(Out::O(vec![("contractId", s(hex_of(&d.id))), ("instance", s(&d.instance)), ("number", s(book::number_of(chain, &d.instance)))]));
+            let mut m = vec![("contractId", s(hex_of(&d.id))), ("instance", s(&d.instance)), ("number", s(book::number_of(chain, &d.instance)))];
+            m.extend(x.kept.as_ref().map(crate::contracts::title_of).filter(|t| !t.is_empty()).map(|t| ("title", s(t))));
+            contracts.push(Out::O(m));
         }
     }
     let promised = promised(c, asked, token, fund, None)?;
     let sum = promised.iter().fold(U256::ZERO, |x, p| miknah_standard::ladder::plus(&x, &p.stake));
-    let offers = promised.into_iter().map(|p| Out::O(vec![("amount", s(p.stake.to_dec())), ("expiry", Out::N(p.expiry)), ("id", s(p.id))]));
+    let offers = promised.into_iter().map(|p| {
+        let mut m = vec![("amount", s(p.stake.to_dec())), ("expiry", Out::N(p.expiry)), ("id", s(p.id))];
+        m.extend((!p.title.is_empty()).then(|| ("title", s(p.title))));
+        Out::O(m)
+    });
     Ok((Out::O(vec![("contracts", Out::A(contracts)), ("offers", Out::A(offers.collect()))]), sum, unscanned))
 }
 
 pub struct Promised {
     pub id: String,
+    pub title: String,
     pub expiry: u64,
     pub stake: U256,
 }
@@ -83,10 +85,53 @@ pub fn promised(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str, but: Option
                 None => crate::offers::staked(asked, t)?,
                 Some(n) => crate::offers::stake(asked, t, n, Party::Paying)?,
             };
-            out.push(Promised { id: r.id, expiry: t.expiry, stake });
+            out.push(Promised { title: crate::send::field(&r, "title").unwrap_or_default().to_string(), id: r.id, expiry: t.expiry, stake });
         }
     }
     Ok(out)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
+    pub balance: String,
+    pub allowance: String,
+    pub free: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coin {
+    pub token: String,
+    pub held: Result<Held, (String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Glance {
+    pub bound: bool,
+    pub coins: Vec<Coin>,
+}
+
+pub fn glance(c: &Ctx, chain: u64) -> R<Glance> {
+    glanced(c, chain).map_err(Fault::of_a_read)
+}
+
+fn glanced(c: &Ctx, chain: u64) -> R<Glance> {
+    let (who, fund) = (c.who()?, c.fund()?);
+    let net = c.net(chain)?;
+    let asked = Asked { net: &net, at: miknah_chain::view::height(&net)?.0 };
+    let bound = fund.eq_ignore_ascii_case(&who) || asked.bound(&who, &fund)?;
+    let held = |token: &str| -> R<Held> {
+        if miknah_chain::view::code(&net, token, asked.at)?.0.is_empty() {
+            return Err(Fault::down("A1", miknah_vault::tokens::R_NO_CODE, token));
+        }
+        let (balance, allowance) = (asked.balance(token, &fund)?, asked.allowance(token, &fund)?);
+        let free = if balance.cmp_u(&allowance) == core::cmp::Ordering::Less { balance } else { allowance };
+        Ok(Held { balance: balance.to_dec(), allowance: allowance.to_dec(), free: free.to_dec() })
+    };
+    let coins = miknah_vault::tokens::on_chain(&miknah_vault::tokens::list(&c.data), chain).into_iter().map(|t| {
+        let token = t.address.to_ascii_lowercase();
+        Coin { held: held(&token).map_err(Fault::of_a_read).map_err(|f| (f.token().to_string(), f.detail())), token }
+    });
+    Ok(Glance { bound, coins: coins.collect() })
 }
 
 fn show(c: &Ctx, f: &Flags) -> R<Out> {
@@ -140,6 +185,25 @@ fn binding(chain: u64, who: &str, fund: &str, bound: bool) -> R<crate::fault::Ro
     Ok(vec![("bound", Out::B(bound)), ("call", called(&to, &deed.data)), ("chainId", Out::N(chain)), ("fund", s(fund)), ("qr", s(format!("ethereum:{to}@{chain}/acceptFunding?address={who}")))])
 }
 
+const NAME_LONGEST: usize = 64;
+
+fn said_name(raw: &str) -> Option<String> {
+    let hex = raw.trim_start_matches("0x");
+    let word = |i: usize| hex.get(i * 64..(i + 1) * 64).and_then(|w| u64::from_str_radix(w.get(48..)?, 16).ok().filter(|_| w[..48].bytes().all(|b| b == b'0')));
+    let bytes = |from: usize, n: usize| (0..n).map(|i| u8::from_str_radix(hex.get(from + i * 2..from + i * 2 + 2)?, 16).ok()).collect::<Option<Vec<u8>>>();
+    let held = match (word(0), word(1)) {
+        (Some(32), Some(n)) => bytes(128, usize::try_from(n).ok().filter(|n| *n <= 4 * NAME_LONGEST)?)?,
+        _ if hex.len() == 64 => bytes(0, 32)?.into_iter().take_while(|b| *b != 0).collect(),
+        _ => return None,
+    };
+    let shown: String = String::from_utf8(held).ok()?.chars().filter(|c| !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')).take(NAME_LONGEST).collect();
+    Some(shown.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn token_name(net: &miknah_chain::Net, token: &str, at: u64) -> Option<String> {
+    miknah_chain::view::call(net, token, "0x06fdde03", at).ok().and_then(|(raw, _)| said_name(&raw))
+}
+
 fn allow(c: &Ctx, f: &Flags) -> R<Out> {
     let chain = c.chain()?;
     let run = Sending::on(c, chain)?;
@@ -152,9 +216,14 @@ fn allow(c: &Ctx, f: &Flags) -> R<Out> {
     let steps = fund::steps(&run.net, &token, &fund, &want, asked.at)?;
     let mut m = vec![("action", s("approve")), ("allowance", s(want.to_dec())), ("chainId", Out::N(chain)), ("fund", s(&fund)), ("inUse", used), ("token", s(&token)), ("was", s(was.to_dec()))];
     m.extend(not_scanned(&unscanned));
+    m.extend(token_name(&run.net, &token, asked.at).map(|n| ("tokenName", s(n))));
     let calls = || Out::A(steps.iter().map(|d| called(&token, &d.data)).collect());
     if !fund.eq_ignore_ascii_case(&run.who) {
-        m.push(("call", calls()));
+        let spent = |i: usize| if i + 1 == steps.len() { want.to_dec() } else { "0".to_string() };
+        let paper = |i: usize| s(format!("ethereum:{token}@{chain}/approve?address={}&uint256={}", k7::LOGIC, spent(i)));
+        let steps = steps.clone();
+        let calls = || Out::A(steps.iter().map(|d| called(&token, &d.data)).collect());
+        m.extend([("call", calls()), ("qr", Out::A((0..steps.len()).map(paper).collect()))]);
         if c.flags.sends() {
             return Err(Fault::named("E_FUND_NOT_YOURS", format!("金库 {fund} 不是本席的钥,请由它自己的钱包发送")).with(m));
         }
@@ -214,9 +283,84 @@ fn history(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
+fn switched(f: &Flags) -> R<Option<bool>> {
+    f.one("--own").map(|_| crate::shared::flag_on(f, "--own")).transpose()
+}
+
+fn again(f: &Flags, given: &str, must: bool) -> R<()> {
+    match f.one("--again") {
+        Some(b) if !b.trim().eq_ignore_ascii_case(given.trim()) => Err(Fault::down("H2", "E_VAULT_ADDRESS", "两次填写的地址不一致")),
+        None if must => Err(Fault::Arg("地址要给两遍:--again 再给一次".into())),
+        _ => Ok(()),
+    }
+}
+
+fn pending(c: &Ctx) -> R<u64> {
+    let ways = c.ways()?;
+    let kept = book::all_kept(c)?;
+    let mut nets = crate::offers::Nets::new(c);
+    let mut taken = |t: &miknah_terms::doc::Terms| -> R<bool> {
+        let (net, at) = nets.on(t.chain_id)?;
+        Ok(Asked { net: &net, at }.taken(&offer(t)?.struct_hash())?)
+    };
+    let mut n = 0;
+    for r in book::list(c, if c.party == Party::Serving { Kind::Offer } else { Kind::OfferReceived })? {
+        if crate::send::field(&r, "resigned").is_some() {
+            continue;
+        }
+        let t = crate::drafts::payload_of(c, &r)?.payload.terms;
+        let stale = match c.party {
+            Party::Serving => !t.serving_fund.eq_ignore_ascii_case(&ways.fund.at) || ways.payout.as_ref().is_some_and(|p| !t.serving_payout.eq_ignore_ascii_case(&p.at)),
+            Party::Paying => crate::offers::stored_receipt(c, &r)?.is_some_and(|x| !x.paying_fund.eq_ignore_ascii_case(&ways.fund.at)),
+        };
+        let waits = stale && t.expiry > c.now && !kept.iter().any(|k| k.deal.offer().terms_hash == t.terms_hash);
+        n += u64::from(waits && !taken(&t).unwrap_or(false));
+    }
+    Ok(n)
+}
+
+fn fund_set(c: &Ctx, f: &Flags) -> R<Out> {
+    let who = c.who()?;
+    let (fund, fund_own) = (f.one("--fund").map(str::to_string), switched(f)?);
+    if let Some(a) = &fund {
+        again(f, a, false)?;
+    }
+    let ways = ways::save(&c.data, &c.writer, c.now, c.seat, &who, &Edit { fund, fund_own, ..Edit::default() })?;
+    let mut m = ways::fund_rows(&ways);
+    if let Some(at) = ways.fund.set().filter(|_| !ways.fund.own) {
+        let read = || -> R<bool> {
+            let net = c.net(c.chain()?)?;
+            let at_block = miknah_chain::view::height(&net)?.0;
+            Ok(Asked { net: &net, at: at_block }.bound(&who, at)?)
+        };
+        m.extend(read().ok().map(|b| ("bound", Out::B(b))));
+    }
+    m.push(("resignsPending", Out::N(pending(c)?)));
+    Ok(ok(m))
+}
+
+fn payout_set(c: &Ctx, f: &Flags) -> R<Out> {
+    let who = c.who()?;
+    let (payout, payout_own) = (f.one("--payout").map(str::to_string), switched(f)?);
+    if let Some(a) = &payout {
+        again(f, a, true)?;
+    }
+    let ways = ways::save(&c.data, &c.writer, c.now, c.seat, &who, &Edit { payout, payout_own, ..Edit::default() })?;
+    let mut m = ways::payout_rows(&ways, &who);
+    m.push(("resignsPending", Out::N(pending(c)?)));
+    Ok(ok(m))
+}
+
+fn payout_show(c: &Ctx) -> R<Out> {
+    Ok(ok(ways::payout_rows(&c.ways()?, &c.who()?)))
+}
+
 pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {
     Some(match verb {
         "fund-show" => show(c, f),
+        "fund-set" => fund_set(c, f),
+        "payout-set" => payout_set(c, f),
+        "payout-show" => payout_show(c),
         "fund-bind" => bind(c),
         "fund-allow" => allow(c, f),
         "history" => history(c, f),
@@ -227,6 +371,16 @@ pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_coins_own_name_is_read_in_either_form_and_nothing_in_it_can_turn_the_line_round() {
+        let word = |n: usize| format!("{n:064x}");
+        let text = |t: &str| format!("0x{}{}{:0<64}", word(32), word(t.len()), t.bytes().map(|b| format!("{b:02x}")).collect::<String>());
+        assert_eq!(said_name(&text("USD Coin")), Some("USD Coin".into()), "victim: one who grants an allowance on a coin he took for another");
+        assert_eq!(said_name(&format!("0x{:0<64}", "4d616b6572")), Some("Maker".into()));
+        assert_eq!(said_name(&text("USD\u{202e}nioC")), Some("USDnioC".into()));
+        assert_eq!((said_name("0x"), said_name(&text("")), said_name(&format!("0x{}{}", word(32), word(1 << 40)))), (None, None, None));
+    }
 
     #[test]
     fn an_outside_fund_is_told_the_one_call_its_own_wallet_makes() {

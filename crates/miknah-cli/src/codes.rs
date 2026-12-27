@@ -50,6 +50,11 @@ pub enum Contract {
     Flags,
     HomeFlags,
     Required,
+    Records,
+    Sums,
+    Keys,
+    Limits,
+    Most,
 }
 
 impl Contract {
@@ -66,10 +71,15 @@ impl Contract {
             Contract::Flags => "flags",
             Contract::HomeFlags => "homeFlags",
             Contract::Required => "required",
+            Contract::Records => "records",
+            Contract::Sums => "sums",
+            Contract::Keys => "keys",
+            Contract::Limits => "limits",
+            Contract::Most => "most",
         }
     }
 
-    pub const ALL: [Contract; 11] = [
+    pub const ALL: [Contract; 16] = [
         Contract::Exits,
         Contract::Code,
         Contract::Name,
@@ -81,6 +91,11 @@ impl Contract {
         Contract::Flags,
         Contract::HomeFlags,
         Contract::Required,
+        Contract::Records,
+        Contract::Sums,
+        Contract::Keys,
+        Contract::Limits,
+        Contract::Most,
     ];
 }
 

@@ -14,6 +14,7 @@ struct Flip {
 
 pub fn paint_switch(ui: &egui::Ui, rect: Rect, id: egui::Id, on: bool, enabled: bool) {
     let ctx = ui.ctx();
+    crate::probe::spot(ctx, crate::probe::SWITCH, rect);
     let now = crate::motion::now(ui.ctx());
     let ground = motion::flag(ctx, id.with("ground"), on, tokens::FAST);
     let knob = motion::glide(ctx, id.with("knob"), if on { 1.0 } else { 0.0 }, CROSS, Curve::Ease);

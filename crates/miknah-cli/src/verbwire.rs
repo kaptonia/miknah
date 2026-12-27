@@ -12,10 +12,15 @@ pub use crate::verbs_own::split;
 
 type Group = fn(&str, &Ctx, &Flags) -> Option<R<Out>>;
 
-const GROUPS: [Group; 11] = [
+const GROUPS: [Group; 17] = [
+    crate::labels::run,
+    crate::deskport::run,
     crate::vaultverbs::run,
     crate::funds::run,
+    crate::settings::run,
+    crate::chains::run,
     crate::direct::run,
+    crate::cands::run,
     crate::templates::run,
     crate::drafts::run,
     crate::offers::run,
@@ -24,6 +29,7 @@ const GROUPS: [Group; 11] = [
     crate::claims::run,
     crate::settles::run,
     crate::bench::run,
+    crate::evidence::run,
 ];
 
 pub fn run(a: &Args) -> Answer {
@@ -36,19 +42,24 @@ pub fn run(a: &Args) -> Answer {
     };
     miknah_literals::trace::entry(crate::verbs_own::PROGRAM, feature, a.verb());
     let f = Flags::read(argv.get(1..).unwrap_or_default()).unwrap_or_else(|m| misused(m, &argv));
-    unsaid_secrets(&f);
+    unsaid_secrets(verb, &f);
     judge(seat, verb, &f).unwrap_or_else(|m| misused(m, &argv));
+    miknah_chain::transport::follow_the_terminal();
     let c = Ctx::of(&f, crate::seam::seat_of(seat)).unwrap_or_else(|m| misused(m, &argv));
     answer_of(&answered(verb, &c, &f))
 }
 
 pub fn answered(verb: &str, c: &Ctx, f: &Flags) -> Out {
-    let first = match crate::verbs_own::BOOK.iter().find(|r| r.verb == verb).map(|r| r.kind) {
+    let row = crate::verbs_own::BOOK.iter().find(|r| r.verb == verb);
+    let sends = row.is_some_and(|r| matches!(r.kind, Kind::Sign | Kind::Send));
+    let first = match row.map(|r| r.kind) {
         Some(Kind::Write | Kind::Sign | Kind::Send) if !OPENS_ITSELF.contains(&verb) => c.writer_here(),
         _ => Ok(()),
     };
     let got = first.and_then(|()| GROUPS.iter().find_map(|g| g(verb, c, f)).unwrap_or_else(|| Err(crate::fault::Fault::State(format!("{verb} 没有接上")))));
-    let Out::O(mut rows) = got.unwrap_or_else(|e| crate::answer::refuse(&e)) else { return crate::answer::refuse(&crate::fault::Fault::State(verb.to_string())) };
+    let got = if sends { got } else { got.map_err(crate::fault::Fault::of_a_read) };
+    let got = if crate::stop::stopped() { got.map_err(|_| crate::stop::cancelled()) } else { got };
+    let Out::O(mut rows) = got.unwrap_or_else(|e| crate::answer::refuse(&c.desktop_holds(e))) else { return crate::answer::refuse(&crate::fault::Fault::State(verb.to_string())) };
     let refused = rows.iter().any(|(k, v)| *k == "ok" && matches!(v, Out::B(false)));
     if refused && !c.sent.borrow().is_empty() && !rows.iter().any(|(k, _)| *k == "txs") {
         rows.push(("txs", c.txs()));
@@ -66,9 +77,11 @@ const OPENS_ITSELF: [&str; 5] = ["vault-init", "vault-recover", "vault-rebuild",
 
 const SECRET_SAID_FROM: usize = 8;
 
-fn unsaid_secrets(f: &Flags) {
+const ADDRESS_TWICE: [&str; 2] = ["fund-set", "payout-set"];
+
+fn unsaid_secrets(verb: &str, f: &Flags) {
     let in_text = |q: String| q.replace('\\', "\\\\").replace('"', "\\\"");
-    for name in miknah_literals::schema::SECRET_FLAGS {
+    for name in miknah_literals::schema::SECRET_FLAGS.into_iter().filter(|n| *n != "again" || !ADDRESS_TWICE.contains(&verb)) {
         for v in f.many(&format!("--{name}")) {
             let said = format!("({} bytes)", v.len());
             if !v.is_empty() {
@@ -81,7 +94,7 @@ fn unsaid_secrets(f: &Flags) {
     }
 }
 
-const INPUT_FILES: [&str; 6] = ["--body-file", "--file", "--manifest-file", "--note-md", "--roots", "--table"];
+const INPUT_FILES: [&str; 7] = ["--body-file", "--file", "--manifest-file", "--note-md", "--rest-key-file", "--roots", "--table"];
 
 fn readable_file(path: &str) -> bool {
     std::fs::File::open(path).and_then(|x| x.metadata()).is_ok_and(|m| m.is_file())
@@ -90,7 +103,8 @@ fn readable_file(path: &str) -> bool {
 pub fn judge(seat: &str, verb: &str, f: &Flags) -> Result<(), Misuse> {
     crate::shared::shape(&format!("{seat}-{verb}"), f)?;
     for (k, v) in f.pairs() {
-        if INPUT_FILES.contains(&k.as_str()) && !v.is_empty() && !readable_file(v) {
+        let folder_too = k == "--file" && matches!(verb, "commit" | "seal") && std::path::Path::new(v).is_dir();
+        if INPUT_FILES.contains(&k.as_str()) && !v.is_empty() && !folder_too && !readable_file(v) {
             return Err(Misuse::unreadable(v, miknah_literals::misuse::UNREADABLE));
         }
     }

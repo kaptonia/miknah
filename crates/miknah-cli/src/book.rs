@@ -1,12 +1,12 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use miknah_chain::{view, Net};
+use miknah_file::refusal::{Spot, Theirs};
 use miknah_galeed::hash::{hex_encode, sha256};
 use miknah_galeed::Value;
 use miknah_link::compose as link;
 use miknah_link::pack::{pack, Pack};
 use miknah_link::payload::{payload, Payload};
-use miknah_link::receipt::receipt;
 use miknah_literals::constants as k7;
 use miknah_literals::json::{In, Out};
 use miknah_literals::misuse::lang;
@@ -78,12 +78,23 @@ pub fn change(c: &Ctx, kind: Kind, id: &str, cells: &[(&str, Option<&str>)]) -> 
     })?)
 }
 
+pub const ANNEX_FILE: &str = "file";
+
 pub fn keep_annex(c: &Ctx, bytes: &[u8]) -> R<String> {
+    keep_annex_of(c, bytes, "")
+}
+
+pub fn keep_annex_of(c: &Ctx, bytes: &[u8], file: &str) -> R<String> {
     let id = miknah_store::annex::id_of(bytes);
     if c.read()?.get(&c.who()?, Box_::Annexes, &id).is_err() {
-        put(c, Kind::Annex, &id, &[], &[(ANNEX_BYTES.to_string(), bytes.to_vec())])?;
+        put(c, Kind::Annex, &id, &fields(&[(ANNEX_FILE, file)]), &[(ANNEX_BYTES.to_string(), bytes.to_vec())])?;
     }
     Ok(format!("0x{id}"))
+}
+
+pub fn annex_kept(c: &Ctx, sha: &str) -> R<(u64, String)> {
+    let r = c.read()?.get(&c.who()?, Box_::Annexes, sha.trim_start_matches("0x"))?;
+    Ok((r.part(ANNEX_BYTES).map_or(0, |p| p.bytes), crate::send::field(&r, ANNEX_FILE).unwrap_or_default().to_string()))
 }
 
 pub fn annex_bytes(c: &Ctx, sha: &str) -> R<Vec<u8>> {
@@ -151,13 +162,41 @@ fn class_kept<'a>(was: &'a Classes, i: usize, now: &miknah_terms::doc::ClaimType
     same.then_some(bytes)
 }
 
-pub fn write(c: &Ctx, cells: &Cells, p: &Parties, candidates: bool, nonce: u64, expiry: u64, was: &Classes) -> R<Written> {
+fn class_bytes(c: &Ctx, cells: &Cells, was: &Classes) -> R<Vec<Vec<u8>>> {
     let types = compose::claim_types(cells)?;
     let (chain, token) = (cell_int(cells, "chainId"), compose::text_in(cells, "token").unwrap_or_default());
     let (name, decimals) = coin(chain, token, &c.data);
-    let classes: Vec<Vec<u8>> = types.iter().enumerate().map(|(i, t)| class_kept(was, i, t).cloned().unwrap_or_else(|| miknah_file::class::document(i, t, lang(), miknah_file::class::Coin { name: &name, decimals }).into_bytes())).collect();
-    let hashes: Vec<String> = classes.iter().map(|b| hex_encode(&sha256(b))).collect();
-    let document = compose::document(cells, p, &hashes, candidates, nonce, expiry)?;
+    Ok(types.iter().enumerate().map(|(i, t)| class_kept(was, i, t).cloned().unwrap_or_else(|| miknah_file::class::document(i, t, lang(), miknah_file::class::Coin { name: &name, decimals }).into_bytes())).collect())
+}
+
+fn hashes(files: &[Vec<u8>]) -> Vec<String> {
+    files.iter().map(|b| hex_encode(&sha256(b))).collect()
+}
+
+pub fn class_hashes(c: &Ctx, cells: &Cells) -> Vec<String> {
+    class_bytes(c, cells, &[]).map(|b| hashes(&b)).unwrap_or_default()
+}
+
+const AROUND: u64 = 2_048;
+
+pub fn weighs(bytes: usize) -> u64 {
+    (bytes as u64 * 4).div_ceil(3) + 3
+}
+
+pub fn weight(c: &Ctx, cells: &Cells) -> u64 {
+    let classes: u64 = class_bytes(c, cells, &[]).unwrap_or_default().iter().map(|b| weighs(b.len())).sum();
+    let annexes: u64 = annexes(cells).iter().map(|(_, sha)| annex_size(c, sha).map_or(0, |n| weighs(usize::try_from(n).unwrap_or(usize::MAX)))).sum();
+    let numbers = miknah_galeed::canon::canonical(&compose::value(cells)).map_or(0, |b| b.len() as u64);
+    AROUND + classes + annexes + numbers
+}
+
+pub fn annex_size(c: &Ctx, sha: &str) -> R<u64> {
+    Ok(annex_kept(c, sha)?.0)
+}
+
+pub fn write(c: &Ctx, cells: &Cells, p: &Parties, candidates: bool, nonce: u64, expiry: u64, was: &Classes) -> R<Written> {
+    let classes = class_bytes(c, cells, was)?;
+    let document = compose::document(cells, p, &hashes(&classes), candidates, nonce, expiry)?;
     let mut enclosures = classes;
     for a in annexes(cells) {
         enclosures.push(annex_bytes(c, &a.1)?);
@@ -167,33 +206,48 @@ pub fn write(c: &Ctx, cells: &Cells, p: &Parties, candidates: bool, nonce: u64, 
 }
 
 pub fn cell_int(cells: &Cells, name: &str) -> u64 {
-    compose::cell(cells, name).and_then(miknah_terms::form::as_int).unwrap_or(0)
+    miknah_draft::cells::int(cells, name)
 }
 
 pub fn annexes(cells: &Cells) -> Vec<(String, String)> {
-    let rows = compose::cell(cells, "annexes").and_then(miknah_terms::form::as_arr).unwrap_or(&[]);
-    rows.iter()
-        .filter_map(miknah_terms::form::as_obj)
-        .map(|m| {
-            let of = |k: &str| m.iter().find(|(n, _)| n == k).and_then(|(_, v)| miknah_terms::form::as_str(v)).unwrap_or_default().to_string();
-            (of("name_md"), of("sha256"))
-        })
-        .collect()
+    miknah_draft::annex::rows(cells)
 }
 
-pub fn landing(out: &str, name: &str, one: bool) -> R<PathBuf> {
+pub struct Landing {
+    spot: Spot,
+    me: Party,
+    by: Party,
+}
+
+impl Landing {
+    pub fn free(&self) -> R<()> {
+        if std::fs::symlink_metadata(self.spot.at()).is_ok() {
+            return Err(Fault::of_paper(miknah_file::refusal::Refusal::Exists(self.spot.clone()), self.me, self.by));
+        }
+        Ok(())
+    }
+
+    pub fn save(&self, bytes: &[u8]) -> R<Rows> {
+        miknah_file::documents::save(&self.spot, bytes).map_err(|r| Fault::of_paper(r, self.me, self.by))?;
+        let mut m = weighed(bytes);
+        m.insert(1, ("file", s(self.spot.at().display().to_string())));
+        Ok(m)
+    }
+}
+
+pub fn landing(c: &Ctx, by: Party, out: &str, name: &str, one: bool) -> R<Landing> {
+    let on = |spot| Landing { spot, me: c.party, by };
     let at = std::path::absolute(out).map_err(|e| Fault::Io(format!("{out}: {e}")))?;
     let folder = at.is_dir() || out.ends_with(std::path::MAIN_SEPARATOR) || !one || at.extension().is_none();
     if !folder {
-        return Ok(at);
+        return Ok(on(Spot::Own(at)));
     }
     std::fs::create_dir_all(&at).map_err(|e| Fault::named("E_APP_WRITE", format!("{}: {e}", at.display())))?;
-    Ok(at.join(name))
+    Ok(on(if by == c.party { Spot::Own(at.join(name)) } else { Spot::Theirs { dir: at, name: Theirs::of(name) } }))
 }
 
-pub fn save(at: &Path, bytes: &[u8]) -> R<Rows> {
-    miknah_file::documents::save(at, bytes)?;
-    Ok(vec![("bytes", Out::N(bytes.len() as u64)), ("file", s(at.display().to_string())), ("sha256", s(hex_encode(&sha256(bytes))))])
+pub fn weighed(bytes: &[u8]) -> Rows {
+    vec![("bytes", Out::N(bytes.len() as u64)), ("sha256", s(hex_encode(&sha256(bytes))))]
 }
 
 pub fn candidate_rows(t: &Terms) -> Out {
@@ -301,8 +355,7 @@ pub fn keep_pack(c: &Ctx, bytes: &[u8], more: &[(&str, &str)]) -> R<Contract> {
 }
 
 pub fn paired(p: &Payload, paying_key: &str, paying_fund: &str, pick: u64, sig: &str) -> R<Vec<u8>> {
-    let r = link::receipt_bytes(p, paying_key, paying_fund, pick, sig)?;
-    Ok(link::pack_bytes(p, &receipt(&r)?)?)
+    Ok(miknah_contracts::pack::paired(p, paying_key, paying_fund, pick, sig)?)
 }
 
 pub struct Opening {
@@ -326,11 +379,7 @@ fn from_own_offer(c: &Ctx, o: &Opened, payer: (&str, &str)) -> R<Option<Vec<u8>>
 
 pub fn pack_as_signed(k: &Contract, init: &miknah_standard::order::Init) -> R<Option<Vec<u8>>> {
     let (Some(held), Some(bytes)) = (&k.pack, &k.pack_bytes) else { return Ok(None) };
-    if !held.receipt.sig.is_empty() || init.paying.is_empty() {
-        return Ok(Some(bytes.clone()));
-    }
-    let r = &held.receipt;
-    paired(&held.payload, &r.paying_key, &r.paying_fund, r.pick, &hex_of(&init.paying)).map(Some)
+    Ok(Some(miknah_contracts::pack::as_signed(held, bytes, init)?))
 }
 
 pub fn locate(c: &Ctx, net: &Net, instance: &str, at: u64) -> R<(Contract, Opened, Vec<Moment>)> {

@@ -430,6 +430,9 @@ pub fn probe(data: &str) -> R<Option<Words>> {
 fn read_words(data: &str) -> Words {
     let unread = Words { pid: 0, since: 0, writer: NO_HOLDER.into() };
     let Ok(b) = atomic::read_file(&seam::lock_path(data)) else { return unread };
+    if let Some(pid) = std::str::from_utf8(&b).ok().and_then(|t| t.trim().strip_prefix("pid ")).and_then(|p| p.parse().ok()) {
+        return Words { pid, ..unread };
+    }
     let Ok(v) = doc::open(seam::V_LOCK, &b) else { return unread };
     Words {
         pid: doc::need_u64(&v, "pid").ok().and_then(|p| u32::try_from(p).ok()).unwrap_or(0),
@@ -510,8 +513,9 @@ mod tests {
     fn a_stale_lock_file_decides_nothing_and_one_take_is_held() {
         let _t = turn();
         let d = home("stale");
-        std::fs::write(seam::lock_path(&d), b"{\"pid\":1,\"since\":1,\"v\":\"miknah.store.lock/1\",\"writer\":\"gone\"}").expect("a stale lock file");
+        std::fs::write(seam::lock_path(&d), b"{\"pid\":1,\"since\":1,\"v\":\"miknah.store.lock/1\",\"writer\":\"gone\"}").expect("the words of a program that is gone");
         assert_eq!(take(&d).expect("taken"), Mode::Writer);
+        assert_eq!(read_words(&d).pid, std::process::id(), "victim: one told that a program gone for an hour holds the data, and who looks for it in vain");
         assert_eq!(take(&d).expect("again"), Mode::Writer);
         need_writer(&d, "w", 9).expect("the writer writes");
         assert!(atomic::exists(&seam::lock_path(&d)), "the lock file stays");

@@ -16,11 +16,53 @@ pub struct Home {
     pub machine: PathBuf,
     pub keeper: Option<Arc<dyn Keep>>,
     floors: Mutex<Vec<Floor>>,
+    _by: Option<Given>,
+}
+
+struct Given(Arc<dyn Keep>);
+
+static WAYS: Mutex<Vec<(usize, zikaron_net::Choice)>> = Mutex::new(Vec::new());
+
+fn mark_of(k: &Arc<dyn Keep>) -> usize {
+    Arc::as_ptr(k).cast::<()>() as usize
+}
+
+impl Drop for Given {
+    fn drop(&mut self) {
+        let mark = mark_of(&self.0);
+        WAYS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(m, _)| *m != mark);
+    }
+}
+
+struct Nowhere;
+
+impl Keep for Nowhere {
+    fn load(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn save(&self, _: &str, _: &[u8]) -> Result<(), zikaron_anchor::settled::Unkept> {
+        Ok(())
+    }
+}
+
+pub(crate) fn way_of_this_action() -> Option<zikaron_net::Choice> {
+    let mark = mark_of(&action::keeper()?);
+    WAYS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(m, _)| *m == mark).map(|(_, c)| c.clone())
 }
 
 impl Home {
     pub fn new(machine: impl Into<PathBuf>, keeper: Option<Arc<dyn Keep>>, floors: Vec<Floor>) -> Home {
-        Home { machine: machine.into(), keeper, floors: Mutex::new(floors) }
+        Home { machine: machine.into(), keeper, floors: Mutex::new(floors), _by: None }
+    }
+
+    pub fn by(mut self, way: Option<zikaron_net::Choice>) -> Home {
+        let Some(way) = way else { return self };
+        let keeper = self.keeper.clone().unwrap_or_else(|| Arc::new(Nowhere));
+        self.keeper = Some(keeper.clone());
+        WAYS.lock().unwrap_or_else(|e| e.into_inner()).push((mark_of(&keeper), way));
+        self._by = Some(Given(keeper));
+        self
     }
 
     pub fn machine(&self) -> &Path {

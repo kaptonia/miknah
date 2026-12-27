@@ -28,8 +28,7 @@ const NONCE: usize = 24;
 const SALT: usize = 32;
 
 pub fn file_stem(now: u64) -> String {
-    let (y, m, d, _, _, _) = crate::when::civil(now);
-    format!("miknah-backup-{y:04}-{m:02}-{d:02}")
+    format!("miknah-backup-{}", crate::when::day(now))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -520,6 +519,7 @@ pub enum From<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Restored {
     pub summary: Summary,
+    pub aside: Vec<PathBuf>,
 }
 
 fn fresh_home(usual: &Path) -> PathBuf {
@@ -736,10 +736,14 @@ pub fn restore(path: &Path, password: &str, from: From) -> Result<Restored, Faul
         return Err(f);
     }
     crate::local::cut_point(crate::local::Cut::AfterCommit)?;
-    if let Err(f) = crate::local::settle_pending() {
-        crate::local::note_trouble(f);
-    }
-    Ok(Restored { summary })
+    let aside = match crate::local::settle_pending() {
+        Ok(s) => s.aside.into_iter().map(|(_, at)| at).collect(),
+        Err(f) => {
+            crate::local::note_trouble(f);
+            Vec::new()
+        }
+    };
+    Ok(Restored { summary, aside })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

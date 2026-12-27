@@ -93,10 +93,10 @@ impl Stage {
         Stage { ctx: dressed(), at: 0.0 }
     }
 
-    fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers, mut draw: impl FnMut(&mut egui::Ui)) {
+    fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers, mut draw: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
         self.at += 0.1;
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SCREEN)), time: Some(self.at), events, modifiers, ..Default::default() };
-        let _ = self.ctx.run_ui(input, |ui| draw(ui));
+        self.ctx.run_ui(input, |ui| draw(ui))
     }
 }
 
@@ -107,6 +107,20 @@ fn press(at: Pos2) -> Vec<Event> {
 
 fn with_command(key: Key) -> Vec<Event> {
     vec![Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]
+}
+
+const READ: &str = "**重要**:每月 `restic` 备份,\\*照原样\\*";
+
+fn reader() -> String {
+    let out = Stage::new().frame(Vec::new(), Modifiers::NONE, |ui| {
+        egui::CentralPanel::default().show_inside(ui, |ui| mdedit::md_view(ui, READ));
+    });
+    let mut said = String::new();
+    for x in out.shapes.iter().filter_map(|x| if let egui::Shape::Text(t) = &x.shape { Some(&t.galley.job) } else { None }) {
+        let shown = x.sections.iter().filter(|s| s.format.color.a() > 0 && s.format.font_id.size > 2.0);
+        said.extend(shown.map(|s| &x.text[s.byte_range.clone()]));
+    }
+    said
 }
 
 fn editor() -> String {
@@ -124,7 +138,7 @@ fn editor() -> String {
     draw(&mut stage, with_command(Key::A), Modifiers::COMMAND);
     draw(&mut stage, with_command(Key::B), Modifiers::COMMAND);
     draw(&mut stage, Vec::new(), Modifiers::NONE);
-    object([("bold".to_string(), text(&src)), ("written".to_string(), text(WRITTEN))])
+    object([("bold".to_string(), text(&src)), ("read".to_string(), text(&reader())), ("written".to_string(), text(WRITTEN))])
 }
 
 fn foot() -> String {

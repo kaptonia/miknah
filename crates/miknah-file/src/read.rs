@@ -12,7 +12,7 @@ use miknah_literals::literals as lit;
 use miknah_terms::doc::{terms, Members};
 use miknah_terms::form;
 
-use crate::refusal::{Place, Refusal};
+use crate::refusal::{Place, Refusal, Theirs};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -147,7 +147,7 @@ fn hashes(payload: &Value) -> Option<Vec<(Place, String)>> {
     let doc = table::inline(Members::of(payload)?.get("terms"), &["uri"], Token::LinkTerms, Token::LinkHash).ok()?;
     let t = terms(&doc.bytes).ok()?;
     let classes = t.claim_types.into_iter().enumerate().map(|(i, c)| (Place::Class(i), c.class_hash));
-    let annexes = t.annexes.into_iter().enumerate().map(|(i, a)| (Place::Annex(i, a.name), a.sha256));
+    let annexes = t.annexes.into_iter().enumerate().map(|(i, a)| (Place::Annex(i, Theirs::of(a.name)), a.sha256));
     Some(classes.chain(annexes).collect())
 }
 

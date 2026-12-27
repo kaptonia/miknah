@@ -30,6 +30,13 @@ pub fn machine_default(folder: &Path, _named: bool) -> PathBuf {
     folder.join(crate::machine::APP_DIR)
 }
 
+pub fn links_go_in(dir: &std::path::Path) {
+    if std::env::var_os(crate::cli_path::ENV_DIR).is_none_or(|d| d.is_empty()) {
+        // SAFETY: the one caller, the off-screen run, calls this first thing, before it starts any other thread.
+        unsafe { std::env::set_var(crate::cli_path::ENV_DIR, dir) };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

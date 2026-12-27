@@ -1839,7 +1839,7 @@ pub fn translate(k: Known) -> (&'static str, &'static str) {
         Known::DialogUnavailable => ("本机无法打开系统的文件选择框", "The system file dialog cannot open on this machine"),
         Known::LocalSetAside => ("旧的本机数据加密所用的密钥已无法找回,无法打开,已原样移到一旁", "The old local data was sealed under a key that is gone; it could not be opened and was moved aside as it was"),
         Known::EntriesUnreadable => ("已读取该位置,但其中有文件无法读取为条目,未找到所需账本", "This place was read, but some files there cannot be read as entries, and the ledger wanted was not found"),
-        Known::NetworkListed => ("该网络已在只读网络中", "This network is already among the read-only networks"),
+        Known::NetworkListed => ("该网络已在列表中", "This network is already in the list"),
         Known::InsideHome => ("新位置在当前数据目录内部", "The new place is inside the current data folder"),
         Known::DoorShut => ("桌面一侧无法打开命令行入口", "The desktop could not open the command line's entrance"),
         Known::DoorUnread => ("无法读取入口收到的请求,未执行", "A request at the entrance could not be read; nothing was done"),
@@ -2004,7 +2004,7 @@ pub fn translate(k: Known) -> (&'static str, &'static str) {
         Known::ChainNotAdded => ("此数据目录没有添加该链", "This data folder has not added this chain"),
         Known::NotInList => ("所指的项不在列表中", "The item named is not in the list"),
         Known::TestModeFixed => ("测试模式的家可以添加自定义网络;不能添加正式网络(以太坊主网、OP、Base、Arbitrum)、移除预置的测试网或更换家链", "A home in test mode can add custom networks; it cannot add a main network (Ethereum mainnet, OP, Base, Arbitrum), remove a preset test network or change its home chain"),
-        Known::ChainKept => ("这条链不给移除", "The write chain and earlier write chains cannot be removed"),
+        Known::ChainKept => ("该链上还有东西留着,或无法判断,不能移除", "Something is left on this chain, or it cannot be told, so it cannot be removed"),
         Known::ContractCheck => ("必要合约未通过检测,该链未添加", "A required contract did not pass the check; the chain was not added"),
         Known::CliQueueOnly => ("命令行上链设为仅加入队列:命令行不签同意书", "Putting on chain from the command line is set to queue only: the command line does not sign consents"),
     }

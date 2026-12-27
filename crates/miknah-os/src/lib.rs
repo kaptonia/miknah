@@ -13,7 +13,7 @@ pub mod door;
 pub mod machine;
 #[cfg(windows)]
 pub mod msi;
-mod own;
+pub mod own;
 pub mod proxy;
 pub mod secret;
 pub mod version;

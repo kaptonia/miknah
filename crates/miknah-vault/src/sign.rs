@@ -7,7 +7,7 @@ use crate::vfault::{Fault as Refused, R};
 
 #[allow(dead_code)]
 #[path = "key.rs"]
-pub(crate) mod key;
+pub mod key;
 
 pub(crate) fn secret_of(addr: &str) -> Result<key::Secret, Fault> {
     crate::records::seat_of(addr)?;

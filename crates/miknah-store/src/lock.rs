@@ -70,6 +70,7 @@ impl Lock {
             return Ok(());
         }
         write_mark(home)?;
+        self._file.iter().for_each(writer::stamp);
         self.mode = Mode::Writer;
         self.holder = format!("pid {}", std::process::id());
         self.trouble = None;
@@ -130,6 +131,10 @@ pub fn holds_writer_at(held: Option<&std::path::Path>, home: &Home) -> bool {
 
 pub fn writer_path(held: Option<&Lock>) -> Option<&std::path::Path> {
     held.filter(|l| l.mode().writable()).map(|l| l.path())
+}
+
+pub fn turn_free(home: &Home) -> bool {
+    take(home).is_ok_and(|l| l.mode() != Mode::Reader)
 }
 
 pub fn take(home: &Home) -> Result<Lock, Fault> {

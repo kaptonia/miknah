@@ -14,7 +14,7 @@ fn a_founding_refused_for_any_reason_leaves_no_folder_no_lock_and_no_words() {
     std::fs::create_dir_all(w.join("out")).expect("a folder");
     std::fs::write(w.join("out/taken.txt"), b"mine").expect("a file in the way");
     let data = w.join("data");
-    let desk = Desk { data: data.display().to_string(), seat: Seat::Serving, writer: "w".into(), now: NOW };
+    let desk = Desk { data: data.display().to_string(), seat: Seat::Serving, writer: "w".into(), now: NOW, lent: false };
     let asked = |chain, testing| Asked { label: None, chain, testing };
     let paper = |at: &str| Paper::at(&w.join("out").join(at).display().to_string());
     let new = paper("words.txt").expect("a free name");

@@ -70,11 +70,28 @@ fn row(x: &Found, word: &str, block: Option<u64>) -> crate::fault::Rows {
 fn check(c: &Ctx, f: &Flags) -> R<Out> {
     let x = found(c, f)?;
     let net = c.net(x.chain)?;
-    let Known { word, block, .. } = judged(c, &net, &x)?;
-    if [INCLUDED, REVERTED, VOID].contains(&word) && field(&x.record, "state") == Some(SUBMITTED) && c.writer_here().is_ok() {
-        settle(c, &x.who, &x.tx, word, block)?;
+    let got = fared_of(c, &net, &x)?;
+    match got.unrecorded {
+        Some(why) if c.writer_here().is_ok() => Err(why),
+        _ => Ok(ok(row(&x, got.word, got.block))),
     }
-    Ok(ok(row(&x, word, block)))
+}
+
+pub struct Fared {
+    pub word: &'static str,
+    pub block: Option<u64>,
+    pub unrecorded: Option<Fault>,
+}
+
+fn fared_of(c: &Ctx, net: &miknah_chain::Net, x: &Found) -> R<Fared> {
+    let Known { word, block, .. } = judged(c, net, x)?;
+    let over = [INCLUDED, REVERTED, VOID].contains(&word) && field(&x.record, "state") == Some(SUBMITTED);
+    let unrecorded = if over { c.writer_here().and_then(|()| settle(c, &x.who, &x.tx, word, block)).err() } else { None };
+    Ok(Fared { word, block, unrecorded })
+}
+
+pub fn fared(c: &Ctx, net: &miknah_chain::Net, who: &str, record: &Record) -> R<Fared> {
+    fared_of(c, net, &Found { who: who.to_string(), tx: format!("0x{}", record.id), chain: net.chain(), record: record.clone() })
 }
 
 fn not_void(x: &Found, word: &str, block: Option<u64>) -> Fault {
@@ -95,11 +112,22 @@ fn give_up(c: &Ctx, f: &Flags) -> R<Out> {
     if ![LOST, VOID].contains(&word) {
         return Err(not_void(&x, word, block));
     }
+    crate::stop::signs()?;
     if let Some(nonce) = field(&x.record, "nonce").and_then(|n| n.parse().ok()).filter(|_| x.by_this_key() && !another_landed) {
-        chain_send::void(c.chain_home()?, &net, &c.signer(Purpose::Send)?, &deed_of(&x.record)?, nonce)?;
+        chain_send::void(c.chain_home()?, &net, &c.signer_here(Purpose::Send)?, &deed_of(&x.record)?, nonce)?;
     }
     settle(c, &x.who, &x.tx, VOID, None)?;
     Ok(ok(row(&x, VOID, None)))
+}
+
+fn handled(c: &Ctx, f: &Flags) -> R<Out> {
+    let x = found(c, f)?;
+    let word = field(&x.record, "state").unwrap_or(SUBMITTED).to_string();
+    if word == SUBMITTED {
+        return Err(Fault::State(format!("{} 还没有结果,请先用 direct-check 核它的去向", x.tx)));
+    }
+    crate::send::marked(c, &x.who, &x.tx, crate::send::HANDLED, "1")?;
+    Ok(ok(vec![("handled", Out::B(true)), ("state", s(word)), ("tx", s(&x.tx))]))
 }
 
 fn gap(run: &Sending<'_>, nonce: u64) -> R<()> {
@@ -110,16 +138,23 @@ fn gap(run: &Sending<'_>, nonce: u64) -> R<()> {
     }
 }
 
+fn by_a_former_key(x: &Found) -> Fault {
+    Fault::Precheck { gate: Gate::Current.word(), why: format!("{} 是由已换下的钥 {} 发出的,不能重发", x.tx, sent_by(&x.record, &x.who)), contract: None }
+}
+
 fn resend(c: &Ctx, f: &Flags) -> R<Out> {
     let x = found(c, f)?;
     let run = Sending::on(c, x.chain)?;
     let deed = deed_of(&x.record)?;
     let Known { word, block, .. } = judged(c, &run.net, &x)?;
+    if f.on("--raise") {
+        return raised(c, &run, &x, &deed, word, block);
+    }
     if word != LOST {
         return Err(not_void(&x, word, block));
     }
     if !x.by_this_key() {
-        return Err(Fault::Precheck { gate: Gate::Current.word(), why: format!("{} 是由已换下的钥 {} 发出的,不能重发", x.tx, sent_by(&x.record, &x.who)), contract: None });
+        return Err(by_a_former_key(&x));
     }
     gap(&run, field(&x.record, "nonce").and_then(|n| n.parse().ok()).unwrap_or(0))?;
     let to = hex_of(&deed.to);
@@ -150,10 +185,41 @@ fn resend(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
+fn most(f: &chain_send::Fees) -> Out {
+    s(f.cap_wei().to_string())
+}
+
+fn raised(c: &Ctx, run: &Sending<'_>, x: &Found, deed: &chain_send::Deed, word: &str, block: Option<u64>) -> R<Out> {
+    if [INCLUDED, REVERTED].contains(&word) && field(&x.record, "state") == Some(SUBMITTED) {
+        settle(c, &x.who, &x.tx, word, block)?;
+    }
+    if word != SUBMITTED {
+        return Err(not_void(x, word, block));
+    }
+    if !x.by_this_key() {
+        return Err(by_a_former_key(x));
+    }
+    let signer = c.signer(Purpose::Send)?;
+    let was = chain_send::signed_as(c.chain_home()?, x.chain, &signer, deed, &x.tx).ok_or_else(|| Fault::named("E_TX_NO_CALL", "该记录没有保存签过的原文,不能加价"))?;
+    let fees = chain_send::raising(&run.net, &was.fees)?;
+    let mut m = vec![("fees", Out::O(vec![("maxFee", s(fees.max_fee.to_string())), ("most", most(&fees)), ("priorityFee", s(fees.priority.to_string())), ("wasMost", most(&was.fees))])), ("state", s(SUBMITTED)), ("was", s(&x.tx))];
+    if !c.flags.sends() {
+        m.extend([("sent", Out::B(false)), ("tx", called(&hex_of(&deed.to), &deed.data)), ("why", s(crate::send::NOT_ASKED))]);
+        return Ok(ok(m));
+    }
+    crate::stop::leave()?;
+    let note = |tx: &str| run.renoted(&x.record, tx, fees.gas_limit).map_err(|f| miknah_chain::Fault::Usage(format!("本机记录:{} {}", f.token(), f.detail())));
+    let tx = chain_send::replace(c.chain_home()?, &run.net, &signer, deed, &was.fees, was.nonce, &note)?;
+    crate::send::marked(c, &x.who, &x.tx, crate::send::REPLACED, &tx)?;
+    m.extend([("sent", Out::B(true)), ("tx", s(&tx)), ("nonce", Out::N(was.nonce)), ("txs", run.txs())]);
+    Ok(ok(m))
+}
+
 pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {
     Some(match verb {
         "direct-check" => check(c, f),
         "direct-give-up" => give_up(c, f),
+        "direct-handled" => handled(c, f),
         "direct-resend" => resend(c, f),
         _ => return None,
     })

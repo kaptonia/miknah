@@ -17,6 +17,8 @@ const CUT_SHORT: &str = "miknah-probe-cut-short";
 const WHOLE_ON_HOVER: &str = "miknah-probe-whole-on-hover";
 const TABLES: &str = "miknah-probe-tables";
 
+pub const SWITCH: &str = "switch";
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lit {
     pub block: egui::Rect,
@@ -164,6 +166,16 @@ pub struct Sheet {
 
 pub fn sheet(ctx: &egui::Context, s: Sheet) {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<Sheet>>(egui::Id::new(SHEETS)).push(s));
+}
+
+const LEFT: &str = "sheet-left";
+
+pub fn left(ctx: &egui::Context, id: &str) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(LEFT), id.to_string()));
+}
+
+pub fn take_left(ctx: &egui::Context) -> Option<String> {
+    ctx.data_mut(|d| d.remove_temp::<String>(egui::Id::new(LEFT)))
 }
 
 pub fn sheets(ctx: &egui::Context) -> Vec<Sheet> {

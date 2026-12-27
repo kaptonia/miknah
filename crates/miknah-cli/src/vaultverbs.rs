@@ -98,7 +98,10 @@ fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
             if let Some(role) = f.one("--role").filter(|r| *r != miknah_literals::literals::CONSENT_ROLES[usize::from(c.seat == miknah_store::vault::Seat::Paying)]) {
                 return Err(Fault::Arg(format!("{role} 不是这一席的角色")));
             }
-            d.consent(address, f.need("--identity")?, c.passcode()?)?
+            let (identity, passcode) = (f.need("--identity")?, c.passcode()?);
+            c.left_to_the_desktop()?;
+            c.session()?;
+            miknah_vault::acts::Desk { lent: true, ..c.desk() }.consent(address, identity, passcode)?
         }
         _ => return Err(Fault::State(format!("{verb} 没有接上"))),
     };

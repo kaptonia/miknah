@@ -22,7 +22,7 @@ fn cell(r: &Rows, k: &str) -> String {
 fn identities_are_added_named_switched_made_primary_and_removed_and_each_seat_has_its_own_key() {
     let (data, s) = home("identities");
     drop(s);
-    let desk = |seat| Desk { data: data.clone(), seat, writer: "w".into(), now: NOW };
+    let desk = |seat| Desk { data: data.clone(), seat, writer: "w".into(), now: NOW, lent: false };
     let (d, p) = (desk(Seat::Serving), desk(Seat::Paying));
     let a = |label| Asked { label, chain: None, testing: None };
     let name = |r: Result<Rows, miknah_vault::vfault::Fault>| r.err().map(|e| e.name());

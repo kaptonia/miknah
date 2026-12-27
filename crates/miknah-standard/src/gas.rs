@@ -1,7 +1,7 @@
 use miknah_literals::constants::TX_GAS_MAX;
 
 use crate::chain::Live;
-use crate::gate::Act;
+use crate::gate::{Act, Name};
 use crate::state::{claimant, draw_lapsed, seat_due, Due};
 use crate::order::Deal;
 
@@ -23,6 +23,14 @@ pub fn fits(types: u64, rungs: u64, members: u64) -> bool {
 pub fn activation_of(d: &Deal, members: usize) -> u64 {
     let claims = &d.offer().claim_types;
     activation(claims.len() as u64, claims.iter().map(|c| c.ladder.len() as u64).sum(), members as u64)
+}
+
+pub const fn usual(act: Name) -> u64 {
+    match act {
+        Name::Pay | Name::Credit | Name::Contest | Name::FollowUp => 450_000,
+        Name::RespondPay => 600_000,
+        _ => 900_000,
+    }
 }
 
 fn voids(d: &Deal, l: &Live) -> bool {

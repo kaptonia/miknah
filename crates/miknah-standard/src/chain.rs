@@ -8,7 +8,7 @@ use miknah_terms::u256::U256;
 
 use crate::abi::{self, Val};
 use crate::call;
-use crate::fault::{Fault, Refusal, NO_CODE, R};
+use crate::fault::{Fault, Refusal, NO_CODE, STANDARD_ABSENT, R};
 use crate::order::{address, amount, hex_of, rung_of, who, Deal};
 use crate::sol::{self, src_abi as at, Fun};
 
@@ -118,6 +118,7 @@ pub struct Claim {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Seat {
     pub judge: String,
+    pub terms_hash: [u8; 32],
     pub window_start: u64,
     pub window_end: u64,
     pub accepted: u64,
@@ -178,6 +179,10 @@ impl Live {
 
     pub fn judge_stands(&self) -> bool {
         self.standing_seat().is_some_and(|s| s.accepted != 0)
+    }
+
+    pub fn running(&self) -> bool {
+        self.status.phase == 2 && !self.stopped()
     }
 
     pub fn stopped(&self) -> bool {
@@ -331,12 +336,13 @@ pub fn seat_of(b: &[u8]) -> R<Seat> {
     use crate::sol::src_abi::{
         I_GALEED_VENUE_T_SEAT_COL_ACCEPTED as ACCEPTED, I_GALEED_VENUE_T_SEAT_COL_AMOUNT as AMOUNT, I_GALEED_VENUE_T_SEAT_COL_JUDGE as JUDGE, I_GALEED_VENUE_T_SEAT_COL_PARTIES as PARTIES,
         I_GALEED_VENUE_T_SEAT_COL_RULING_CREDITED as RULING, I_GALEED_VENUE_T_SEAT_COL_STANDBY_CREDITED as STANDBY, I_GALEED_VENUE_T_SEAT_COL_STATE as STATE, I_GALEED_VENUE_T_SEAT_COL_WINDOW_END as END,
-        I_GALEED_VENUE_T_SEAT_COL_WINDOW_START as START,
+        I_GALEED_VENUE_T_SEAT_COL_TERMS_HASH as TERMS, I_GALEED_VENUE_T_SEAT_COL_WINDOW_START as START,
     };
     let v = returned(&sol::SEAT_OF, b)?;
     let c = v[0].items()?;
     Ok(Seat {
         judge: who(&c[JUDGE])?,
+        terms_hash: c[TERMS].word()?,
         window_start: c[START].small()?,
         window_end: c[END].small()?,
         accepted: c[ACCEPTED].small()?,
@@ -413,7 +419,11 @@ impl Asked<'_> {
     }
 
     pub fn on_logic(&self, f: &Fun, vals: &[Val]) -> R<bool> {
-        flag(f, &self.one(k7::LOGIC, call::view(f, vals)?)?)
+        let said = self.one(k7::LOGIC, call::view(f, vals)?)?;
+        if said.is_empty() {
+            return Err(Fault::refused(STANDARD_ABSENT, None, None, f.name));
+        }
+        flag(f, &said)
     }
 
     pub fn consented(&self, key: &str, digest: &[u8; 32]) -> R<bool> {

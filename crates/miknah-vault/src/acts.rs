@@ -19,6 +19,7 @@ pub struct Desk {
     pub seat: Seat,
     pub writer: String,
     pub now: u64,
+    pub lent: bool,
 }
 
 fn s(x: impl Into<String>) -> Out {
@@ -47,6 +48,9 @@ const FORGOTTEN: (&str, &str) = (
 
 impl Desk {
     fn open(&self, passcode: &str) -> R<Session> {
+        if self.lent {
+            return Session::borrowed(&self.data);
+        }
         let mut o = Session::locked(&self.data);
         o.unlock(passcode)?;
         Ok(o)

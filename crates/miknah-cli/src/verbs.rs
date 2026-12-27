@@ -138,6 +138,48 @@ pub(crate) fn entry_id_form(x: &str) -> String {
     }
 }
 
+pub const SUMS: [(&str, &[&str]); 27] = [
+    ("amend-draft", &["net.paying", "net.serving"]),
+    ("amend-import", &["net.paying", "net.serving"]),
+    ("amend-register", &["net.paying", "net.serving"]),
+    ("amend-show", &["amendments.net.paying", "amendments.net.serving"]),
+    ("amend-sign", &["net.paying", "net.serving"]),
+    ("claim-contest", &["lock"]),
+    ("claim-follow", &["lock"]),
+    ("claim-pay", &["periods.total"]),
+    ("contract-activate", &["escrow.paying", "escrow.serving"]),
+    ("contract-credit", &["total"]),
+    ("contract-show", &["escrow.locked", "escrow.payingRow", "escrow.servingRow"]),
+    ("fund-allow", &["inUse"]),
+    ("fund-show", &["exposed", "inUse"]),
+    ("offer-choose", &["escrow.paying", "escrow.serving"]),
+    ("offer-show", &["candidates.escrow.paying", "candidates.escrow.serving", "escrow"]),
+    ("offer-sign", &["escrow.paying", "escrow.serving", "exposed"]),
+    ("pay", &["periods.total", "total"]),
+    ("receipt-paste", &["escrow.paying", "escrow.serving"]),
+    ("receipt-sign", &["escrow.paying", "escrow.serving"]),
+    ("release", &["owed", "paying", "serving"]),
+    ("release-offer", &["paying", "serving"]),
+    ("sweep", &["items.owed", "items.swept", "owed"]),
+    ("template-edit", &["escrow.paying", "escrow.serving"]),
+    ("template-new", &["escrow.paying", "escrow.serving"]),
+    ("template-save", &["escrow.paying", "escrow.serving"]),
+    ("template-show", &["escrow.paying", "escrow.serving"]),
+    ("terms-check", &["escrow.paying", "escrow.serving"]),
+];
+
+pub const LIMITS: [(&str, u64); 6] = {
+    use miknah_literals::constants as k7;
+    [
+        ("annexes", k7::ANNEXES_MAX as u64),
+        ("bodyBytes", k7::FILE_MAX_BYTES),
+        ("candidates", k7::CANDIDATES_MAX as u64),
+        ("claimTypes", k7::CLAIM_TYPES_MAX as u64),
+        ("documentBytes", k7::FILE_MAX_BYTES),
+        ("rungs", k7::LADDER_MAX_RUNGS as u64),
+    ]
+};
+
 pub(crate) fn contract(_a: &Args) -> Answer {
     let m = |k: Contract, v: Value| (k.as_str().to_string(), v);
     let names = |xs: &[&str]| Value::Arr(xs.iter().map(|x| s(x)).collect());
@@ -150,6 +192,8 @@ pub(crate) fn contract(_a: &Args) -> Answer {
         .iter()
         .map(|(flag, of)| Value::Obj(vec![m(Contract::Flag, s(flag)), m(Contract::For, s(of))]))
         .collect();
+    let sums = SUMS.iter().map(|(verb, keys)| Value::Obj(vec![m(Contract::Keys, names(keys)), m(Contract::Name, s(verb))])).collect();
+    let limits = LIMITS.iter().map(|(name, most)| Value::Obj(vec![m(Contract::Name, s(name)), m(Contract::Most, Value::Int(*most))])).collect();
     let verbs = ACCEPTS
         .iter()
         .map(|(name, shared, own, _)| {
@@ -166,8 +210,11 @@ pub(crate) fn contract(_a: &Args) -> Answer {
         Value::Obj(vec![
             (Key::Ok.as_str().to_string(), Value::Bool(true)),
             m(Contract::Exits, Value::Arr(exits)),
+            m(Contract::Limits, Value::Arr(limits)),
             m(Contract::Reasons, Value::Arr(reasons)),
+            m(Contract::Records, Value::Arr(miknah_store::record::Kind::ALL.iter().map(|k| s(k.word())).collect())),
             m(Contract::StandsFor, Value::Arr(stands)),
+            m(Contract::Sums, Value::Arr(sums)),
             m(Contract::Verbs, Value::Arr(verbs)),
         ]),
     )

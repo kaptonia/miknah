@@ -60,7 +60,7 @@ impl One {
         };
         let mut m = vec![("txHash", s(&self.tx)), ("gasLimit", Out::N(self.gas_limit)), ("feeSource", s(self.fee_source)), ("receipt", receipt)];
         m.extend(self.nonce.map(|n| ("nonce", Out::N(n))));
-        m.extend(self.record_open.as_ref().map(|why| ("recordOpen", Out::O(vec![("detail", s(why)), ("name", s("E_LOCAL_AFTER_SEND"))]))));
+        m.extend(self.record_open.as_ref().map(|why| ("recordOpen", Out::O(vec![("detail", s(why)), ("name", s(miknah_watch::send::E_AFTER_SEND))]))));
         m
     }
 }
@@ -239,6 +239,12 @@ impl<'a> Sending<'a> {
         Ok(self.net.without(&send::over_told(&rows, &held)))
     }
 
+    fn leaving(&self, signer: &dyn PlainSigner, deed: &Deed, what: &str, more: &[(String, String)], tx: &str) -> miknah_chain::R<()> {
+        self.noted(signer, deed, what, more, tx)?;
+        crate::deskops::underway::told_of(tx);
+        Ok(())
+    }
+
     fn noted(&self, signer: &dyn PlainSigner, deed: &Deed, what: &str, more: &[(String, String)], tx: &str) -> miknah_chain::R<()> {
         let unnoted = |f: Fault| miknah_chain::Fault::Usage(format!("本机记录:{} {}", f.token(), f.detail()));
         let nonce = send::signed_as(self.c.chain_home().map_err(unnoted)?, self.net.chain(), signer, deed, tx).map(|x| x.nonce);
@@ -263,6 +269,14 @@ impl<'a> Sending<'a> {
         keep().map_err(unnoted)
     }
 
+    pub fn renoted(&self, r: &Record, tx: &str, gas_limit: u64) -> R<()> {
+        self.c.write()?.put(&self.who, Kind::TxReceipt, tx.trim_start_matches("0x"), &r.fields, &[], self.c.now)?;
+        crate::deskops::underway::told_of(tx);
+        let nonce = field(r, "nonce").and_then(|n| n.parse().ok());
+        self.put(One { chain: self.net.chain(), what: field(r, "what").unwrap_or_default().to_string(), tx: tx.to_string(), block: None, gas_used: None, seen: Vec::new(), nonce, gas_limit, fee_source: "chain", record_open: None });
+        Ok(())
+    }
+
     fn settled(&self, fell: &Fell) -> miknah_chain::R<()> {
         let word = if fell.status == 1 { INCLUDED } else { REVERTED };
         let kept = settle(self.c, &self.who, &fell.tx, word, Some(fell.block)).and_then(|()| self.c.keep_floors());
@@ -276,6 +290,10 @@ impl<'a> Sending<'a> {
 
     pub fn step(&self, deed: &Deed, more: &[(String, String)]) -> R<One> {
         self.deed_within(deed, "approve", more, self.until_landed()?)
+    }
+
+    pub fn landed(&self, deed: &Deed, what: &str, more: &[(String, String)]) -> R<One> {
+        self.deed_within(deed, what, more, self.until_landed()?)
     }
 
     fn until_landed(&self) -> R<u64> {
@@ -294,9 +312,10 @@ impl<'a> Sending<'a> {
         let (priced, source) = self.priced(priced)?;
         let signer = self.c.signer(Purpose::Send)?;
         let wait = Duration::from_secs(waited);
-        let note = |tx: &str| self.noted(&signer, deed, what, more, tx);
+        let note = |tx: &str| self.leaving(&signer, deed, what, more, tx);
         let done = |f: &Fell| self.settled(f);
         let net = self.route()?;
+        crate::stop::leave()?;
         let out = send::send(self.c.chain_home()?, &net, &signer, deed, &priced, wait, &note, &done)?;
         let one = |tx: String, block: Option<u64>, record_open: Option<String>| One {
             chain: self.net.chain(),
@@ -349,12 +368,13 @@ impl<'a> Sending<'a> {
         let what = act.name().word();
         let waited = if then == Then::More { self.until_landed()? } else { self.c.flags.wait()? };
         let net = self.route()?;
-        let note = |tx: &str| self.noted(&signer, &ready.deed, what, more, tx);
+        let note = |tx: &str| self.leaving(&signer, &ready.deed, what, more, tx);
         let fell: RefCell<Option<(String, u64)>> = RefCell::new(None);
         let done = |f: &Fell| {
             *fell.borrow_mut() = Some((f.tx.clone(), f.block));
             self.settled(f)
         };
+        crate::stop::leave()?;
         let sender = Sender { home: self.c.chain_home()?, net: &net, signer: &signer, wait: Duration::from_secs(waited), note: &note, done: &done };
         let got = run::send_ready(&sender, d, act, &ready);
         let one = |tx: String, block: Option<u64>, gas_used: Option<u64>, seen: Vec<Seen>, record_open: Option<String>| One {
@@ -403,8 +423,11 @@ impl<'a> Sending<'a> {
             let checked = precheck::check(&self.net, d, act, &self.who, at).map_err(|f| self.told(d, act, at, f))?;
             if checked.idle {
                 rows.push(("idle", Out::B(true)));
+            } else {
+                rows.push(crate::fees::network(self, crate::fees::priced(self, d, act, &checked, at), at));
             }
         } else {
+            rows.push(crate::fees::network(self, crate::fees::with_approvals(self, act.name(), approvals.len()), at));
             rows.push(("approvals", Out::A(approvals.iter().map(|(a, _)| called(&hex_of(&a.to), &a.data)).collect())));
         }
         Ok(rows)
@@ -477,6 +500,18 @@ fn mark_as(c: &Ctx, who: &str, tx: &str, state: &str, block: Option<u64>) -> R<(
         f.retain(|(k, _)| k != STATE && k != "block");
         f.push((STATE.into(), state.into()));
         f.extend(block.map(|b| ("block".to_string(), b.to_string())));
+    })?;
+    Ok(())
+}
+
+pub const HANDLED: &str = "handled";
+
+pub const REPLACED: &str = "replacedBy";
+
+pub(crate) fn marked(c: &Ctx, who: &str, tx: &str, key: &str, value: &str) -> R<()> {
+    c.write()?.change_fields(who, Kind::TxReceipt, tx.trim_start_matches("0x"), c.now, |f| {
+        f.retain(|(k, _)| k != key);
+        f.push((key.into(), value.into()));
     })?;
     Ok(())
 }

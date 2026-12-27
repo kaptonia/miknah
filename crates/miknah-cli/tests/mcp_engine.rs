@@ -66,7 +66,7 @@ fn the_tools_are_read_off_the_verb_table_and_the_table_handed_in() {
     assert_eq!(names, ["serving-direct-resend", "serving-template-delete", "serving-terms-hash", "serving-zikaron-status", "documents-export"]);
 
     let handle = tool(&list, "serving-direct-resend");
-    assert_eq!(params(handle), ["desktop", "now", "writer", "address", "chain", "endpoint", "table", "log-index", "roots", "proxy", "send", "wait", "gas-limit", "max-fee", "priority-fee", "tx"]);
+    assert_eq!(params(handle), ["desktop", "now", "writer", "address", "chain", "endpoint", "table", "log-index", "roots", "proxy", "send", "wait", "gas-limit", "max-fee", "priority-fee", "tx", "raise"]);
     assert_eq!(required_names(handle), ["desktop"], "a write needs its home, and nothing more: the desktop gives its own now");
     assert_eq!((hint(handle, "readOnlyHint"), hint(handle, "destructiveHint"), hint(handle, "openWorldHint")), (Some(false), Some(true), Some(true)));
     assert_eq!(handle.member("description").and_then(Value::as_str), Some("one"));

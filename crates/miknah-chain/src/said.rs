@@ -142,6 +142,10 @@ fn revert_bytes(err: &str) -> Option<Vec<u8>> {
     miknah::hexfmt::decode(text.trim())
 }
 
+pub fn name_contract_errors() {
+    name_errors_by(|sel| miknah_literals::contract::name_of(&sel));
+}
+
 pub fn contract_error_in(b: &[u8]) -> Option<&'static str> {
     let sel: [u8; 4] = b.get(..4)?.try_into().ok()?;
     let name = miknah_literals::contract::name_of(&sel)?;

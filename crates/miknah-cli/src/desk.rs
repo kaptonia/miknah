@@ -45,7 +45,7 @@ pub fn ask(a: &Args) -> Answer {
 
 pub fn machine_of(home: &std::path::Path) -> Result<std::path::PathBuf, miknah_os::machine::Unread> {
     let at = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
-    match at.ancestors().skip(1).find(|a| a.join(miknah_seal::writer::MACHINE_FILE).is_file()) {
+    match at.ancestors().find(|a| a.join(miknah_seal::writer::MACHINE_FILE).is_file()) {
         Some(m) => Ok(m.to_path_buf()),
         None => miknah_os::machine::here().map(|(m, _)| m),
     }
@@ -101,6 +101,16 @@ pub(crate) fn absent(why: Door, said: Said) -> Answer {
     out::unanswered(Reason::Desktop, vec![(Key::Detail, s(why.as_str()))]).telling(said.text().to_string())
 }
 
+fn refused_there(code: &str, tail: &str, network: bool) -> Answer {
+    let named = format!("E_{}", code.trim_start_matches("E_").to_ascii_uppercase());
+    let known = crate::codes_own::down_names().iter().copied().find(|n| *n == named);
+    let detail = if known.is_some() { tail.to_string() } else { format!("{code} {tail}") };
+    let a = crate::verbwire::answer_of(&crate::answer::refuse(&crate::fault::Fault::down("desk", known.unwrap_or(E_DESK_REFUSED), detail)));
+    if network { Answer { exit: crate::codes::Exit::Unanswered, ..a } } else { a }
+}
+
+pub const E_DESK_REFUSED: &str = "E_DESK_REFUSED";
+
 fn answer_of(r: Reply) -> Answer {
     match r {
         Reply::Wrote { entry_id, ledger, seq } => verbs::wrote(&entry_id, &ledger, seq, true),
@@ -123,7 +133,7 @@ fn answer_of(r: Reply) -> Answer {
                 let a = if network { out::unanswered(reason, members) } else { out::denied(reason, members) };
                 a.telling(out::pick(zh, en))
             }
-            None => absent(Door::Broken, Said::DoorBroken),
+            None => refused_there(&code, &tail, network).telling(out::pick(zh, en)),
         },
         Reply::Partial { code, tail, zh, en } => crate::deskwire::partial(answer_of(Reply::Refused { code, tail, network: false, zh, en })),
         Reply::Closed => absent(Door::Closed, Said::DesktopClosed),

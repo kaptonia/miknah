@@ -8,13 +8,15 @@ Miknah is a desktop client for standing service contracts. A provider and a paye
 
 The client is under development and has not been released. The standard contracts are not deployed on any chain.
 
-This repository holds the client's source and what it is built against: the specification texts, reference implementations, conformance corpora and standard contracts. What works today is the half without a window: the command-line program `miknah`, with a command for each step (drafting, signing an offer, activating, paying, amending, claiming, releasing), which can also serve AI assistants over MCP. The desktop application with a window is still being built.
+This repository holds the client's source and what it is built against: the specification texts, reference implementations, conformance corpora and standard contracts. What works today is the main path of a contract from start to end: the desktop application with a window and the command-line program `miknah` can both draft, sign an offer, import, activate, pay, submit evidence, sign amendments, terminate and release. The command line can also serve AI assistants over MCP.
+
+Still to come: claims in the window (filing, answering and settling a claim are on the command line only for now), the home page and notifications, messages within a contract, key changes, the wallet and swaps, and companies as parties. The application with a window has only been run on macOS so far.
 
 ## What is in this repository
 
 | Path | Contents |
 |---|---|
-| `crates/` | The client's Rust source: implementations of the four document specifications, chain reading and sending, encrypted local storage and the key store, the command line |
+| `crates/` | The client's Rust source: implementations of the four document specifications, chain reading and sending, encrypted local storage and the key store, the desktop window, the command line |
 | `vendor/` | Libraries from [Galeed](https://github.com/kaptonia/galeed) and [Zikaron](https://github.com/kaptonia/zikaron), included as they publish them |
 | `tools/` | Small tools for development and testing |
 | `base/` | Specification texts, reference implementations, conformance corpora and standard contracts; see the next section |
@@ -25,10 +27,20 @@ This repository holds the client's source and what it is built against: the spec
 Rust 1.97.1 is required (see `rust-toolchain.toml`).
 
 ```
+cargo build --release -p app
+```
+
+This builds two programs: `target/release/miknah-app` is the application with a window, and `target/release/miknah` is the command line; `miknah contract` lists every command. For the command line alone:
+
+```
 cargo build --release -p app --no-default-features --bin miknah
 ```
 
-The program is built at `target/release/miknah`; `miknah contract` lists every command.
+To build the application with a window on Ubuntu 24.04, install these system packages first:
+
+```
+sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+```
 
 ## What is in `base/`
 

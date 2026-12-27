@@ -45,6 +45,10 @@ words! {
 
 pub const SEED_BLOCKS: u64 = 256;
 
+pub const SEATS_TO_ACTIVATE: usize = 3;
+
+pub const SEATS_BY_ROUTER: usize = 2_048;
+
 pub fn draw_lapsed(l: &Live) -> bool {
     let s = &l.status;
     let after = l.now.block > s.draw_block.saturating_add(1);
@@ -124,6 +128,78 @@ pub struct Turn {
     pub who: Who,
     pub acts: Vec<Name>,
     pub until: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Then {
+    Void,
+    Redraw,
+    LastDrawVoids,
+    LastDrawLeavesNone,
+    NoJudge,
+    Executes { claim: u64, rung: u64 },
+    Lapses { claim: u64 },
+    Defaults { claim: u64, rung: u64 },
+}
+
+impl Then {
+    pub const fn word(self) -> &'static str {
+        match self {
+            Then::Void => "void",
+            Then::Redraw => "redraw",
+            Then::LastDrawVoids => "lastDrawVoids",
+            Then::LastDrawLeavesNone => "lastDrawLeavesNone",
+            Then::NoJudge => "noJudge",
+            Then::Executes { .. } => "execute",
+            Then::Lapses { .. } => "lapse",
+            Then::Defaults { .. } => "default",
+        }
+    }
+}
+
+impl Then {
+    pub const fn ends_it(self) -> bool {
+        matches!(self, Then::LastDrawVoids | Then::LastDrawLeavesNone | Then::NoJudge)
+    }
+}
+
+pub fn spent(l: &Live) -> bool {
+    let mut drawn: Vec<&str> = l.seats.iter().map(|s| s.judge.as_str()).collect();
+    drawn.sort_unstable();
+    drawn.dedup();
+    drawn.len() as u64 >= l.panel.size
+}
+
+pub fn judge_goes(d: &Deal, l: &Live) -> Then {
+    let routed = !crate::order::is_zero(&l.panel.router);
+    let activating = l.status.phase == 1;
+    let opened = l.seats.len();
+    match (d.by_guild(), activating) {
+        (false, true) => Then::Void,
+        (false, false) => Then::NoJudge,
+        (true, true) if opened >= SEATS_TO_ACTIVATE || !routed && opened as u64 >= l.panel.size => Then::Void,
+        (true, true) if spent(l) => Then::LastDrawVoids,
+        (true, false) if routed && opened >= SEATS_BY_ROUTER => Then::NoJudge,
+        (true, false) if spent(l) => Then::LastDrawLeavesNone,
+        (true, _) => Then::Redraw,
+    }
+}
+
+pub fn then(d: &Deal, l: &Live, word: Word) -> Option<Then> {
+    let first = |hit: &dyn Fn(&Claim) -> bool| l.claims.iter().position(hit).map(|i| (i as u64, &l.claims[i]));
+    let now = l.now.timestamp;
+    match word {
+        Word::AcceptOverdue | Word::AwaitingAccept | Word::RulingOverdue | Word::AwaitingRuling => Some(judge_goes(d, l)),
+        Word::DrawOverdue => Some(Then::Void),
+        Word::AwaitingDraw => Some(match judge_goes(d, l) {
+            Then::Redraw if l.status.phase == 1 => Then::Void,
+            x => x,
+        }),
+        Word::ResponseOverdue => first(&|c| c.step == 1 && now > c.respond_by).map(|(claim, c)| Then::Executes { claim, rung: c.rung }),
+        Word::FollowUpOverdue => first(&|c| c.step == 2 && now > c.follow_by).map(|(claim, _)| Then::Lapses { claim }),
+        Word::NoJudge => first(&|c| matches!(c.step, 2 | 3)).and_then(|(claim, c)| Some(Then::Defaults { claim, rung: crate::ladder::default_rung(l, c.ctype, c.rung)? })),
+        _ => None,
+    }
 }
 
 fn turn(who: Who, acts: &[Name], until: Option<u64>) -> Turn {
@@ -211,18 +287,19 @@ pub fn state(d: &Deal, l: &Live, me: Party) -> (Word, Turn) {
     if releasable(l) {
         return anyone(Word::Releasable, Name::Release);
     }
+    let due_by = || u64::try_from(due_at(d, l, s.settled)).ok();
     if l.stopped() {
         let word = if s.no_judge { Word::NoJudge } else { Word::TermEnded };
         let from = l.types.iter().any(|t| !t.filed).then(|| release_from(l, s.t_stop));
         let owing = me == Party::Paying && period_open(d, l) && !(s.no_judge && past_due(d, l));
         return (word, match (owing, may_file(l, me)) {
-            (true, _) => turn(Who::Me, &[Name::Pay], from),
+            (true, _) => turn(Who::Me, &[Name::Pay], due_by()),
             (_, true) => turn(Who::Me, &[Name::FileClaim], from),
             _ => turn(Who::None, &[], from),
         });
     }
     let due = |w: Word, me_pays: bool| {
-        let by = u64::try_from(due_at(d, l, s.settled)).ok();
+        let by = due_by();
         (w, if me_pays { turn(Who::Me, &[Name::Pay], by) } else { turn(Who::Other, if may_file(l, me) { &[Name::FileClaim] } else { &[] }, by) })
     };
     if past_due(d, l) {
@@ -230,7 +307,7 @@ pub fn state(d: &Deal, l: &Live, me: Party) -> (Word, Turn) {
     }
     if s.last_set {
         let owing = me == Party::Paying && period_open(d, l);
-        return (Word::NoticeGiven, if owing { turn(Who::Me, &[Name::Pay], Some(s.t_stop)) } else { turn(Who::None, &[], Some(s.t_stop)) });
+        return (Word::NoticeGiven, if owing { turn(Who::Me, &[Name::Pay], due_by()) } else { turn(Who::None, &[], Some(s.t_stop)) });
     }
     if me == Party::Paying && period_open(d, l) {
         return due(Word::ToPay, true);
@@ -261,6 +338,10 @@ mod tests {
         l.status.last_period = 1;
         l.status.t_stop = 12_000;
         assert_eq!(said(&d, &l), ["overdue", "overdue"], "what is owed comes before the notice");
+        l.now.timestamp = 11_040;
+        let turn = state(&d, &l, Party::Paying).1;
+        assert_eq!((turn.acts, turn.until), (vec![Name::Pay], Some(11_050)), "victim: one who reads the end of the term as the day his payment is due, and is sued");
+        l.now.timestamp = 11_051;
         l.status.settled = 2;
         assert_eq!(said(&d, &l), ["noticeGiven", "noticeGiven"]);
         l.now.timestamp = 12_000;
@@ -319,6 +400,44 @@ mod tests {
         assert_eq!(state(&d, &l, Party::Paying).1.acts, [Name::FileClaim]);
         l.claims.push(crate::chain::Claim { seat: 0, ..claim(0, 1, 3, 5) });
         assert_eq!(state(&d, &l, Party::Paying), (Word::NoJudge, Turn { who: Who::Anyone, acts: vec![Name::AdvanceClaim], until: None }));
+    }
+
+    #[test]
+    fn what_follows_a_judge_who_goes_is_what_the_contract_does() {
+        let d = deal(|_| {});
+        let mut l = live(&d, 10_000);
+        let named = d.by_guild();
+        assert!(!named);
+        l.status.phase = 1;
+        assert_eq!(judge_goes(&d, &l), Then::Void);
+        l.status.phase = 2;
+        assert_eq!(judge_goes(&d, &l), Then::NoJudge);
+        let g = deal(|o| {
+            let c = &mut o.candidates[0];
+            c.guild = std::mem::replace(&mut c.judge, "0x0000000000000000000000000000000000000000".into());
+        });
+        assert!(g.by_guild());
+        let seat = |n: u8| Seat { judge: format!("0x{n:040x}"), ..live(&d, 1).seats[0].clone() };
+        let mut at = |phase: u64, seats: usize, size: u64, router: bool| {
+            l.status.phase = phase;
+            l.seats = (1..=seats).map(|n| seat(n as u8)).collect();
+            l.panel.size = size;
+            l.panel.router = format!("0x{:040x}", u8::from(router));
+            judge_goes(&g, &l)
+        };
+        assert_eq!([at(1, 1, 5, false), at(1, 2, 2, false), at(1, 3, 9, true), at(1, 2, 2, true)], [Then::Redraw, Then::Void, Then::Void, Then::LastDrawVoids], "victim: one told that another judge follows when the contract is about to be void");
+        assert_eq!([at(2, 1, 5, false), at(2, 2, 2, false), at(2, 2, 2, true)], [Then::Redraw, Then::LastDrawLeavesNone, Then::LastDrawLeavesNone]);
+        assert_eq!(at(2, 2_048, 9_999, true), Then::NoJudge);
+        let mut waits = |phase: u64, seats: usize, size: u64, router: bool| {
+            l.status = crate::chain::Status { phase, pending_draw: true, standing: 0, ..l.status.clone() };
+            l.seats = (1..=seats).map(|n| seat(n as u8)).collect();
+            l.panel.size = size;
+            l.panel.router = format!("0x{:040x}", u8::from(router));
+            then(&g, &l, Word::AwaitingDraw)
+        };
+        assert_eq!([waits(1, 1, 5, false), waits(1, 2, 2, true)], [Some(Then::Void), Some(Then::LastDrawVoids)]);
+        let live = [waits(2, 1, 3, false), waits(2, 2, 3, false), waits(2, 3, 3, false), waits(2, 3, 3, true)];
+        assert_eq!(live, [Some(Then::Redraw), Some(Then::Redraw), Some(Then::LastDrawLeavesNone), Some(Then::LastDrawLeavesNone)], "victim: one who presses the draw for another judge and ends the contract's term instead");
     }
 
     #[test]

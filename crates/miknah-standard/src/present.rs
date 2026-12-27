@@ -3,7 +3,6 @@ use miknah_chain::{read, view, Net};
 use miknah_literals::constants as k7;
 use miknah_literals::json::In;
 use miknah_terms::derive::keccak;
-use miknah_terms::u256::U256;
 
 use crate::call;
 use crate::chain::{holder, number, returned, Asked};
@@ -69,33 +68,134 @@ fn pinned(net: &Net, addr: &str, want: Option<&str>, block: u64) -> R<Stands> {
 
 const DRAW_GAS: u64 = 8_920_000;
 
-fn gas_limit(net: &Net, block: u64) -> R<Stands> {
+pub fn gas_needed() -> u64 {
+    DRAW_GAS.max(crate::gas::activation(4, 16, 0))
+}
+
+pub fn gas_cap(net: &Net, block: u64) -> R<u64> {
     let b = read::block_whole(net, block)?;
     let limit = b.get("gasLimit").and_then(In::as_str).ok_or_else(|| Fault::Form("块头上没有 gasLimit".into())).and_then(|x| Ok(miknah_chain::seam::read_quantity(x)?))?;
-    Ok(if limit >= DRAW_GAS.max(crate::gas::activation(4, 16, 0)) { Stands::Yes } else { Stands::Other(limit.to_string()) })
+    Ok(limit.min(k7::TX_GAS_MAX))
+}
+
+fn gas_limit(net: &Net, block: u64) -> R<Stands> {
+    let cap = gas_cap(net, block)?;
+    Ok(if cap >= gas_needed() { Stands::Yes } else { Stands::Other(cap.to_string()) })
+}
+
+pub fn below() -> [(Ground, &'static str, Option<&'static str>); 4] {
+    let multicall = k7::MULTICALL3.get().copied().unwrap_or_default();
+    [(Ground::Deployer, k7::PUBLIC_DEPLOYER, None), (Ground::Multicall, multicall, None), (Ground::SuccessionBook, k7::SUCCESSION_BOOK, Some(k7::BOOK_CODE_HASH)), (Ground::JudgeRegistry, k7::judge_registry(), Some(k7::REGISTRY_CODE_HASH))]
+}
+
+pub fn below_stands(net: &Net, one: &(Ground, &'static str, Option<&'static str>), block: u64) -> R<Stands> {
+    pinned(net, one.1, one.2, block)
+}
+
+pub fn token_stands(net: &Net, token: &str, multicall_stands: bool, block: u64) -> R<(Stands, Option<u8>)> {
+    let stands = pinned(net, token, None, block)?;
+    if stands != Stands::Yes || !multicall_stands {
+        return Ok((stands, None));
+    }
+    match (Asked { net, at: block }).one(token, call::feed_decimals()?).and_then(|b| number(&sol::ERC20_DECIMALS, &b)) {
+        Ok(n) => Ok(match n.to_dec().parse::<u8>() {
+            Ok(d) => (Stands::Yes, Some(d)),
+            Err(_) => (Stands::Other(n.to_dec()), None),
+        }),
+        Err(Fault::Precheck { .. } | Fault::Abi(_)) => Ok((Stands::Other("decimals".into()), None)),
+        Err(f) => Err(f),
+    }
 }
 
 pub fn ground(net: &Net, tokens: &[String], block: u64) -> R<Vec<Row>> {
-    let multicall = k7::MULTICALL3.get().copied().unwrap_or_default();
     let mut rows = Vec::new();
-    for (ground, addr, want) in [(Ground::Deployer, k7::PUBLIC_DEPLOYER, None), (Ground::Multicall, multicall, None), (Ground::SuccessionBook, k7::SUCCESSION_BOOK, Some(k7::BOOK_CODE_HASH)), (Ground::JudgeRegistry, k7::judge_registry(), Some(k7::REGISTRY_CODE_HASH))] {
-        rows.push(Row { ground, at: addr.to_string(), stands: pinned(net, addr, want, block)? });
+    for one in &below() {
+        rows.push(Row { ground: one.0, at: one.1.to_string(), stands: below_stands(net, one, block)? });
     }
     let multicall_stands = rows[1].stands.ok();
     for t in tokens {
-        let stands = match pinned(net, t, None, block)? {
-            Stands::Yes if multicall_stands => match (Asked { net, at: block }).one(t, call::feed_decimals()?).and_then(|b| number(&sol::ERC20_DECIMALS, &b)) {
-                Ok(n) if n.cmp_u(&U256::from_u64(255)) != core::cmp::Ordering::Greater => Stands::Yes,
-                Ok(n) => Stands::Other(n.to_dec()),
-                Err(Fault::Precheck { .. } | Fault::Abi(_)) => Stands::Other("decimals".into()),
-                Err(f) => return Err(f),
-            },
-            other => other,
-        };
-        rows.push(Row { ground: Ground::Token, at: t.clone(), stands });
+        rows.push(Row { ground: Ground::Token, at: t.clone(), stands: token_stands(net, t, multicall_stands, block)?.0 });
     }
     rows.push(Row { ground: Ground::GasLimit, at: String::new(), stands: gas_limit(net, block)? });
     Ok(rows)
+}
+
+pub fn block_ms(net: &Net, head: u64) -> R<Option<u64>> {
+    let back = head.min(1_000);
+    if back == 0 {
+        return Ok(None);
+    }
+    let (new, old) = (view::now(net, head)?.0.timestamp, view::now(net, head - back)?.0.timestamp);
+    Ok(new.checked_sub(old).map(|secs| secs.saturating_mul(1_000) / back).filter(|ms| *ms > 0))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfound {
+    Head,
+    NoCode,
+    OtherCode,
+    OneNode,
+    Disagree(u64),
+    NoHistory(u64),
+}
+
+impl Unfound {
+    pub fn token(&self) -> String {
+        match self {
+            Unfound::Head => "head".into(),
+            Unfound::NoCode => "no-code".into(),
+            Unfound::OtherCode => "other-code".into(),
+            Unfound::OneNode => "one-node".into(),
+            Unfound::Disagree(b) => format!("disagree:{b}"),
+            Unfound::NoHistory(b) => format!("no-history:{b}"),
+        }
+    }
+
+    pub fn of_token(t: &str) -> Option<Unfound> {
+        let at = |b: &str| b.parse().ok();
+        match t.split_once(':') {
+            Some(("disagree", b)) => at(b).map(Unfound::Disagree),
+            Some(("no-history", b)) => at(b).map(Unfound::NoHistory),
+            _ => [Unfound::Head, Unfound::NoCode, Unfound::OtherCode, Unfound::OneNode].into_iter().find(|u| u.token() == t),
+        }
+    }
+}
+
+fn stood(net: &Net, p: &Part, block: u64) -> Result<bool, Unfound> {
+    match view::code(net, p.address, block) {
+        Ok((_, r)) if r.single() => Err(Unfound::OneNode),
+        Ok((code, _)) => Ok(!code.is_empty()),
+        Err(_) if net.places() < 2 => Err(Unfound::OneNode),
+        Err(miknah_chain::Fault::Disagree(_)) => Err(Unfound::Disagree(block)),
+        Err(_) => Err(Unfound::NoHistory(block)),
+    }
+}
+
+pub fn start_of(net: &Net, parts: &[Part]) -> Result<u64, Unfound> {
+    let head = view::height(net).map_err(|_| Unfound::Head)?.0;
+    let mut first = head;
+    for p in parts {
+        match part_stands(net, p, head) {
+            Ok(Stands::Yes) => {}
+            Ok(Stands::Absent) => return Err(Unfound::NoCode),
+            Ok(Stands::Other(_)) => return Err(Unfound::OtherCode),
+            Err(_) => return Err(stood(net, p, head).err().unwrap_or(Unfound::Head)),
+        }
+        if first == 0 || (first < head && !stood(net, p, first)?) {
+            continue;
+        }
+        let (mut without, mut with) = (0, first);
+        while without + 1 < with {
+            let mid = without + (with - without) / 2;
+            if stood(net, p, mid)? {
+                with = mid;
+            } else {
+                without = mid;
+            }
+        }
+        first = with;
+    }
+    Ok(first.max(1))
 }
 
 pub use k7::Contract as Part;
@@ -138,6 +238,18 @@ pub fn part_stands(net: &Net, p: &Part, block: u64) -> R<Stands> {
     })
 }
 
+const INITCODES: [(&str, &[u8]); 5] = [
+    ("MiknahVerifier", include_bytes!("../initcode/MiknahVerifier.bin")),
+    ("MiknahPanelBook", include_bytes!("../initcode/MiknahPanelBook.bin")),
+    ("MiknahTerm", include_bytes!("../initcode/MiknahTerm.bin")),
+    ("MiknahBench", include_bytes!("../initcode/MiknahBench.bin")),
+    ("Miknah", include_bytes!("../initcode/Miknah.bin")),
+];
+
+pub fn initcode(p: &Part) -> &'static [u8] {
+    INITCODES.iter().find(|(n, _)| *n == p.name).map_or(&[], |(_, b)| b)
+}
+
 pub fn deploy(p: &Part, initcode: &[u8]) -> R<Deed> {
     let got = hex_of(&keccak(initcode));
     if !got.eq_ignore_ascii_case(p.initcode_hash) {
@@ -162,6 +274,22 @@ mod tests {
         for p in &all {
             assert!(lands_at(p).unwrap().eq_ignore_ascii_case(p.address), "{}", p.name);
         }
+    }
+
+    #[test]
+    fn the_bytes_carried_are_the_standards_own() {
+        for p in five() {
+            let deed = deploy(&p, initcode(&p)).unwrap_or_else(|f| panic!("{}: {}", p.name, f.detail()));
+            assert_eq!(hex_of(&deed.to), k7::PUBLIC_DEPLOYER.to_ascii_lowercase());
+        }
+    }
+
+    #[test]
+    fn each_way_a_start_block_is_not_found_is_read_back_from_its_word() {
+        for u in [Unfound::Head, Unfound::NoCode, Unfound::OtherCode, Unfound::OneNode, Unfound::Disagree(7), Unfound::NoHistory(9)] {
+            assert_eq!(Unfound::of_token(&u.token()), Some(u));
+        }
+        assert_eq!(Unfound::of_token("elsewhere"), None);
     }
 
     #[test]

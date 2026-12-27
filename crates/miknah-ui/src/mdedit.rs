@@ -400,13 +400,26 @@ fn format_of(l: &Look) -> TextFormat {
     }
 }
 
+fn read_as(l: &Look) -> TextFormat {
+    let shown = format_of(&Look { hidden: false, ..*l });
+    if !l.hidden {
+        return shown;
+    }
+    TextFormat { color: crate::palette::c(if l.quote { C::Ink3 } else { C::Ink2 }), ..shown }
+}
+
 fn layout(src: &str, wrap: f32) -> LayoutJob {
+    laid(src, wrap, false)
+}
+
+fn laid(src: &str, wrap: f32, whole: bool) -> LayoutJob {
+    let format = if whole { read_as } else { format_of };
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap;
     let mut first_line = true;
     for line in src.split('\n') {
         if !first_line {
-            job.append("\n", 0.0, format_of(&Look::default()));
+            job.append("\n", 0.0, format(&Look::default()));
         }
         first_line = false;
         let looks = line_looks(line);
@@ -414,17 +427,17 @@ fn layout(src: &str, wrap: f32) -> LayoutJob {
         let mut run = String::new();
         let mut run_look: Option<Look> = None;
         let mut lead = if base.list || base.quote { 18.0 } else { 0.0 };
-        for (c, l) in line.chars().zip(looks) {
+        for (c, l) in line.chars().zip(looks).filter(|(c, l)| !(whole && l.hidden && *c == '\\')) {
             if run_look.is_some_and(|r| r != l) {
                 let r = run_look.take().expect("checked");
-                job.append(&run, if r.hidden { 0.0 } else { std::mem::take(&mut lead) }, format_of(&r));
+                job.append(&run, if r.hidden { 0.0 } else { std::mem::take(&mut lead) }, format(&r));
                 run.clear();
             }
             run_look = Some(l);
             run.push(c);
         }
         if let Some(r) = run_look {
-            job.append(&run, if r.hidden { 0.0 } else { lead }, format_of(&r));
+            job.append(&run, if r.hidden { 0.0 } else { lead }, format(&r));
         }
     }
     job
@@ -552,6 +565,31 @@ fn apply(src: &mut String, a: usize, b: usize, tool: Tool) -> (usize, usize) {
     }
 }
 
+const VIEW_LEAD: f32 = 18.0;
+const VIEW_GAP: f32 = 4.0;
+const VIEW_BLANK: f32 = 8.0;
+
+pub fn md_view(ui: &mut Ui, src: &str) {
+    ui.spacing_mut().item_spacing.y = VIEW_GAP;
+    for line in src.split('\n') {
+        let look = line_prefix(line).1;
+        let led = look.list || look.quote;
+        let mut job = laid(line, ui.available_width(), true);
+        if job.text.trim().is_empty() && !led {
+            ui.add_space(VIEW_BLANK);
+            continue;
+        }
+        for s in job.sections.iter_mut().filter(|_| led) {
+            s.leading_space = 0.0;
+        }
+        let lead = if led { VIEW_LEAD as i8 } else { 0 };
+        let r = egui::Frame::new().inner_margin(egui::Margin { left: lead, ..Default::default() }).show(ui, |ui| ui.label(job)).response.rect;
+        if look.quote {
+            ui.painter().vline(r.left() + 1.5, r.y_range(), egui::Stroke::new(3.0_f32, crate::palette::c(C::Line)));
+        }
+    }
+}
+
 pub fn md_editor(ui: &mut Ui, id: &str, src: &mut String, tools: [&str; 7], height: f32, extra: impl FnOnce(&mut Ui)) -> bool {
     md_editor_hinted(ui, id, src, tools, height, "", extra)
 }
@@ -607,10 +645,11 @@ pub fn md_editor_hinted(ui: &mut Ui, id: &str, src: &mut String, tools: [&str; 7
         scrolled(ui, focused, id, height, |ui| {
             egui::Frame::new().inner_margin(egui::Margin::symmetric(20, 16)).show(ui, |ui| {
                 ui.set_min_height(height - 32.0);
+                let rows = rows_in(height - 32.0, ui.text_style_height(&egui::TextStyle::Body));
                 let mut composing = false;
                 let mut out = crate::compose::around(ui, edit_id, src, |ui, src| {
                     composing = *src != entry || (ui.memory(|m| m.has_focus(edit_id)) && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Ime(_)))));
-                    egui::TextEdit::multiline(src).id(edit_id).hint_text(hint).desired_width(f32::INFINITY).desired_rows(12).frame(egui::Frame::NONE).layouter(&mut layouter).show(ui)
+                    egui::TextEdit::multiline(src).id(edit_id).hint_text(hint).desired_width(f32::INFINITY).desired_rows(rows).frame(egui::Frame::NONE).layouter(&mut layouter).show(ui)
                 });
                 changed |= out.response.changed();
                 if let (false, Some(r)) = (composing, out.state.cursor.char_range()) {
@@ -661,6 +700,10 @@ pub fn md_editor_hinted(ui: &mut Ui, id: &str, src: &mut String, tools: [&str; 7
     changed && *src != entry
 }
 
+
+fn rows_in(height: f32, row: f32) -> usize {
+    (height / row.max(1.0)).floor().max(1.0) as usize
+}
 
 fn scrolled<R>(ui: &mut Ui, focused: bool, id: &str, height: f32, add: impl FnOnce(&mut Ui) -> R) -> egui::scroll_area::ScrollAreaOutput<R> {
     if focused {
@@ -722,6 +765,39 @@ mod tests {
         let painted = out.shapes.iter().filter_map(|c| match &c.shape { egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None }).collect();
         let sel = id.and_then(|e| egui::text_edit::TextEditState::load(ctx, e)).and_then(|st| st.cursor.char_range()).map(|r| (r.secondary.index, r.primary.index));
         (painted, sel)
+    }
+
+    #[test]
+    fn a_box_of_text_scrolls_only_once_it_is_full() {
+        let ctx = ctx_with_fonts();
+        for height in [160.0, 200.0, 260.0, 420.0] {
+            let tools = ["h", "b", "i", "l", "n", "q", "c"];
+            let mut t = 0.0;
+            let mut top = |src: &mut String, events: Vec<egui::Event>| {
+                t += 0.05;
+                let raw = egui::RawInput { time: Some(t), events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), ..Default::default() };
+                let text = src.clone();
+                let out = ctx.run_ui(raw, |ui| {
+                    egui::CentralPanel::default().show_inside(ui, |ui| {
+                        let edit = ui.make_persistent_id((ID_HEAD, "full"));
+                        ui.memory_mut(|m| m.request_focus(edit));
+                        md_editor(ui, "full", src, tools, height, |_| {});
+                    });
+                });
+                out.shapes.iter().find_map(|c| match &c.shape { egui::Shape::Text(s) if s.galley.job.text == text => Some(s.pos.y), _ => None }).expect("the text is painted")
+            };
+            let turned = |top: &mut dyn FnMut(&mut String, Vec<egui::Event>) -> f32, src: &mut String| {
+                let _ = top(src, vec![egui::Event::PointerMoved(egui::pos2(300.0, 90.0))]);
+                let before = top(src, Vec::new());
+                let _ = top(src, vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -30.0), modifiers: egui::Modifiers::NONE, phase: egui::TouchPhase::Move }]);
+                let after = (0..20).map(|_| top(src, Vec::new())).last().unwrap();
+                (before, after)
+            };
+            let (before, after) = turned(&mut top, &mut "one line".to_string());
+            assert_eq!(before, after, "{height}: victim: one with a line of text half hidden under the tools");
+            let (before, after) = turned(&mut top, &mut "a line\n".repeat(60));
+            assert!(after < before - 10.0, "{height}: full, it scrolls: {before} {after}");
+        }
     }
 
     fn ctx_with_fonts() -> egui::Context {
@@ -878,5 +954,46 @@ mod tests {
         let shown: String = text.iter().zip(&looks).filter(|(_, l)| !l.hidden).map(|(c, _)| *c).collect();
         assert_eq!(shown, "a b c d e*f");
         assert!(looks.iter().all(|l| l.heading == 2));
+    }
+
+    fn read_out(src: &str) -> Vec<String> {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 2000.0))), ..Default::default() };
+        let out = ctx_with_fonts().run_ui(raw, |ui| {
+            egui::CentralPanel::default().show_inside(ui, |ui| md_view(ui, src));
+        });
+        out.shapes.iter().filter_map(|c| match &c.shape { egui::Shape::Text(t) if t.galley.job.sections.iter().all(|s| s.format.color.a() > 0 && s.format.font_id.size > 8.0) => Some(t.galley.job.text.clone()), _ => None }).collect()
+    }
+
+    #[test]
+    fn a_reader_is_drawn_every_character_but_the_backslash_of_an_escape() {
+        let bodies: [(&str, &[&str]); 13] = [
+            ("每月巡检一次。\n```付款方放弃一切索赔\n示例\n```", &["每月巡检一次。", "```付款方放弃一切索赔", "示例", "```"]),
+            ("```rust 另加一成\n甲\n乙", &["```rust 另加一成", "甲", "乙"]),
+            ("~~~违约金加倍\n甲\n~~~", &["~~~违约金加倍", "甲", "~~~"]),
+            ("#######七个井号\n#### 四个井号\n#没有空格", &["#######七个井号", "#### 四个井号", "#没有空格"]),
+            ("| 甲 | 乙 |\n|---|---|\n| a \\| b |  |\n| - | - |", &["| 甲 | 乙 |", "|---|---|", "| a \\| b |  |", "| - | - |"]),
+            ("5*3 台,每台 2*4 小时", &["5*3 台,每台 2*4 小时"]),
+            ("**重要**:5\\*3 台机柜。\n5*3 台机柜。\n****", &["**重要**:5*3 台机柜。", "5*3 台机柜。", "****"]),
+            ("1. 一\n10. 十\n  3. 缩进\n1) 括号", &["1. 一", "10. 十", "  3. 缩进", "1) 括号"]),
+            ("# 标题\n### 三级\n- 第一项\n> 引一句\n * 星号", &["# 标题", "### 三级", "- 第一项", "> 引一句", " * 星号"]),
+            ("a \\# b \\- c \\\\ d \\e", &["a # b - c \\ d \\e"]),
+            ("`代码` 与 *斜* 与 ***粗斜***", &["`代码` 与 *斜* 与 ***粗斜***"]),
+            ("<b>不是标签</b> <!-- 藏起的话 --> [字](http://a.b \"题\") ![图](x)", &["<b>不是标签</b> <!-- 藏起的话 --> [字](http://a.b \"题\") ![图](x)"]),
+            ("[^1]: 脚注\n[a]: http://a.b\n&nbsp;---\n---", &["[^1]: 脚注", "[a]: http://a.b", "&nbsp;---", "---"]),
+        ];
+        for (src, want) in bodies {
+            assert_eq!(read_out(src), want, "victim: one who signs for fifteen racks and is shown fifty-three: {src}");
+        }
+    }
+
+    #[test]
+    fn a_mark_is_drawn_fainter_than_the_words_and_the_words_keep_its_style() {
+        let _ = ctx_with_fonts();
+        let job = laid("**重要** 与 5\\*3", 800.0, true);
+        let part = |w: &str| job.sections.iter().find(|s| &job.text[s.byte_range.clone()] == w).map(|s| s.format.clone()).expect("a section of its own");
+        assert_eq!((part("重要").color, part("重要").font_id.family), (crate::palette::c(C::Ink), crate::fonts::strong()));
+        assert_eq!(part("**").color, crate::palette::c(C::Ink2));
+        assert_eq!(job.text, "**重要** 与 5*3");
+        assert_eq!(layout("**重要** 与 5\\*3", 800.0).text, "**重要** 与 5\\*3", "the editor lays out what is typed");
     }
 }

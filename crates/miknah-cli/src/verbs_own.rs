@@ -76,18 +76,58 @@ macro_rules! both {
             row!($s "backup-export" Write SHARED ["out" "file-passcode" "again"] [Flag("out"), Flag("file-passcode"), Flag("again")]),
             row!($s "backup-restore" Write SHARED ["file" "file-passcode"] [Flag("file"), Flag("file-passcode")]),
             row!($s "seat-set" Write SHARED [] []),
+            row!($s "self-check" Read SHARED [] []),
+            row!($s "settings-endpoints" Write SHARED ["nodes"] [Flag("chain"), Flag("nodes")]),
+            row!($s "settings-rest-add" Write SHARED ["base" "rest-key-file"] [Flag("chain"), Flag("base")]),
+            row!($s "settings-rest-remove" Write SHARED ["base"] [Flag("chain"), Flag("base")]),
+            row!($s "settings-log-index-add" Write SHARED ["url"] [Flag("chain"), Flag("url")]),
+            row!($s "settings-log-index-remove" Write SHARED ["url"] [Flag("chain"), Flag("url")]),
+            row!($s "settings-rest-mode" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-log-asks" Write SHARED ["asks"] [Flag("asks")]),
+            row!($s "settings-zikaron" Write SHARED ["zikaron-dir"] []),
+            row!($s "settings-zikaron-link" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-zone" Write SHARED ["zone"] [Flag("zone")]),
+            row!($s "settings-cli-path" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-update-check" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-update-fetch" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-update-small" Write SHARED ["on"] [Flag("on")]),
+            row!($s "settings-proxy" Write SHARED ["way"] [Flag("way")]),
+            row!($s "settings-token-add" Write SHARED ["token" "label" "decimals"] [Flag("token")]),
+            row!($s "settings-token-remove" Write SHARED ["token"] [Flag("token")]),
+            row!($s "settings-token-decimals" Write SHARED ["token" "decimals"] [Flag("token"), Flag("decimals")]),
+            row!($s "chain-list" Read SHARED [] []),
+            row!($s "chain-check" Read SHARED ["preset" "chain-kind" "label" "from-block" "nodes" "token" "coins"] [OneOf(&["preset", "chain"])]),
+            row!($s "chain-add" Send SENDING ["preset" "chain-kind" "label" "from-block" "nodes" "token" "coins" "deploy"] [OneOf(&["preset", "chain"])]),
+            row!($s "chain-remove" Write SHARED [] [Flag("chain")]),
+            row!($s "chain-home" Write SHARED [] [Flag("chain")]),
+            row!($s "update-check" Write SHARED [] []),
+            row!($s "update-fetch" Write SHARED [] []),
+            row!($s "update-cancel" Write SHARED [] []),
+            row!($s "update-install" Write SHARED [] []),
             row!($s "zikaron-status" Read SHARED ["machine"] []),
             row!($s "zikaron-kits" Read SHARED ["machine"] []),
             row!($s "face-consent" Consent SHARED ["identity" "role"] [Flag("identity")]),
             row!($s "fund-show" Read SHARED ["token"] []),
+            row!($s "fund-set" Write SHARED ["fund" "own" "again"] [OneOf(&["fund", "own"])]),
             row!($s "fund-bind" Write SHARED [] []),
             row!($s "fund-allow" Send SENDING ["token" "amount" "amount-text"] [Flag("token"), OneOf(&["amount", "amount-text"])]),
             row!($s "history" Read SHARED ["who"] []),
             row!($s "direct-check" Read SHARED ["tx"] [Flag("tx")]),
             row!($s "direct-give-up" Write SHARED ["tx"] [Flag("tx")]),
-            row!($s "direct-resend" Send SENDING ["tx"] [Flag("tx")]),
-            row!($s "template-new" Write SHARED ["file" "from" "set" "body-file" "annex"] []),
-            row!($s "template-edit" Write SHARED ["id" "file" "set" "body-file" "annex" "annex-remove" "auto-resign"] [Flag("id")]),
+            row!($s "direct-handled" Write SHARED ["tx"] [Flag("tx")]),
+            row!($s "direct-resend" Send SENDING ["tx" "raise"] [Flag("tx")]),
+            row!($s "book-list" Read SHARED ["q"] []),
+            row!($s "book-add" Write SHARED ["to" "contract" "label"] [OneOf(&["to", "contract"]), Flag("label")]),
+            row!($s "book-rename" Write SHARED ["to" "label"] [Flag("to"), Flag("label")]),
+            row!($s "book-readdress" Write SHARED ["was" "to"] [Flag("was"), Flag("to")]),
+            row!($s "book-remove" Write SHARED ["to"] [Flag("to")]),
+            row!($s "candidate-add" Write SHARED ["candidate" "kind" "label"] [Flag("candidate"), Flag("kind"), Flag("label")]),
+            row!($s "candidate-list" Read SHARED [] []),
+            row!($s "candidate-show" Read SHARED ["candidate" "token" "audit"] [Flag("candidate")]),
+            row!($s "candidate-remove" Write SHARED ["candidate"] [Flag("candidate")]),
+            row!($s "candidate-rename" Write SHARED ["candidate" "label"] [Flag("candidate"), Flag("label")]),
+            row!($s "template-new" Write SHARED ["file" "from" "set" "body-file" "annex" "candidate"] []),
+            row!($s "template-edit" Write SHARED ["id" "file" "set" "body-file" "annex" "annex-remove" "auto-resign" "candidate" "candidate-remove"] [Flag("id")]),
             row!($s "template-save" Write SHARED ["id" "contract" "file" "title"] [OneOf(&["id", "contract", "file"])]),
             row!($s "template-list" Read SHARED [] []),
             row!($s "template-show" Read SHARED ["id" "units-text"] [Flag("id")]),
@@ -96,15 +136,16 @@ macro_rules! both {
             row!(here $s "terms-check" Read SHARED ["file"] [Flag("file")]),
             row!($s "draft-list" Read SHARED ["tab"] []),
             row!($s "draft-show" Read SHARED ["id" "units-text"] [Flag("id")]),
-            row!($s "draft-export" Write SHARED ["template" "id" "serving" "paying" "out"] [OneOf(&["template", "id"]), Flag("out")]),
+            row!($s "draft-export" Write SHARED ["template" "id" "serving" "paying" "out"] [OneOf(&["template", "id"])]),
             row!($s "draft-import" Write SHARED ["file"] [Flag("file")]),
             row!($s "offer-list" Read SHARED ["tab" "q"] []),
             row!($s "offer-show" Read SHARED ["id" "units-text"] [Flag("id")]),
-            row!($s "contract-activate" Send SENDING ["id" "candidate" "receipt"] [Flag("id")]),
+            row!($s "contract-activate" Send SENDING ["id" "candidate" "receipt" "fees-seen"] [Flag("id")]),
             row!($s "contract-list" Read SHARED ["tab" "q"] []),
             row!($s "contract-show" Read SHARED ["contract" "units-text" "floor-tx" "floor-block"] [Flag("contract"), Flag("chain")]),
             row!($s "contract-import" Write SHARED ["file" "contract"] [OneOf(&["file", "contract"])]),
             row!($s "contract-export" Write SHARED ["contract" "out"] [Flag("contract"), Flag("chain"), Flag("out")]),
+            row!($s "contract-label" Write SHARED ["contract" "label" "role"] [Flag("contract"), Flag("chain"), Flag("label")]),
             row!($s "contract-credit" Send SENDING ["contract" "period"] [Flag("contract"), Flag("chain"), Flag("period")]),
             row!($s "contract-claim-once" Send SENDING ["contract" "index"] [Flag("contract"), Flag("chain"), Flag("index")]),
             row!($s "amend-draft" Write SHARED ["contract" "file" "set" "note-md"] [Flag("contract"), Flag("chain"), AnyOf(&["file", "set"])]),
@@ -112,7 +153,7 @@ macro_rules! both {
             row!($s "amend-sign" Sign SENDING ["contract" "seq" "by"] [Flag("contract"), Flag("chain"), Flag("seq")]),
             row!($s "amend-export" Write SHARED ["contract" "seq" "out"] [Flag("contract"), Flag("chain"), Flag("seq"), Flag("out")]),
             row!($s "amend-import" Write SHARED ["file"] [Flag("file")]),
-            row!($s "amend-register" Send SENDING ["contract" "seq"] [Flag("contract"), Flag("chain"), Flag("seq")]),
+            row!($s "amend-register" Send SENDING ["contract" "seq" "figures-seen"] [Flag("contract"), Flag("chain"), Flag("seq")]),
             row!($s "claim-file" Send SENDING ["contract" "type" "manifest-dir" "note"] [Flag("contract"), Flag("chain"), Flag("type")]),
             row!($s "claim-show" Read SHARED ["contract" "claim" "units-text" "floor-tx" "floor-block"] [Flag("contract"), Flag("chain")]),
             row!($s "claim-pay" Send SENDING ["contract" "claim" "pay-periods"] [Flag("contract"), Flag("chain"), Flag("claim")]),
@@ -121,10 +162,11 @@ macro_rules! both {
             row!($s "claim-advance" Send SENDING ["contract" "claim"] [Flag("contract"), Flag("chain"), Flag("claim")]),
             row!($s "settle-offer" Sign SENDING ["contract" "claim" "amount" "amount-text" "valid-days" "expiry" "by"] [Flag("contract"), Flag("chain"), Flag("claim"), OneOf(&["amount", "amount-text"]), OneOf(&["valid-days", "expiry"])]),
             row!($s "settle" Send SENDING ["contract" "settle"] [Flag("contract"), Flag("chain"), Flag("settle")]),
-            row!($s "release-offer" Sign SENDING ["contract" "by"] [Flag("contract"), Flag("chain")]),
-            row!($s "release" Send SENDING ["contract" "release"] [Flag("contract"), Flag("chain")]),
-            row!($s "terminate" Send SENDING ["contract"] [Flag("contract"), Flag("chain")]),
-            row!($s "commit" Send SENDING ["contract" "manifest" "manifest-file" "manifest-dir" "kit" "machine" "note"] [Flag("contract"), Flag("chain"), AnyOf(&["manifest", "manifest-file", "manifest-dir", "kit"])]),
+            row!($s "release-offer" Sign SENDING ["contract" "by" "figures-seen"] [Flag("contract"), Flag("chain")]),
+            row!($s "release" Send SENDING ["contract" "release" "figures-seen"] [Flag("contract"), Flag("chain")]),
+            row!($s "terminate" Send SENDING ["contract" "figures-seen"] [Flag("contract"), Flag("chain")]),
+            row!($s "commit" Send SENDING ["contract" "manifest" "manifest-file" "manifest-dir" "file" "kit" "machine" "note" "claim" "dossier"] [Flag("contract"), Flag("chain"), AnyOf(&["manifest", "manifest-file", "manifest-dir", "file", "kit", "dossier"])]),
+            row!($s "seal" Write SHARED ["contract" "out" "manifest" "manifest-file" "manifest-dir" "file" "kit" "machine" "note" "claim" "dossier"] [Flag("contract"), Flag("chain"), Flag("out"), AnyOf(&["manifest", "manifest-file", "manifest-dir", "file", "kit", "dossier"])]),
             row!($s "advance" Send SENDING ["contract" "seat"] [Flag("contract"), Flag("chain")]),
             row!($s "redraw" Send SENDING ["contract" "member" "amanah"] [Flag("contract"), Flag("chain")]),
             row!($s "sweep" Send SENDING ["contract" "who" "token"] [Flag("contract"), Flag("chain")]),
@@ -140,18 +182,20 @@ const BARE: [Row; 6] = [
     Row { name: "contract-link-read", verb: "contract-link-read", kind: Kind::Read, shared: &[], own: &["link"], needs: &[Flag("link")] },
     Row { name: "documents-export", verb: "documents-export", kind: Kind::Write, shared: &[], own: &["file", "out", "contract", "chain", "endpoint", "table", "log-index"], needs: &[Flag("file"), Flag("out")] },
 ];
-const SERVING_BOTH: [Row; 79] = both!("serving");
-const PAYING_BOTH: [Row; 79] = both!("paying");
-const SERVING_OWN: [Row; 3] = [
-    row!("serving" "offer-sign" Sign SENDING ["template" "draft" "candidate" "paying" "copies" "valid-days" "by"] [OneOf(&["template", "draft"]), Flag("valid-days")]),
+const SERVING_BOTH: [Row; 121] = both!("serving");
+const PAYING_BOTH: [Row; 121] = both!("paying");
+const SERVING_OWN: [Row; 5] = [
+    row!("serving" "offer-sign" Sign SENDING ["template" "draft" "candidate" "paying" "copies" "batch" "valid-days" "fees-seen" "by"] [OneOf(&["template", "draft"]), Flag("valid-days")]),
     row!("serving" "offer-export" Write SHARED ["id" "out"] [Flag("id"), Flag("out")]),
     row!("serving" "receipt-paste" Write SHARED ["receipt" "id"] [Flag("receipt")]),
+    row!("serving" "payout-set" Write SHARED ["own" "payout" "again"] [OneOf(&["own", "payout"])]),
+    row!("serving" "payout-show" Read SHARED [] []),
 ];
 const PAYING_OWN: [Row; 4] = [
     row!("paying" "offer-import" Write SHARED ["file"] [Flag("file")]),
     row!("paying" "offer-choose" Write SHARED ["id" "candidate"] [Flag("id"), Flag("candidate")]),
-    row!("paying" "receipt-sign" Sign SENDING ["id" "candidate" "by"] [Flag("id")]),
-    row!("paying" "pay" Send SENDING ["contract" "period" "all-due" "units-text"] [Flag("contract"), Flag("chain"), OneOf(&["period", "all-due"])]),
+    row!("paying" "receipt-sign" Sign SENDING ["id" "candidate" "fees-seen" "by"] [Flag("id")]),
+    row!("paying" "pay" Send SENDING ["contract" "period" "all-due" "units-text" "figures-seen"] [Flag("contract"), Flag("chain"), OneOf(&["period", "all-due"])]),
 ];
 
 const COUNT: usize = BARE.len() + SERVING_BOTH.len() + SERVING_OWN.len() + PAYING_BOTH.len() + PAYING_OWN.len();
@@ -199,12 +243,15 @@ pub fn split(name: &str) -> Option<(&'static str, &'static str)> {
     Some((seat, r.verb))
 }
 
-const MANY: [(&str, &str); 12] = [
+const MANY: [(&str, &str); 22] = [
     ("template-new", "set"),
     ("template-new", "annex"),
     ("template-edit", "set"),
     ("template-edit", "annex"),
     ("template-edit", "annex-remove"),
+    ("template-new", "candidate"),
+    ("template-edit", "candidate"),
+    ("template-edit", "candidate-remove"),
     ("draft-export", "serving"),
     ("offer-sign", "candidate"),
     ("offer-sign", "paying"),
@@ -212,6 +259,13 @@ const MANY: [(&str, &str); 12] = [
     ("amend-draft", "set"),
     ("claim-file", "type"),
     ("redraw", "member"),
+    ("settings-endpoints", "nodes"),
+    ("chain-check", "nodes"),
+    ("chain-check", "coins"),
+    ("chain-add", "nodes"),
+    ("chain-add", "coins"),
+    ("commit", "file"),
+    ("seal", "file"),
 ];
 
 pub fn many(name: &str, flag: &str) -> bool {
@@ -250,11 +304,12 @@ pub fn at_desk(verb: &str) -> bool {
     AT_DESK.contains(&verb)
 }
 
-pub(crate) const ALL_FLAGS: [&str; 74] = [
-    "address", "again", "all-due", "amanah", "amount", "amount-text", "annex", "annex-remove", "auto-resign", "body-file", "by", "candidate", "chain", "claim", "contract", "copies", "data", "draft",
-    "endpoint", "expiry", "file", "file-passcode", "floor-block", "floor-tx", "from", "gas-limit", "id", "identity", "index", "kit", "label", "link", "log-index", "machine", "manifest", "manifest-dir",
-    "manifest-file", "max-fee", "member", "mnemonic-out", "new-home", "new-passcode", "note", "note-md", "now", "out", "passcode", "pay-periods", "paying", "period", "phrase", "priority-fee", "proxy",
-    "q", "receipt", "release", "rest-keys", "role", "roots", "seat", "send", "seq", "serving", "set", "settle", "tab", "table", "template", "test-mode", "text", "title", "token", "tx", "type",
+pub(crate) const ALL_FLAGS: [&str; 102] = [
+    "address", "again", "all-due", "amanah", "amount", "amount-text", "annex", "annex-remove", "asks", "audit", "auto-resign", "base", "batch", "body-file", "by", "candidate", "candidate-remove", "chain", "chain-kind", "claim", "coins",
+    "contract", "copies", "data", "decimals", "deploy", "dossier", "draft", "endpoint", "expiry", "fees-seen", "figures-seen", "file", "file-passcode", "floor-block", "floor-tx", "from", "from-block", "fund", "gas-limit", "id", "identity",
+    "index", "kind", "kit", "label", "link", "log-index", "machine", "manifest", "manifest-dir", "manifest-file", "max-fee", "member", "mnemonic-out", "new-home", "new-passcode", "nodes", "note", "note-md",
+    "now", "on", "out", "own", "passcode", "pay-periods", "paying", "payout", "period", "phrase", "preset", "priority-fee", "proxy", "q", "raise", "receipt", "release", "rest-key-file", "rest-keys",
+    "role", "roots", "seat", "send", "seq", "serving", "set", "settle", "tab", "table", "template", "test-mode", "text", "title", "to", "token", "tx", "type", "url", "was", "way", "zikaron-dir", "zone",
 ];
 
 pub(crate) const MORE_FLAGS: [&str; 12] = ["forget", "passcode-file", "new-passcode-file", "file-passcode-file", "again-file", "phrase-file", "desktop", "units-text", "valid-days", "wait", "who", "writer"];
@@ -277,15 +332,15 @@ mod tests {
 
     #[test]
     fn the_verbs_are_the_papers_and_each_seat_has_its_own_prefix() {
-        assert_eq!((BOOK.len(), SERVING_BOTH.len() + SERVING_OWN.len(), PAYING_BOTH.len() + PAYING_OWN.len()), (171, 82, 83));
+        assert_eq!((BOOK.len(), SERVING_BOTH.len() + SERVING_OWN.len(), PAYING_BOTH.len() + PAYING_OWN.len()), (257, 126, 125));
         let mut names: Vec<&str> = BOOK.iter().map(|r| r.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 171);
+        assert_eq!(names.len(), 257);
         assert_eq!(split("serving-pay"), None, "paying is the paying seat's");
         assert_eq!(split("paying-pay"), Some((PAYING, "pay")));
         let of = |k: Kind| BOOK.iter().filter(|r| r.kind == k).count();
-        assert_eq!((of(Kind::Sign), of(Kind::Send), of(Kind::Consent)), (8, 37, 2));
+        assert_eq!((of(Kind::Sign), of(Kind::Send), of(Kind::Consent)), (8, 39, 2));
     }
 
     #[test]

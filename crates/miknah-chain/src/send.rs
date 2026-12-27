@@ -199,7 +199,11 @@ pub fn send(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, p: &Pric
     }
 }
 
-pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: &Fees, nonce: u64) -> R<String> {
+pub fn raising(net: &Net, old: &Fees) -> R<Fees> {
+    Ok(Fees::replacing(*old, node::fees(&net.serving()?, net.chain()).0))
+}
+
+pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: &Fees, nonce: u64, note: &dyn Fn(&str) -> R<()>) -> R<String> {
     let desk = Desk::of(home, net, signer, a)?;
     let before: Vec<(u64, [u8; 32])> = desk.sent()?.into_iter().filter(|(n, _)| *n == nonce).collect();
     if before.is_empty() {
@@ -212,9 +216,10 @@ pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: 
     let bad = |e: String| Fault::Usage(format!("已发笔的记录:{e}"));
     let held = sent::raw_at(&desk.dir, &seal, nonce).map_err(bad)?;
     let value = held.as_deref().and_then(value_of_raw).unwrap_or(a.value);
-    let fees = Fees::replacing(*old, node::fees(&net.serving()?, net.chain()).0);
+    let fees = raising(net, old)?;
     let (raw, hash) = signer.sign_plain(net.chain(), a.to, value, &a.data, fees, nonce).map_err(|t| Fault::Usage(format!("没有签成:{t:?}")))?;
     sent::land(&desk.dir, &seal, nonce, &hash, Some(&raw)).map_err(bad)?;
+    note(&topic(&hash))?;
     let mut last: Option<Fault> = None;
     for u in net.urls() {
         let Some(mut ep) = node::endpoint_at(u.for_transport()) else { continue };

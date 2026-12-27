@@ -17,6 +17,14 @@ pub fn ctx_musts() -> &'static [&'static str] {
     CTX_REQUIRED
 }
 
+pub fn flag_on(f: &Flags, k: &str) -> R<bool> {
+    match f.need(k)?.trim() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        x => Err(Fault::Arg(format!("{k} 只收 true 或 false,给的是 {x:?}"))),
+    }
+}
+
 impl Flags {
     pub fn read(args: &[String]) -> Result<Flags, Misuse> {
         Ok(Flags { pairs: miknah_literals::schema::read_pairs(args)? })
@@ -75,9 +83,26 @@ impl Flags {
     }
 }
 
-const SWITCHES: [&str; 2] = ["--send", "--auto-resign"];
+const SWITCHES: [&str; 5] = ["--send", "--auto-resign", "--on", "--own", "--deploy"];
 
-const ONLY_ON: [&str; 3] = ["--all-due", "--pay-periods", "--units-text"];
+const ONLY_ON: [&str; 6] = ["--all-due", "--audit", "--dossier", "--pay-periods", "--raise", "--units-text"];
+
+pub const NUMBERS: [&str; 15] = ["--now", "--asks", "--from-block", "--chain", "--wait", "--period", "--index", "--seq", "--claim", "--seat", "--copies", "--valid-days", "--expiry", "--floor-block", "--gas-limit"];
+
+pub const WEI: [&str; 2] = ["--max-fee", "--priority-fee"];
+
+const PAST_WEI: (&str, &str) = ("过了整数上界 18446744073709551615", "past the whole-number ceiling 18446744073709551615");
+
+fn whole(flag: &str, given: &str, most: u64, (zh, en): (&'static str, &'static str)) -> Result<(), Misuse> {
+    let digits = given.strip_prefix('+').unwrap_or(given);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Misuse::not_int(flag, given));
+    }
+    match given.parse::<u64>() {
+        Ok(n) if n <= most => Ok(()),
+        _ => Err(bad(flag, zh, en)),
+    }
+}
 
 fn bad(flag: &str, zh: &'static str, en: &'static str) -> Misuse {
     Misuse::new(miknah_literals::misuse::Reason::Args, miknah_literals::misuse::Subject::flag(flag), miknah_literals::misuse::Said { zh, en })
@@ -100,6 +125,9 @@ pub fn shape(name: &str, f: &Flags) -> Result<(), Misuse> {
         if ONLY_ON.contains(&k.as_str()) && v != "true" {
             return Err(bad(k, "只收 true;不要它时不写这一枚", "takes true; leave it out otherwise"));
         }
+        if k == "--kind" && !matches!(v.as_str(), "judge" | "guild") {
+            return Err(bad(k, "只收 judge 或 guild", "takes judge or guild"));
+        }
         if k == "--test-mode" && !matches!(v.as_str(), "on" | "off") {
             return Err(bad(k, "只收 on 或 off", "takes on or off"));
         }
@@ -109,15 +137,24 @@ pub fn shape(name: &str, f: &Flags) -> Result<(), Misuse> {
         if k == "--by" && v != "consent" {
             return Err(bad(k, "只收 consent", "takes consent"));
         }
-        if matches!(k.as_str(), "--now" | "--chain" | "--wait" | "--period" | "--index" | "--seq" | "--claim" | "--seat" | "--copies" | "--valid-days" | "--expiry" | "--floor-block" | "--gas-limit" | "--max-fee" | "--priority-fee") && v.parse::<u64>().is_err() {
-            return Err(Misuse::not_int(k, v));
+        if NUMBERS.contains(&k.as_str()) {
+            whole(k, v, miknah::json::MAX_INT, crate::out::Said::PastIntCeiling.words())?;
+        }
+        if WEI.contains(&k.as_str()) {
+            whole(k, v, u64::MAX, PAST_WEI)?;
         }
         if matches!(k.as_str(), "--contract" | "--address" | "--who" | "--token") && !miknah_galeed::hexform::is_hex20(&v.to_ascii_lowercase()) {
             return Err(bad(k, "不是一个地址", "is not an address"));
         }
+        if k == "--fees-seen" && !miknah_galeed::hexform::is_hex32(&v.to_ascii_lowercase()) {
+            return Err(bad(k, "不是一份费用摘要", "is not a digest of fees"));
+        }
+        if k == crate::seen::FLAG && !miknah_galeed::hexform::is_hex32(&v.to_ascii_lowercase()) {
+            return Err(bad(k, "不是一份数目摘要", "is not a digest of figures"));
+        }
     }
     let nodes_given = ["--endpoint", "--table", "--log-index"].iter().any(|k| f.one(k).is_some());
-    if ["contract-list", "offer-list"].iter().any(|v| name.ends_with(v)) && nodes_given && f.one("--chain").is_none() {
+    if ["contract-list", "offer-list", "candidate-list", "candidate-show"].iter().any(|v| name.ends_with(v)) && nodes_given && f.one("--chain").is_none() {
         return Err(bad("--chain", "给了节点时要写明是哪一条链的", "name the chain the nodes given belong to"));
     }
     if f.one("--max-fee").is_some() != f.one("--priority-fee").is_some() {

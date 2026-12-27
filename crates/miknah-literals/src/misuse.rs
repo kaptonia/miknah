@@ -90,7 +90,24 @@ pub enum Lang {
     En,
 }
 
+static SPOKEN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn speaks(l: Lang) {
+    SPOKEN.store(if l == Lang::Zh { 1 } else { 2 }, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn spoken() -> Option<Lang> {
+    match SPOKEN.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Some(Lang::Zh),
+        2 => Some(Lang::En),
+        _ => None,
+    }
+}
+
 pub fn lang() -> Lang {
+    if let Some(l) = spoken() {
+        return l;
+    }
     let first = ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
     if first.is_some_and(|v| v.starts_with("zh")) { Lang::Zh } else { Lang::En }
 }

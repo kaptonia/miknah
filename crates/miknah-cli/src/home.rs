@@ -5,6 +5,7 @@ use std::sync::Arc;
 use miknah_chain::deploy::Floors;
 use miknah_chain::floor::Floor;
 use miknah_chain::nodes::net_of;
+use miknah_fundset::ways::{self, Ways};
 use miknah_chain::{act, ChainSettings, Home, Net, NetSettings};
 use miknah_literals::constants as k7;
 use miknah_literals::json::Out;
@@ -20,6 +21,8 @@ use crate::fault::{present, Fault, Rows, R};
 use crate::shared::{Flags, CTX_REQUIRED};
 
 pub const E_CHAIN_NOT_ADDED: &str = "E_CHAIN_NOT_ADDED";
+pub const E_FUND_UNSET: &str = "E_FUND_UNSET";
+pub const E_PAYOUT_UNSET: &str = "E_PAYOUT_UNSET";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -49,6 +52,7 @@ pub struct Ctx {
     pub asked_chain: Option<u64>,
     pub flags: Flags,
     given: Option<NetSettings>,
+    lent: bool,
     session: OnceCell<Session>,
     chain_home: OnceCell<Home>,
     acts: RefCell<Vec<act::Act>>,
@@ -72,6 +76,7 @@ impl Ctx {
             asked_chain: f.one("--chain").and_then(|c| c.parse().ok()),
             flags: f.clone(),
             given: None,
+            lent: false,
             session: OnceCell::new(),
             chain_home: OnceCell::new(),
             acts: RefCell::new(Vec::new()),
@@ -94,6 +99,7 @@ impl Ctx {
             asked_chain: chain,
             flags: f.clone(),
             given: None,
+            lent: false,
             session: OnceCell::new(),
             chain_home: OnceCell::new(),
             acts: RefCell::new(Vec::new()),
@@ -106,8 +112,18 @@ impl Ctx {
         Ok(c)
     }
 
+    pub fn lent(mut self, session: Session) -> Ctx {
+        self.lent = true;
+        self.session = OnceCell::from(session);
+        self
+    }
+
+    fn way(&self) -> R<Option<miknah_chain::transport::Choice>> {
+        self.flags.one("--proxy").filter(|_| self.lent).map(|p| Ok(miknah_chain::transport::choice_of(p)?)).transpose()
+    }
+
     pub fn desk(&self) -> Desk {
-        Desk { data: self.data.clone(), seat: self.seat, writer: self.writer.clone(), now: self.now }
+        Desk { data: self.data.clone(), seat: self.seat, writer: self.writer.clone(), now: self.now, lent: self.lent }
     }
 
     pub fn note(&self, line: String) {
@@ -122,6 +138,9 @@ impl Ctx {
     }
 
     pub fn passcode(&self) -> R<&str> {
+        if self.lent {
+            return Ok("");
+        }
         self.flags.one("--passcode").ok_or_else(|| Fault::down("H2", "E_VAULT_LOCKED", "要 --passcode-file 或 --passcode"))
     }
 
@@ -143,6 +162,35 @@ impl Ctx {
             None => return Err(self.passcode().err().unwrap_or(Fault::State(String::new()))),
         }
         Ok(self.session.get_or_init(|| s))
+    }
+
+    pub fn fork(&self) -> R<Ctx> {
+        Ok(Ctx {
+            data: self.data.clone(),
+            now: self.now,
+            writer: self.writer.clone(),
+            seat: self.seat,
+            party: self.party,
+            asked_chain: self.asked_chain,
+            flags: self.flags.clone(),
+            given: self.given.clone(),
+            lent: self.lent,
+            session: OnceCell::from(self.session()?.fork()?),
+            chain_home: OnceCell::new(),
+            acts: RefCell::new(Vec::new()),
+            sent: RefCell::new(Vec::new()),
+            notes: RefCell::new(Vec::new()),
+            received: OnceCell::new(),
+            promised: RefCell::new(Vec::new()),
+        })
+    }
+
+    pub(crate) fn desktop_holds(&self, e: Fault) -> Fault {
+        let alone = !self.lent && self.flags.one("--passcode").is_none() && self.machine().is_ok_and(|m| crate::desk::writes_alone(&m));
+        if !alone || e.token() != "E_STORE_LOCKED" {
+            return e;
+        }
+        Fault::down("desk", E_CREDENTIAL_DESKTOP_HOLDS, "桌面正占着这个数据目录,经凭据的命令写不成;请先退出桌面再写,或在桌面上关掉「经凭据操作」后加 --desktop 经桌面写")
     }
 
     pub fn read(&self) -> R<Store> {
@@ -180,23 +228,51 @@ impl Ctx {
         Ok(self.desk().who(self.flags.one("--address")).map(|a| a.to_ascii_lowercase())?)
     }
 
+    pub(crate) fn left_to_the_desktop(&self) -> R<()> {
+        if self.lent {
+            return Ok(());
+        }
+        self.session()?;
+        let machine = miknah_vault::machine::read()?;
+        match miknah_seal::machine::turn(anchor_now(&machine), 1) {
+            miknah_seal::machine::Turn::Leave => Err(Fault::down("desk", E_CLI_QUEUE_ONLY, "桌面设为「仅加入队列」;请加 --desktop <数据目录> 交给桌面,在卡片上同意后签发")),
+            miknah_seal::machine::Turn::Send | miknah_seal::machine::Turn::Nothing => Ok(()),
+        }
+    }
+
+    pub fn agrees(&self, digest: &[u8; 32]) -> R<String> {
+        crate::stop::signs()?;
+        Ok(self.signer(Purpose::Agree)?.agree(digest)?)
+    }
+
+    pub fn rehearses(&self, digest: &[u8; 32]) -> R<String> {
+        crate::stop::may()?;
+        Ok(self.signer(Purpose::Agree)?.agree(digest)?)
+    }
+
     pub fn signer(&self, purpose: Purpose) -> R<Signer> {
+        self.left_to_the_desktop()?;
+        self.signer_here(purpose)
+    }
+
+    pub(crate) fn signer_here(&self, purpose: Purpose) -> R<Signer> {
         Ok(Signer::of(self.session()?, self.seat, &self.who()?, purpose)?)
     }
 
-    pub fn fund(&self) -> R<String> {
+    pub fn ways(&self) -> R<Ways> {
+        self.session()?;
         let who = self.who()?;
-        let own = present(store::read_identity(&self.data, &who))?.map(|s| match self.seat {
-            Seat::Serving => s.serving_fund,
-            Seat::Paying => s.paying_fund,
-        });
-        Ok(own.filter(|a| !a.is_empty()).map_or(who, |a| a.to_ascii_lowercase()))
+        let kept = ways::read(&self.data, self.seat, &who)?;
+        Ok(kept)
+    }
+
+    pub fn fund(&self) -> R<String> {
+        self.ways()?.fund.set().map(str::to_string).ok_or_else(|| Fault::named(E_FUND_UNSET, format!("请先用 {}-fund-set 设置金库", self.seat.word())))
     }
 
     pub fn payout(&self) -> R<String> {
-        let who = self.who()?;
-        let own = present(store::read_identity(&self.data, &who))?.map(|s| s.payout);
-        Ok(own.filter(|a| !a.is_empty()).map_or(who, |a| a.to_ascii_lowercase()))
+        let w = self.ways()?;
+        w.payout.as_ref().and_then(|p| p.set()).map(str::to_string).ok_or_else(|| Fault::named(E_PAYOUT_UNSET, "请先用 serving-payout-set 设置收款地址"))
     }
 
     pub fn keys(&self) -> R<Vec<String>> {
@@ -255,15 +331,29 @@ impl Ctx {
             (None, Some(_)) => {}
             (None, None) => return Err(Fault::named(E_CHAIN_NOT_ADDED, format!("本机没有添过第 {chain} 条链;给 --endpoint 可以只用这一次"))),
         }
-        if let Some(p) = self.flags.one("--proxy") {
-            settings.proxy = Some(p.to_string());
+        self.wired(settings, chain)
+    }
+
+    pub fn net_beside(&self, one: ChainSettings) -> R<Net> {
+        let (chain, mut settings) = (one.chain, self.settings()?);
+        settings.chains.retain(|c| c.chain != chain);
+        settings.chains.push(one);
+        self.wired(settings, chain)
+    }
+
+    fn wired(&self, mut settings: NetSettings, chain: u64) -> R<Net> {
+        if !self.lent {
+            if let Some(p) = self.flags.one("--proxy") {
+                settings.proxy = Some(p.to_string());
+            }
+            miknah_chain::nodes::take_route(&settings)?;
         }
-        miknah_chain::nodes::take_route(&settings)?;
         if let Some(path) = self.flags.one("--roots") {
             trust(path)?;
         }
         let net = net_of(&settings, chain)?;
         let opened = act::open(self.chain_home()?, std::slice::from_ref(&net));
+        crate::stop::cuts_reads();
         self.acts.borrow_mut().push(opened);
         self.heed_floors(&net)?;
         Ok(net)
@@ -300,10 +390,12 @@ impl Ctx {
             (None, Vec::new())
         } else {
             self.session()?;
+            miknah_scan::judged::keep_in(Some(Arc::new(miknah_send::checked::Sealed(machine.clone()))));
             let rows = present(store::read_floors(&self.data, &self.who()?))?.unwrap_or_default().rows;
             (Some(Arc::new(miknah_send::checked::Logs(miknah_send::checked::Sealed(machine.clone())))), rows.into_iter().map(|r| Floor { chain: r.chain, block: r.block, at: r.at }).collect())
         };
-        Ok(self.chain_home.get_or_init(|| Home::new(machine, keeper, floors)))
+        let home = Home::new(machine, keeper, floors).by(self.way()?);
+        Ok(self.chain_home.get_or_init(|| home))
     }
 
     pub fn keep_floors(&self) -> R<()> {
@@ -337,6 +429,18 @@ impl Ctx {
             .ok_or_else(|| Fault::named("E_TOKEN_DECIMALS", format!("读不出 {token} 的小数位数,请用 --amount 给最小单位")))
     }
 }
+
+pub fn anchor_live(m: &miknah_vault::machine::Machine) -> bool {
+    m.cli_path() == miknah_vault::machine::CliPath::Desktop
+}
+
+pub fn anchor_now(m: &miknah_vault::machine::Machine) -> miknah_seal::machine::CliAnchor {
+    if anchor_live(m) { m.cli_anchor } else { miknah_seal::machine::CliAnchor::Send }
+}
+
+pub const E_CREDENTIAL_DESKTOP_HOLDS: &str = "E_CREDENTIAL_DESKTOP_HOLDS";
+
+pub const E_CLI_QUEUE_ONLY: &str = "E_CLI_QUEUE_ONLY";
 
 pub fn open_session(s: &mut Session, now: u64) -> R<()> {
     let refused = |t: miknah_seal::Trouble| crate::named::credential(&t).unwrap_or_else(|| Fault::from(miknah_vault::fault::Fault::from(t)));

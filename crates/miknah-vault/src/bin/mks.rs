@@ -736,7 +736,7 @@ mod desk {
     fn answered(verb: &str, g: &Given) -> Result<R<Rows>, Misuse> {
         let seat = g.need("--seat")?;
         let seat = a5::vault::Seat::need(seat).map_err(|_| Misuse::bad("--seat", seat, miknah_literals::misuse::ONE_OF))?;
-        let d = Desk { data: g.need("--data")?.to_string(), seat, writer: g.one("--writer").unwrap_or("mks").to_string(), now: g.number("--now")?.unwrap_or_default() };
+        let d = Desk { data: g.need("--data")?.to_string(), seat, writer: g.one("--writer").unwrap_or("mks").to_string(), now: g.number("--now")?.unwrap_or_default(), lent: false };
         let testing = match g.one("--test-mode") {
             None => None,
             Some("on") => Some(true),

@@ -2,6 +2,7 @@ use crate::gate;
 use crate::keep;
 use crate::node::{self, Endpoint, Next, NodeAddr};
 use crate::{Code, End, Facts, Note, Trouble, Why};
+use std::collections::BTreeMap;
 use zikaron::json::Value;
 use zikaron_anchor::rpc;
 use zikaron_anchor::send::{Confirm, Fees};
@@ -282,35 +283,37 @@ fn over_asks(not: &zikaron_anchor::send::NotSaid) -> Option<zikaron_anchor::scan
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnChain {
-    read: Vec<(Option<u64>, String)>,
-    own: Vec<(u64, String, Option<u64>)>,
+    read: BTreeMap<String, Vec<Option<u64>>>,
+    own: BTreeMap<String, BTreeMap<u64, Option<u64>>>,
 }
 
 impl OnChain {
     pub fn of(read: impl IntoIterator<Item = (Option<u64>, String)>, queue: &Queue) -> OnChain {
-        let mut own: Vec<(u64, String, Option<u64>)> = queue.blocks.iter().map(|b| (if b.chain == 0 { queue.chain } else { b.chain }, b.id.to_ascii_lowercase(), Some(b.block))).collect();
-        for (id, c) in &queue.anchored {
-            let c = if *c == 0 { queue.chain } else { *c };
-            let id = id.to_ascii_lowercase();
-            if !own.iter().any(|(x, y, _)| *x == c && *y == id) {
-                own.push((c, id, None));
-            }
+        let mut on = OnChain::default();
+        for (c, id) in read {
+            on.read.entry(id.to_ascii_lowercase()).or_default().push(c);
         }
-        OnChain { read: read.into_iter().map(|(c, id)| (c, id.to_ascii_lowercase())).collect(), own }
+        let blocks = queue.blocks.iter().map(|b| (b.chain, &b.id, Some(b.block)));
+        for (c, id, block) in blocks.chain(queue.anchored.iter().map(|(id, c)| (*c, id, None))) {
+            let c = if c == 0 { queue.chain } else { c };
+            let at = on.own.entry(id.to_ascii_lowercase()).or_default().entry(c).or_default();
+            *at = (*at).max(block);
+        }
+        on
     }
 
     pub fn on(&self, chain: u64, id: &str) -> bool {
         let id = id.to_ascii_lowercase();
-        self.read.iter().any(|(c, x)| *x == id && c.is_none_or(|c| c == chain)) || self.own.iter().any(|(c, x, _)| *c == chain && *x == id)
+        self.read.get(&id).is_some_and(|cs| cs.iter().any(|c| c.is_none_or(|c| c == chain))) || self.own.get(&id).is_some_and(|cs| cs.contains_key(&chain))
     }
 
     pub fn anywhere(&self, id: &str) -> bool {
         let id = id.to_ascii_lowercase();
-        self.read.iter().any(|(_, x)| *x == id) || self.own.iter().any(|(_, x, _)| *x == id)
+        self.read.contains_key(&id) || self.own.contains_key(&id)
     }
 
     pub fn own_latest(&self, chain: u64, ids: &[String]) -> Option<u64> {
-        self.own.iter().filter(|(c, x, _)| *c == chain && ids.iter().any(|i| i.eq_ignore_ascii_case(x))).filter_map(|(_, _, b)| *b).max()
+        ids.iter().filter_map(|i| self.own.get(&i.to_ascii_lowercase())?.get(&chain).copied().flatten()).max()
     }
 }
 
@@ -532,8 +535,15 @@ pub fn anchor<E: End + Facts>(end: &E, b: Batch, signer: &dyn Signer, gas: Optio
                 let _ = keep::amend(end, |q| q.moved_by(&b.ids, std::slice::from_ref(&tx), b.chain, Step::Refused { said }));
                 return Err(f);
             }
-            Err(t.into())
+            Err(not_taken::<E>(t, &tx))
         }
+    }
+}
+
+fn not_taken<E: End>(t: Trouble, tx: &str) -> E::Fail {
+    match node::next_after(&t) {
+        Next::Stop => t.into(),
+        Next::Retry | Next::NextEndpoint => E::put_out(t.into(), tx),
     }
 }
 
@@ -724,13 +734,14 @@ pub fn again<E: End + Facts>(end: &E, b: Batch, stuck: Stuck, fees: Fees, signer
     let mut b = b;
     let pass = may_go_again(end, &mut b, &stuck, fees, signer, &ask)?;
     let hash = zikaron::cryptox::keccak256(&raw);
+    let tx = zikaron::hexfmt::encode(&hash);
     end.note(Note::Stage(0));
     let url = match (cast(&pass, &b.urls, b.chain, &raw, hash, &b.backoff, None, &|n| end.note(n)), b.urls.first()) {
         (Ok(c), _) => c.taken,
         (Err(t), Some(first)) if node::already_held(&t) => first.clone(),
-        (Err(t), _) => return Err(t.into()),
+        (Err(t), _) => return Err(not_taken::<E>(t, &tx)),
     };
-    Ok(Sent { tx: zikaron::hexfmt::encode(&hash), chain: b.chain, url, ids: b.ids, gas: None, queue: keep::read(end)?, earlier: false })
+    Ok(Sent { tx, chain: b.chain, url, ids: b.ids, gas: None, queue: keep::read(end)?, earlier: false })
 }
 
 fn may_go_again<E: End + Facts>(end: &E, b: &mut Batch, stuck: &Stuck, fees: Fees, signer: &dyn Signer, ask: &gate::Ask) -> Result<gate::Pass, E::Fail> {
@@ -783,7 +794,7 @@ pub fn resend<E: End + Facts>(end: &E, b: Batch, stuck: Stuck, fees: Fees, signe
             if node::next_after(&t) == Next::Stop {
                 let _ = keep::amend(end, |q| q.moved_by(&b.ids, &txs, b.chain, before));
             }
-            return Err(t.into());
+            return Err(not_taken::<E>(t, &tx));
         }
     };
     Ok(Sent { tx, chain: b.chain, url: c.taken, ids: b.ids, gas: None, queue, earlier: false })
@@ -1363,6 +1374,9 @@ pub(crate) mod tests {
         type Fail = Told;
         fn code_of(f: &Told) -> Option<String> {
             Some(f.0.code.as_str().to_string())
+        }
+        fn put_out(f: Told, _tx: &str) -> Told {
+            f
         }
         fn read_queue(&self) -> Result<Queue, Told> {
             Ok(self.0.borrow().clone())

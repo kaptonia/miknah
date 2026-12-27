@@ -14,6 +14,11 @@ path = "src/lib.rs"
 name = "miknah"
 path = "src/bin/miknah.rs"
 
+[[bin]]
+name = "miknah-app"
+path = "src/bin/miknah-app.rs"
+required-features = ["desktop"]
+
 [dependencies]
 miknah = { path = "../miknah" }
 miknah-os = { path = "../miknah-os" }
@@ -56,6 +61,41 @@ miknah-wallet = { path = "../miknah-wallet" }
 miknah-qr = { path = "../miknah-qr" }
 miknah-casepost = { path = "../miknah-casepost" }
 miknah-cli = { path = "../miknah-cli" }
+eframe = { version = "0.34", default-features = false, features = ["glow"], optional = true }
+arboard = { version = "3.6.1", default-features = false, features = ["image-data"], optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.34", default-features = false, features = ["glow", "x11", "wayland"], optional = true }
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"], optional = true }
+log = { version = "0.4", optional = true }
+winit = { version = "0.30", default-features = false, features = ["x11"], optional = true }
+smithay-client-toolkit = { version = "0.19.2", default-features = false, optional = true }
+wayland-client = { version = "0.31", features = ["system"], optional = true }
+x11-dl = { version = "2.21", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+rfd = { version = "0.17", default-features = false, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+eframe = { version = "0.34", default-features = false, features = ["glow", "wgpu_no_default_features"], optional = true }
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "metal", "wgsl"], optional = true }
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSString", "NSURL"] }
+
+[features]
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:arboard", "dep:raw-window-handle", "dep:rfd", "dep:log", "dep:winit", "dep:smithay-client-toolkit", "dep:wayland-client", "dep:x11-dl", "dep:wgpu"]
+real-notify = []
+
+[build-dependencies]
+miknah-pack = { path = "../miknah-pack" }
 
 [dev-dependencies]
 serde_json = "1"
+galeed = { path = "../../vendor/galeed-crates/crates/galeed" }
+galeed-evidence = { path = "../../vendor/galeed-crates/crates/galeed-evidence" }
+miknah-vault = { path = "../miknah-vault", features = ["testing"] }
+miknah-casepost = { path = "../miknah-casepost", features = ["testing"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

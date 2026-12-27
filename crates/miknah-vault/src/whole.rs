@@ -105,6 +105,10 @@ pub fn restore(data: &str, file: &str, file_password: &str, new_passcode: &str) 
     miknah_store::atomic::mkdirs(&data)?;
     crate::store::write_gate(&data)?;
     let got = backup::restore(Path::new(&file), file_password, backup::From::Locked(new_passcode))?;
+    for at in &got.aside {
+        let n = std::fs::read_dir(at).map_or(0, |d| d.count());
+        crate::local::note_trouble(crate::local::set_aside_said(n, Some(at)));
+    }
     crate::tokens::forget(&data);
     crate::local::forget_labels();
     crate::store::write_gate(&data)?;

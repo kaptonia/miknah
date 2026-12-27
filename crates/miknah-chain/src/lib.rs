@@ -49,7 +49,7 @@ pub mod json_in {
 }
 
 pub mod fault {
-    pub use crate::said::{contract_error_in, contract_of, contract_said, node_refusal, refusal, refusal_here, refusal_word, reverted, reverted_word, word, Contract, Fault, R, SAID_CONTRACT, SAID_NO_DATA};
+    pub use crate::said::{contract_error_in, contract_of, contract_said, name_contract_errors, node_refusal, refusal, refusal_here, refusal_word, reverted, reverted_word, word, Contract, Fault, R, SAID_CONTRACT, SAID_NO_DATA};
 }
 
 pub mod endpoints {
@@ -88,7 +88,8 @@ pub mod task {
 }
 
 pub mod transport {
-    pub use crate::nodes::{choice_of, choice_word, set_way};
+    pub use crate::nodes::{choice_of, choice_word, follow_the_terminal, set_way, way_here};
+    pub use zikaron_net::Choice;
 }
 
 pub mod ask {
