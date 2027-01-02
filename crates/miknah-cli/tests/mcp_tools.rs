@@ -8,6 +8,8 @@ use miknah_cli::verbs::{Takes, HOME_FLAG as HOME};
 use miknah_cli::verbs_own::{needed_told, BOOK};
 use miknah_literals::misuse::Subject;
 
+const WHOLE: &str = if cfg!(windows) { r"C:\a\whole\path" } else { "/a/whole/path" };
+
 fn all() -> Vec<Value> {
     match mcp::listed(&TABLE).member("tools") {
         Some(Value::Arr(xs)) => xs.clone(),
@@ -110,7 +112,7 @@ fn every_parameter_says_what_it_is_and_the_kind_it_says_is_the_kind_its_reader_t
     let relative = |tool: &str, param: &str, homed: bool| {
         let mut given = vec![(param.to_string(), Value::Str("a/relative/path".into()))];
         if homed && param != HOME {
-            given.push((HOME.to_string(), Value::Str("/a/whole/path".into())));
+            given.push((HOME.to_string(), Value::Str(WHOLE.into())));
         }
         matches!(mcp::argv_of(&TABLE, tool, &given, false), Some(Err(e)) if e.contains(Said::McpAbsolute.text()))
     };
@@ -172,7 +174,7 @@ fn no_moment_is_required_and_any_that_is_given_is_taken() {
         }
         assert_eq!(says(tool, "now").map(|(k, _, _)| k), Some(Takes::Moment { by_clock: true }), "{tool}");
         let mut given = vec![("now".to_string(), Value::Int(7))];
-        given.extend(takes.iter().filter(|(p, _)| p == HOME).map(|_| (HOME.to_string(), Value::Str("/a/whole/path".into()))));
+        given.extend(takes.iter().filter(|(p, _)| p == HOME).map(|_| (HOME.to_string(), Value::Str(WHOLE.into()))));
         let argv = mcp::argv_of(&TABLE, tool, &given, false).expect("a tool").unwrap_or_else(|e| panic!("{tool}: {e}"));
         assert!(argv.windows(2).any(|w| w[0] == "--now" && w[1] == "7"), "{tool}: what is given is what is used: {argv:?}");
     }

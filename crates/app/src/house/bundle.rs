@@ -130,7 +130,7 @@ mod tests {
         std::fs::write(from.with_file_name(CLI), b"line").expect("written");
         let laid = lay_out(&at, &from).expect("laid");
         assert_eq!((std::fs::read(&laid.exe).expect("reads"), std::fs::read(&laid.cli).expect("reads")), (b"window".to_vec(), b"line".to_vec()));
-        assert!(laid.plist.ends_with("Miknah.app/Contents/Info.plist") && std::fs::read_to_string(&laid.plist).is_ok_and(|x| x == info_plist()));
+        assert!(Path::new(&laid.plist).ends_with("Miknah.app/Contents/Info.plist") && std::fs::read_to_string(&laid.plist).is_ok_and(|x| x == info_plist()));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::assemble::Assembled;
@@ -55,7 +56,7 @@ fn laid(room: &Room, files: &[(String, Vec<u8>)]) -> Result<(), Why> {
 fn laid_in(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<(), Why> {
     for (name, b) in files {
         let at = miknah_literals::seam::named_under(dir, name).map_err(|w| why(E_UNWRITABLE, w))?;
-        let kept = std::fs::write(&at, b).and_then(|()| std::fs::File::open(&at)?.sync_all());
+        let kept = std::fs::File::create(&at).and_then(|mut f| f.write_all(b).and_then(|()| f.sync_all()));
         kept.map_err(|e| why(E_UNWRITABLE, format!("{}: {e}", at.display())))?;
         if std::fs::read(&at).ok().as_deref() != Some(b.as_slice()) {
             return Err(why(E_UNWRITABLE, format!("{} 读回来与写的不同", at.display())));
