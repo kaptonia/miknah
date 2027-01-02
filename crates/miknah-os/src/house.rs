@@ -38,6 +38,16 @@ pub(crate) fn app_data_dir(user_home: &Path) -> std::path::PathBuf {
     user_home.join("Library").join("Application Support").join(data_folder())
 }
 
+pub const CAME_BY: &str = "Miknah";
+
+pub fn mark_received(file: &Path, now: u64) -> std::io::Result<()> {
+    sys::mark_received(file, now).map_err(|e| named("mark as received", file.display(), e))
+}
+
+pub fn received_mark(file: &Path) -> std::io::Result<Option<String>> {
+    sys::received_mark(file).map_err(|e| named("read the mark of", file.display(), e))
+}
+
 #[cfg(unix)]
 #[path = "house_unix.rs"]
 mod sys;
@@ -233,6 +243,28 @@ mod tests {
         assert_eq!(super::proxies_or(None, false, desktop), desktop(), "a desktop: its own");
         let here = if super::HOST_READS_PROXIES { None } else { desktop() };
         assert_eq!(super::system_or(desktop), here, "nothing is given here: a phone reads none, a desktop its own");
+    }
+
+    #[test]
+    fn a_file_that_came_from_someone_carries_the_systems_own_mark_and_another_does_not() {
+        let at = std::env::temp_dir().join(format!("miknah-mark-{}.bin", std::process::id()));
+        std::fs::write(&at, b"#!/bin/sh").expect("written");
+        assert_eq!(super::received_mark(&at).expect("read"), None, "nothing is marked that was made here");
+        super::mark_received(&at, 1_766_800_000).expect("marked");
+        let mark = super::received_mark(&at).expect("read");
+        #[cfg(target_os = "macos")]
+        assert_eq!(mark.as_deref(), Some("0081;694f3a80;Miknah;"));
+        #[cfg(windows)]
+        assert_eq!(mark.as_deref(), Some("[ZoneTransfer]\r\nZoneId=3\r\n"));
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(mark, None);
+            assert_eq!(std::fs::metadata(&at).expect("there").permissions().mode() & 0o111, 0, "victim: one who runs a stranger's file by pressing it");
+        }
+        assert_eq!(std::fs::read(&at).expect("read"), b"#!/bin/sh", "the bytes are the ones sent");
+        let _ = std::fs::remove_file(&at);
+        assert!(super::mark_received(&at, 1).is_err());
     }
 
     #[test]

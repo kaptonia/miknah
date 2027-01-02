@@ -34,10 +34,24 @@ pub enum Kind {
     Contracts,
     Draw,
     Addrbook,
+    Post,
+    PostRead,
+    PostLook,
+    PostFetch,
+    Watch,
+    Keys,
+    Renew,
+    Wallet,
+    Flows,
+    Quote,
+    Export,
+    Company,
+    Others,
+    Remind,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 34] = [
+    pub const ALL: [Kind; 48] = [
         Kind::SelfCheck,
         Kind::Archive,
         Kind::Keystore,
@@ -72,14 +86,28 @@ impl Kind {
         Kind::Contracts,
         Kind::Draw,
         Kind::Addrbook,
+        Kind::Post,
+        Kind::PostRead,
+        Kind::PostLook,
+        Kind::PostFetch,
+        Kind::Watch,
+        Kind::Keys,
+        Kind::Renew,
+        Kind::Wallet,
+        Kind::Flows,
+        Kind::Quote,
+        Kind::Export,
+        Kind::Company,
+        Kind::Others,
+        Kind::Remind,
     ];
 
     pub fn waited_at_quit(self) -> bool {
-        matches!(self, Kind::Keystore | Kind::Vault | Kind::Backup | Kind::QueueAct | Kind::Settings | Kind::First | Kind::Door | Kind::Seat | Kind::Keep | Kind::Migrate | Kind::Paper | Kind::Deal | Kind::Draw)
+        matches!(self, Kind::Keystore | Kind::Vault | Kind::Backup | Kind::QueueAct | Kind::Settings | Kind::First | Kind::Door | Kind::Seat | Kind::Keep | Kind::Migrate | Kind::Paper | Kind::Deal | Kind::Draw | Kind::Post | Kind::PostFetch | Kind::Renew | Kind::Export)
     }
 
     pub fn writes_local(self) -> bool {
-        matches!(self, Kind::Keystore | Kind::Sync | Kind::QueueAct | Kind::Settings | Kind::Door | Kind::Seat | Kind::Keep | Kind::ChainCheck | Kind::Paper | Kind::Deal | Kind::Draw)
+        matches!(self, Kind::Keystore | Kind::Sync | Kind::QueueAct | Kind::Settings | Kind::Door | Kind::Seat | Kind::Keep | Kind::ChainCheck | Kind::Paper | Kind::Deal | Kind::Draw | Kind::Post | Kind::PostFetch | Kind::Renew | Kind::Flows | Kind::Export | Kind::Remind)
     }
 
     pub fn reads_logs_by_index(self) -> bool {
@@ -87,15 +115,15 @@ impl Kind {
     }
 
     pub fn follows_source(self) -> bool {
-        matches!(self, Kind::Archive | Kind::Sync | Kind::Queue | Kind::Settings | Kind::Funds | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook)
+        matches!(self, Kind::Archive | Kind::Sync | Kind::Queue | Kind::Settings | Kind::Funds | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook | Kind::Post | Kind::PostRead | Kind::PostLook | Kind::PostFetch | Kind::Watch | Kind::Keys | Kind::Renew | Kind::Wallet | Kind::Flows | Kind::Quote | Kind::Export | Kind::Company | Kind::Others | Kind::Remind)
     }
 
     pub fn cut_when_dropped(self) -> bool {
-        matches!(self, Kind::Sync | Kind::Queue | Kind::Funds | Kind::Card | Kind::Cands | Kind::Papers | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Addrbook)
+        matches!(self, Kind::Sync | Kind::Queue | Kind::Funds | Kind::Card | Kind::Cands | Kind::Papers | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Addrbook | Kind::PostRead | Kind::PostLook | Kind::Watch | Kind::Keys | Kind::Wallet | Kind::Quote | Kind::Company | Kind::Others)
     }
 
     pub fn keeps_reads(self) -> bool {
-        matches!(self, Kind::Queue | Kind::QueueAct | Kind::Settings | Kind::Funds | Kind::First | Kind::Door | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook)
+        matches!(self, Kind::Queue | Kind::QueueAct | Kind::Settings | Kind::Funds | Kind::First | Kind::Door | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook | Kind::Post | Kind::PostRead | Kind::PostLook | Kind::PostFetch | Kind::Watch | Kind::Keys | Kind::Renew | Kind::Wallet | Kind::Flows | Kind::Quote | Kind::Export | Kind::Company | Kind::Others | Kind::Remind)
     }
 
     pub fn reads_nodes(self) -> bool {
@@ -150,6 +178,20 @@ impl Kind {
             Kind::Contracts => "contracts",
             Kind::Draw => "draw",
             Kind::Addrbook => "addrbook",
+            Kind::Post => "post",
+            Kind::PostRead => "post-read",
+            Kind::PostLook => "post-look",
+            Kind::PostFetch => "post-fetch",
+            Kind::Watch => "watch",
+            Kind::Keys => "keys",
+            Kind::Renew => "renew",
+            Kind::Wallet => "wallet",
+            Kind::Flows => "flows",
+            Kind::Quote => "quote",
+            Kind::Export => "export",
+            Kind::Company => "company",
+            Kind::Others => "others",
+            Kind::Remind => "remind",
         }
     }
 
@@ -191,6 +233,19 @@ impl Kind {
             Kind::Contracts => K::DoingContracts,
             Kind::Draw => K::DoingDraw,
             Kind::Addrbook => K::DoingBook,
+            Kind::Post => K::DoingPost,
+            Kind::PostRead | Kind::PostLook => K::DoingReadPost,
+            Kind::PostFetch => K::MsgDownloading,
+            Kind::Watch => K::DoingWatch,
+            Kind::Keys => K::RoReading,
+            Kind::Renew => K::DoingRenew,
+            Kind::Wallet => K::DoingReadWallet,
+            Kind::Flows => K::DoingReadFlows,
+            Kind::Quote => K::DoingQuote,
+            Kind::Export => K::DoingExport,
+            Kind::Company => K::DoingCompany,
+            Kind::Others => K::DoingOthers,
+            Kind::Remind => K::DoingRemind,
         }
     }
 }
@@ -206,7 +261,7 @@ mod tests {
         let n = names.len();
         names.dedup();
         assert_eq!(names.len(), n);
-        for k in [Kind::QueueAct, Kind::Door, Kind::Backup, Kind::Keystore, Kind::Seat, Kind::Keep, Kind::Draw] {
+        for k in [Kind::QueueAct, Kind::Door, Kind::Backup, Kind::Keystore, Kind::Seat, Kind::Keep, Kind::Draw, Kind::Post] {
             assert!(k.waited_at_quit(), "victim: one who closes the window while {k:?} is half way and finds his key or his payment half written");
         }
     }

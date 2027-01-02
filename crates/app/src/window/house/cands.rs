@@ -345,7 +345,7 @@ impl Win {
                     let with = |head: String, eg: Option<miknah_terms::u256::U256>| eg.map_or(head.clone(), |e| format!("{head} \u{b7} {} {}", t(Key::CandsQExample), amount(&e.to_dec(), &coin)));
                     let standby = unit.as_ref().and_then(|u| miknah_terms::fee::premium_on(x, u).ok());
                     let _ = f.info(ui, t(Key::CardStandby), card::Show::Text(&with(fill1(Key::CdStandbyOf, &percent(x.premium_bps)), standby)));
-                    let _ = f.info(ui, t(Key::OrdersKvLf), card::Show::Text(&with(fee_formula(x, &coin), unit.as_ref().map(|u| miknah_terms::fee::litigation(x, u)))));
+                    let _ = f.info(ui, t(Key::OrdersKvLf), card::Show::Text(&with(fee_formula(x, q.chain, &self.shell.desk.data), unit.as_ref().filter(|_| x.direct()).map(|u| miknah_terms::fee::litigation(x, u)))));
                     let _ = f.info(ui, t(Key::LapseOfferWindowName), card::Show::Text(&lasts(x.offer_window)));
                     let _ = f.info(ui, t(Key::CandsQRuling), card::Show::Text(&lasts(x.ruling_window)));
                     f.key(("lapse", q.chain, &q.token));
@@ -418,6 +418,7 @@ impl Win {
             card::card(ui, |ui| states::empty(ui, Glyph::House(miknah_ui::page_marks::PageMark::Scale), t(Key::CandsNoQuote)));
             return;
         };
+        let members = self.shell.desk.held.cands.seen(&row.row.address).and_then(|x| x.here(chain)).and_then(|g| g.as_ref().ok()).map_or(0, |d| if let miknah_cands::view::Detail::Guild(g) = d { g.panel.as_ref().map_or(0, |p| p.members.len()) } else { 0 });
         let word = |o: Outcome| t(match o {
             Outcome::Void => Key::CdVoided,
             Outcome::Redraw => Key::CdRedraw,
@@ -434,6 +435,10 @@ impl Win {
                         Case::Exhausted => (t(Key::CdCaseDry).to_string(), t(Key::CdDefaultClose)),
                         Case::FiledAlone => (t(Key::CdCaseAlone).to_string(), t(Key::CdCaseAloneSay)),
                     };
+                    if k == Case::FiledAlone && members > 0 {
+                        let say = fill1(if q.auto_accept { Key::HnLongestAuto } else { Key::HnLongestHand }, &members.to_string());
+                        let _ = f.line(ui, None, t(Key::HnLongestRow), &say, false, false, c(C::Ink), |ui| paint::text(ui, &lasts(super::docs::longest(&q, members)), Type::Note, c(C::Ink2)));
+                    }
                     let _ = f.line(ui, None, &head, sub, false, false, c(C::Ink), |ui| paint::text(ui, word(k.outcome(guild)), Type::Note, c(C::Ink2)));
                 }
             });

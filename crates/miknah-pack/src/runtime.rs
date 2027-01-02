@@ -15,7 +15,7 @@ fn pinned(arch: &str) -> Result<&'static str, String> {
 }
 
 pub fn url_for(arch: &str) -> Result<String, String> {
-    pinned(arch).map(|_| format!("https://github.com/kaptonia/miknah/releases/download/v{CARRIED_BY}/MIKNAH-{CARRIED_BY}-{arch}.AppImage"))
+    pinned(arch).map(|_| format!("https://github.com/kaptonia/eravon/releases/download/v{CARRIED_BY}/ERAVON-{CARRIED_BY}-{arch}.AppImage"))
 }
 
 pub fn cut(arch: &str, appimage: impl Read) -> Result<Vec<u8>, String> {
@@ -69,7 +69,7 @@ mod tests {
         assert!(e.contains("no AppImage runtime is pinned for aarch64") && e.contains("x86_64"), "{e}");
         assert_eq!(url_for("aarch64").err(), Some(e), "nor is there an address to fetch one from");
         assert_eq!(cut("aarch64", &b"anything"[..]).err(), url_for("aarch64").err());
-        assert_eq!(url_for("x86_64").as_deref(), Ok("https://github.com/kaptonia/miknah/releases/download/v0.1.5/MIKNAH-0.1.5-x86_64.AppImage"), "a full release's own file, which stays as it is; victim: one whose packaging stops the day a moving build changes");
+        assert_eq!(url_for("x86_64").as_deref(), Ok("https://github.com/kaptonia/eravon/releases/download/v0.1.5/ERAVON-0.1.5-x86_64.AppImage"), "a full release's own file, which stays as it is; victim: one whose packaging stops the day a moving build changes");
     }
 
     #[test]

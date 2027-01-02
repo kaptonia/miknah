@@ -1,4 +1,6 @@
 use miknah_literals::json::Out;
+use miknah_standard::fault::Words;
+use miknah_standard::gate::Gate;
 
 pub type Rows = Vec<(&'static str, Out)>;
 
@@ -10,7 +12,7 @@ pub enum Fault {
     State(String),
     Arg(String),
     Named { name: &'static str, why: String },
-    Precheck { gate: &'static str, why: String, contract: Option<&'static str> },
+    Precheck { gate: &'static str, why: Words, contract: Option<&'static str> },
     Down { layer: &'static str, token: String, why: String, index: Option<u64> },
     Reverted { tx: String },
     Unconfirmed { tx: String, why: String },
@@ -24,6 +26,8 @@ pub type R<T> = Result<T, Fault>;
 
 pub const E_STANDARD_ABSENT: &str = "E_STANDARD_ABSENT";
 pub const E_VIEW_REFUSED: &str = "E_VIEW_REFUSED";
+
+pub const GASLESS: &str = "wallet-swap --gasless true";
 
 pub const SEND_REFUSED: &str = "E_SEND_REFUSED";
 
@@ -40,9 +44,21 @@ impl Fault {
         Fault::With { stop: Box::new(self), more }
     }
 
+    pub fn in_coins(self, c: &crate::home::Ctx) -> Fault {
+        match self {
+            Fault::Precheck { gate, why, contract } => {
+                let one = |x: &miknah_standard::fault::Sum| crate::book::raw_said(c, x.chain, &x.token, &x.raw);
+                Fault::Precheck { gate, why: why.said(&one).into(), contract }
+            }
+            Fault::With { stop, more } => Fault::With { stop: Box::new(stop.in_coins(c)), more },
+            other => other,
+        }
+    }
+
     pub fn of_a_read(self) -> Fault {
         match self {
-            Fault::Precheck { why, .. } => {
+            Fault::Precheck { gate, why, .. } if ![Gate::Company, Gate::Holder, Gate::Time].map(Gate::word).contains(&gate) => {
+                let why = why.plain();
                 let absent = why.starts_with(miknah_standard::fault::STANDARD_ABSENT);
                 Fault::down("A1", if absent { E_STANDARD_ABSENT } else { E_VIEW_REFUSED }, why)
             }
@@ -81,9 +97,10 @@ impl Fault {
     pub fn detail(&self) -> String {
         match self {
             Fault::Io(s) | Fault::Missing(s) | Fault::Exists(s) | Fault::State(s) | Fault::Arg(s) => s.clone(),
-            Fault::Named { why, .. } | Fault::Precheck { why, .. } | Fault::Down { why, .. } | Fault::Unconfirmed { why, .. } | Fault::Refused { why, .. } => why.clone(),
+            Fault::Precheck { why, .. } => why.plain(),
+            Fault::Named { why, .. } | Fault::Down { why, .. } | Fault::Unconfirmed { why, .. } | Fault::Refused { why, .. } => why.clone(),
             Fault::Reverted { tx } => format!("{tx} 已上链,但链上没有执行"),
-            Fault::NotYet { tx, waited } => format!("{tx} 已发出,等了 {waited} 秒还没有上链;不要重复发送,再跑同一条命令会先核对它"),
+            Fault::NotYet { tx, waited } => format!("{tx} 已发出,等了 {waited} 秒还没有上链;再跑同一条命令会先核对它,还没有上链的接着等或加价顶替"),
             Fault::Void { tx, nonce } => format!("先前发的 {tx}(序号 {nonce})已不可能上链,这一次没有发送;已记为作废,再跑同一条命令即重新发送"),
             Fault::With { stop, .. } => stop.detail(),
         }
@@ -95,6 +112,7 @@ impl Fault {
             Fault::Precheck { gate, contract, .. } => {
                 let mut m = vec![("gate", s(gate))];
                 m.extend(contract.map(|c| ("contractError", s(c))));
+                m.extend((*gate == Gate::Fee.word()).then(|| ("next", s(GASLESS))));
                 m
             }
             Fault::Down { layer, token, why, index } => {
@@ -177,8 +195,8 @@ impl From<miknah_chain::Fault> for Fault {
 impl From<miknah_standard::fault::Fault> for Fault {
     fn from(f: miknah_standard::fault::Fault) -> Fault {
         if let Some(r) = f.refusal() {
-            let gate = miknah_standard::gate::Gate::of(r.name).word();
-            return Fault::Precheck { gate, why: f.detail(), contract: r.by_contract().then_some(r.name) };
+            let gate = Gate::of(r.name).word();
+            return Fault::Precheck { gate, why: f.words(), contract: r.by_contract().then_some(r.name) };
         }
         Fault::down("A1", f.name(), f.detail())
     }

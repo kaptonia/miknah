@@ -49,7 +49,7 @@ const TOAST: OnOk = OnOk::Toast;
 const QUIET: OnOk = OnOk::Quiet;
 const SAID: OnErr = OnErr::Said;
 
-pub const TABLE: [Landing; 34] = [
+pub const TABLE: [Landing; 48] = [
     row(Kind::SelfCheck, TOAST, SAID),
     row(Kind::Archive, TOAST, SAID),
     row(Kind::Keystore, TOAST, SAID),
@@ -84,6 +84,20 @@ pub const TABLE: [Landing; 34] = [
     row(Kind::Contracts, QUIET, SAID),
     row(Kind::Draw, QUIET, SAID),
     row(Kind::Addrbook, QUIET, SAID),
+    row(Kind::Post, QUIET, SAID),
+    row(Kind::PostRead, QUIET, SAID),
+    row(Kind::PostLook, QUIET, SAID),
+    row(Kind::PostFetch, QUIET, SAID),
+    row(Kind::Watch, QUIET, SAID),
+    row(Kind::Keys, QUIET, SAID),
+    row(Kind::Renew, QUIET, SAID),
+    row(Kind::Wallet, QUIET, SAID),
+    row(Kind::Flows, QUIET, SAID),
+    row(Kind::Quote, QUIET, SAID),
+    row(Kind::Export, QUIET, SAID),
+    row(Kind::Company, QUIET, SAID),
+    row(Kind::Others, QUIET, SAID),
+    row(Kind::Remind, QUIET, SAID),
 ];
 
 pub fn of(k: Kind) -> &'static Landing {

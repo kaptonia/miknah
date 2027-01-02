@@ -7,17 +7,27 @@ pub(in crate::window) mod addrbook;
 mod amend;
 mod bench;
 mod cands;
+mod chat;
+mod chatcard;
 mod card_sheets;
 mod claim;
+mod claims;
+mod claim_cards;
 mod door_card;
+mod company;
+mod complaint;
 mod consent;
 mod contracts;
 mod doc_sheets;
 mod docs;
 mod dues;
 mod evidence_sheets;
+mod export;
+pub(in crate::window) mod keyring;
+mod renew;
 pub(in crate::window) mod first_run;
 mod foot;
+mod home;
 mod pages;
 mod paper;
 mod paper_sheets;
@@ -26,6 +36,7 @@ mod queue;
 mod settings;
 mod term_cards;
 mod wallet;
+mod wallet_sheets;
 mod widgets;
 mod shot;
 pub(crate) mod windrive;
@@ -48,9 +59,12 @@ pub(super) struct Hx {
     pub(super) every: fields::SavedEdit,
     pub(super) gas_asked: Vec<u64>,
     up: card_sheets::CardUp,
+    filing: claims::Watched,
 }
 
 const SHEET_ACTING: &str = "sheet-acting";
+const FEE_HOME: &str = "fee-way-home";
+const FEE_ON: &str = "fee-way-on";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Acting {
@@ -230,6 +244,35 @@ impl Win {
             ui.add_space(miknah_ui::metrics::CARD_GAP);
             states::err_box(ui, id, &line, "", &crate::house::i18n::t(crate::house::i18n::Key::U3RawError), &raw);
         }
+        if let Some(chain) = said.filter(|s| s.name == crate::house::refusal::NO_FEE).and_then(|s| miknah_standard::fault::fee_short_on(&s.detail)) {
+            Self::fee_way(ui, chain);
+        }
+    }
+
+    pub(super) fn fee_way(ui: &mut egui::Ui, chain: u64) {
+        let home = ui.ctx().data(|d| d.get_temp::<Vec<u64>>(egui::Id::new(FEE_HOME))).unwrap_or_default();
+        let Some(on) = crate::house::purse::gasless_on(&home, chain) else { return };
+        ui.add_space(tk::S2);
+        if on != chain {
+            let name = |c: u64| crate::house::coin::chain_name(c, None);
+            states::hint(ui, &crate::fill!(crate::house::i18n::Key::GlEthRoute; name(on), name(chain)));
+        }
+        if key::key(ui, &crate::house::i18n::t(crate::house::i18n::Key::GlGetEth), Role::Secondary, true).clicked() {
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FEE_ON), on));
+        }
+    }
+
+    fn fee_way_turn(&mut self, ctx: &egui::Context) {
+        let home = if self.shell.settings.test_mode() { Vec::new() } else { self.home_chains() };
+        let on = ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new(FEE_HOME), home);
+            d.remove_temp::<u64>(egui::Id::new(FEE_ON))
+        });
+        if let Some(on) = on {
+            self.shell.desk.held.said = None;
+            self.house_go(Some(HPage::Wallet));
+            self.card_open(Some(card_sheets::Card::Swap(Box::new(wallet_sheets::SwapForm::gas_free(on)))));
+        }
     }
 
     pub(super) fn sheet_head(ui: &mut egui::Ui, title: &str, sub: &str) {
@@ -289,8 +332,10 @@ impl Win {
             d.insert_temp(egui::Id::new(SHEET_ACTING), acting);
             d.insert_temp(egui::Id::new(SHEET_GONE), gone);
         });
+        self.shell.ours();
         self.house_consent(ctx, motion::now(ctx));
         self.queue_sheets(ctx);
+        self.acts_sheet(ctx);
         self.docs_sheet_turn();
         let leaving = match &self.ux.id_modal {
             Some(IdModal::Delete(id)) => Some(id.clone()),
@@ -353,17 +398,35 @@ pub(in crate::window) fn notice_tone(t: crate::house::parts::Tone) -> Tone {
     }
 }
 
+pub(in crate::window) fn cli_anchor_say(machine: &crate::machine::Machine) -> &'static str {
+    if miknah_cli::home::anchor_live(machine) { "" } else { t(Key::SetCliAnchorGrey) }
+}
+
+fn in_force(machine: &crate::machine::Machine) -> Option<usize> {
+    let now = miknah_cli::home::anchor_now(machine);
+    crate::machine::CliAnchor::ALL.iter().position(|x| *x == now)
+}
+
 pub(in crate::window) fn cli_anchor_seg(ui: &mut egui::Ui, machine: &crate::machine::Machine, cells: &[seg::Cell], cur: usize) -> Option<usize> {
     let live = miknah_cli::home::anchor_live(machine);
-    let r = ui.add_enabled_ui(live, |ui| seg::seg(ui, "set-cli-anchor", cells, cur));
-    if !live {
-        r.response.on_disabled_hover_text(t(Key::SetCliAnchorGrey));
-    }
-    r.inner.filter(|_| live)
+    let shown = in_force(machine).unwrap_or(cur);
+    ui.add_enabled_ui(live, |ui| seg::seg(ui, "set-cli-anchor", cells, shown)).inner.filter(|_| live)
 }
 
 #[cfg(test)]
 mod whole_tests {
+    #[test]
+    fn with_a_credential_the_lit_cell_is_the_one_in_force_and_the_line_says_so() {
+        use crate::machine::{CliAnchor, Lasts, Machine};
+        let at = |x: CliAnchor| CliAnchor::ALL.iter().position(|y| *y == x);
+        let mut m = Machine::default();
+        (m.cli_anchor, m.cli_desktop, m.cli_alone) = (CliAnchor::Queue, true, None);
+        assert_eq!((super::in_force(&m), super::cli_anchor_say(&m)), (at(CliAnchor::Queue), ""));
+        m.cli_alone = Some(Lasts::Never);
+        assert_eq!(super::in_force(&m), at(CliAnchor::Send), "victim: one who reads that a program only queues, and whose program sends by itself");
+        assert!(!super::cli_anchor_say(&m).is_empty());
+    }
+
     #[test]
     fn a_long_command_on_the_card_is_folded_and_loses_no_letter() {
         let verb = "serving-settings-post-station-default-everywhere";

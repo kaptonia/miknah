@@ -80,6 +80,14 @@ pub fn log_indexes_of(chain: u64) -> &'static [&'static str] {
     k7::network_of(chain).map_or(&[], |n| n.log_indexes)
 }
 
+pub fn in_the_table(url: &str) -> bool {
+    k7::PRESETS.iter().any(|n| n.factory.iter().chain(n.log_indexes).any(|u| *u == url))
+}
+
+pub fn said(url: &str) -> String {
+    crate::seam::NodeAt::new(url).said()
+}
+
 pub fn unfilled() -> Vec<String> {
     k7::unfilled_slots().iter().map(|s| s.name.clone()).collect()
 }

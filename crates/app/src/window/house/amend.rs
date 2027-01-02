@@ -122,7 +122,7 @@ impl Win {
                 let why = if stopped { t(Key::AmStopped) } else { "" };
                 match l.stage {
                     _ if over => {}
-                    Stage::ToSign => cosign = key::show(ui, key::Key::new(t(Key::OsSign), Role::Commit).enabled(!stopped && !busy).why(why)).clicked(),
+                    Stage::ToSign => cosign = key::show(ui, key::Key::new(self.co_word(s.company, t(Key::OsSign)), Role::Commit).enabled(!stopped && !busy).why(why)).clicked(),
                     Stage::ToRegister => register = key::show(ui, key::Key::new(t(Key::ActRegister), Role::Commit).enabled(!stopped && !busy).why(why)).clicked(),
                     Stage::AwaitingOther => save = key::key(ui, t(Key::TpSaveFile), Role::Secondary, !busy).clicked(),
                     Stage::Registered | Stage::Stale => {}
@@ -270,7 +270,7 @@ impl Win {
         let busy = self.shell.tasks.in_flight(crate::task::Kind::Deal);
         let (sign, back) = miknah_ui::formparts::page_bar(ui, |ui| {
             let phase = if busy { Phase::Busy { frac: None } } else { Phase::Idle };
-            let sign = key::show(ui, key::Key::new(t(Key::OsSign), Role::Commit).enabled(fault.is_none() && !busy).phase(phase).why(fault.as_deref().unwrap_or_default())).clicked();
+            let sign = key::show(ui, key::Key::new(self.co_word(s.company, t(Key::OsSign)), Role::Commit).enabled(fault.is_none() && !busy).phase(phase).why(fault.as_deref().unwrap_or_default())).clicked();
             let back = key::key(ui, t(Key::CfBack), Role::Secondary, !busy).clicked();
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| miknah_ui::house::foot_line(ui, fault.as_deref().unwrap_or_default(), false));
             (sign, back)
@@ -320,8 +320,8 @@ fn item_card(ui: &mut egui::Ui, i: usize, x: &mut Row, coin: &Coin, bad: Option<
         let off = matches!(bad, Some(Cell::Amount(n) | Cell::Negative(n)) if n == i);
         f.with(ui, t(Key::OrdersAmount), t(if x.how == How::Own { Key::AmAbove } else { Key::TpMayNegative }), |ui| small_unit(ui, &mut x.amount, "0", FIELD_MONEY, &coin.0, off));
         match x.how {
-            How::Once => drop(f.with(ui, t(Key::AmArrives), t(Key::AmAtOnce), |ui| small_unit(ui, &mut x.later, "0", FIELD_DAYS, t(Key::AmLater), bad == Some(Cell::Later(i))))),
-            How::Own => drop(f.with(ui, t(Key::AmEvery), t(Key::AmFromNext), |ui| small_unit(ui, &mut x.every, "7", FIELD_DAYS, t(Key::AmDaysOnce), bad == Some(Cell::Every(i))))),
+            How::Once => drop(f.with(ui, t(Key::AmArrives), t(if x.later.trim().parse::<u64>().is_ok_and(|d| d > 0) { Key::HnAtOnce } else { Key::AmAtOnce }), |ui| small_unit(ui, &mut x.later, "0", FIELD_DAYS, t(Key::AmLater), bad == Some(Cell::Later(i))))),
+            How::Own => drop(f.with(ui, t(Key::AmEvery), t(Key::HnFromNext), |ui| small_unit(ui, &mut x.every, "7", FIELD_DAYS, t(Key::AmDaysOnce), bad == Some(Cell::Every(i))))),
             How::Each => drop(f.info(ui, t(Key::AmApplies), card::Show::Text(t(Key::AmNextPeriod)))),
         }
         f.with(ui, t(Key::GoodsName), "", |ui| fields::small(ui, &mut x.title, t(Key::ProxyCellOptional), FIELD_TITLE, false));

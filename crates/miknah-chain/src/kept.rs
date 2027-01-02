@@ -14,6 +14,7 @@ pub fn logs_part(file: &str) -> Option<&str> {
 pub fn is_logs(file: &str) -> bool {
     file == LOGS || logs_part(file).is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
+
 pub trait FailSaid {
     fn said(&self) -> String;
     fn locked(&self) -> bool {

@@ -84,38 +84,103 @@ pub fn every_call(net: &Net, tx: &str, to: &str, selector: &str) -> R<(Option<Ev
     Ok((told.map(|(calls, agreement, endpoints)| Every { calls, agreement, endpoints }), rows))
 }
 
-type Told = Option<(Vec<Call>, Agreement, usize)>;
+type Told<X> = Option<(Vec<X>, Agreement, usize)>;
 
-fn asked(net: &Net, tx: &str, to: &str, selector: &str, keep: fn(Vec<Call>) -> Vec<Call>) -> R<(Told, Vec<Support>)> {
-    crate::seam();
-    off_the_book(M_DEBUG_TRACE)?;
-    hash32(tx)?;
+fn wanted(to: &str, selector: &str) -> R<(String, String)> {
     let sel = selector.to_ascii_lowercase();
     if sel.len() != 10 || !sel.starts_with("0x") || !sel[2..].bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(Fault::Usage(format!("选择子要是 0x 加八位十六进制,给的是 {selector:?}")));
     }
     crate::seam::need_address(to)?;
-    let to = to.to_ascii_lowercase();
+    Ok((to.to_ascii_lowercase(), sel))
+}
+
+fn asked(net: &Net, tx: &str, to: &str, selector: &str, keep: fn(Vec<Call>) -> Vec<Call>) -> R<(Told<Call>, Vec<Support>)> {
+    let (to, sel) = wanted(to, selector)?;
+    told_by_each(net, tx, |word, v| keep(if word == WORD_CALL_TRACER { in_tree(v, &to, &sel) } else { in_flat(v, &to, &sel) }))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stepped {
+    pub which: usize,
+    pub call: Call,
+    pub under: Vec<usize>,
+}
+
+pub fn in_order(net: &Net, tx: &str, wants: &[(&str, &str)]) -> R<(Option<Vec<Stepped>>, Vec<Support>)> {
+    let wants = wants.iter().map(|(to, sel)| wanted(to, sel)).collect::<R<Vec<_>>>()?;
+    let (told, rows) = told_by_each(net, tx, |word, v| if word == WORD_CALL_TRACER { tree_order(v, &wants) } else { flat_order(v, &wants) })?;
+    Ok((told.map(|(steps, ..)| steps), rows))
+}
+
+fn which(wants: &[(String, String)], to: &str, input: &str) -> Option<usize> {
+    wants.iter().position(|(t, s)| hit(to, input, t, s))
+}
+
+fn tree_order(v: &In, wants: &[(String, String)]) -> Vec<Stepped> {
+    fn walk(v: &In, wants: &[(String, String)], under: &[usize], out: &mut Vec<Stepped>) {
+        if v.get("error").is_some() {
+            return;
+        }
+        let (t, i) = (low(v.get("to")), low(v.get("input")));
+        let mut under = under.to_vec();
+        if let Some(w) = which(wants, &t, &i) {
+            out.push(Stepped { which: w, call: Call { from: low(v.get("from")), input: i }, under: under.clone() });
+            under.push(out.len() - 1);
+        }
+        for c in v.get("calls").and_then(In::as_arr).unwrap_or(&[]) {
+            walk(c, wants, &under, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(v, wants, &[], &mut out);
+    out
+}
+
+fn flat_order(v: &In, wants: &[(String, String)]) -> Vec<Stepped> {
+    let rows = v.as_arr().unwrap_or(&[]);
+    let failed: Vec<Vec<i64>> = rows.iter().filter(|r| r.get("error").is_some()).map(place).collect();
+    let mut frames: Vec<(Vec<i64>, usize, Call)> = Vec::new();
+    for r in rows {
+        let Some(act) = r.get("action") else { break };
+        let (t, i, me) = (low(act.get("to")), low(act.get("input")), place(r));
+        if let Some(w) = which(wants, &t, &i).filter(|_| !failed.iter().any(|f| me.starts_with(f))) {
+            frames.push((me, w, Call { from: low(act.get("from")), input: i }));
+        }
+    }
+    frames.sort_by(|a, b| a.0.cmp(&b.0));
+    let above = |n: usize| (0..n).filter(|m| frames[n].0.starts_with(&frames[*m].0)).collect();
+    (0..frames.len()).map(|n| Stepped { which: frames[n].1, call: frames[n].2.clone(), under: above(n) }).collect()
+}
+
+fn place(r: &In) -> Vec<i64> {
+    r.get("traceAddress").and_then(In::as_arr).map(|a| a.iter().filter_map(|x| if let In::Int(n) = x { Some(*n) } else { None }).collect()).unwrap_or_default()
+}
+
+fn told_by_each<X: Clone + PartialEq>(net: &Net, tx: &str, read: impl Fn(&str, &In) -> Vec<X>) -> R<(Told<X>, Vec<Support>)> {
+    crate::seam();
+    off_the_book(M_DEBUG_TRACE)?;
+    hash32(tx)?;
     let nodes = net.opened()?;
     let urls: Vec<String> = nodes.iter().map(|(u, _)| u.clone()).collect();
     let hash = tx.to_ascii_lowercase();
     let got = until_enough(nodes, move |(_, mut ep)| traced_by(ep.as_mut(), &hash), || Err("没等到".to_string()), every, |g| matches!(g, Ok(Some(_))));
     let mut rows = Vec::new();
     let mut failed: Option<String> = None;
-    let mut told: Vec<(String, Vec<Call>)> = Vec::new();
+    let mut told: Vec<(String, Vec<X>)> = Vec::new();
     for (url, g) in urls.iter().zip(got) {
         let word = match g.unwrap_or_else(|| Err("没等到".into())) {
             Ok(Some((word, v))) => {
-                told.push((url.clone(), keep(if word == WORD_CALL_TRACER { in_tree(&v, &to, &sel) } else { in_flat(&v, &to, &sel) })));
+                told.push((url.clone(), read(word, &v)));
                 word
             }
             Ok(None) => WORD_NONE,
             Err(why) => {
-                failed = Some(format!("{} {why}", zikaron_net::sayable(url)));
+                failed = Some(format!("{} {why}", crate::deploy::said(url)));
                 WORD_NONE
             }
         };
-        rows.push(Support { endpoint: zikaron_net::sayable(url), word: word.to_string(), source: "probed" });
+        rows.push(Support { endpoint: crate::deploy::said(url), word: word.to_string(), source: "probed" });
     }
     let Some((_, first)) = told.first() else {
         return match failed {
@@ -124,7 +189,7 @@ fn asked(net: &Net, tx: &str, to: &str, selector: &str, keep: fn(Vec<Call>) -> V
         };
     };
     if let Some((other, _)) = told.iter().find(|(_, c)| c != first) {
-        return Err(Fault::Disagree(format!("{tx} 的追踪各台不一致:{}、{}", zikaron_net::sayable(&told[0].0), zikaron_net::sayable(other))));
+        return Err(Fault::Disagree(format!("{tx} 的追踪各台不一致:{}、{}", crate::deploy::said(&told[0].0), crate::deploy::said(other))));
     }
     let endpoints = distinct_places(told.iter().map(|(u, _)| u.as_str()));
     Ok((Some((first.clone(), Agreement::of(endpoints), endpoints)), rows))
@@ -166,13 +231,7 @@ fn walk(v: &In, to: &str, sel: &str, out: &mut Vec<Call>) {
 
 fn in_flat(v: &In, to: &str, sel: &str) -> Vec<Call> {
     let rows = v.as_arr().unwrap_or(&[]);
-    let addr = |r: &In| -> Vec<i64> {
-        r.get("traceAddress")
-            .and_then(In::as_arr)
-            .map(|a| a.iter().filter_map(|x| if let In::Int(n) = x { Some(*n) } else { None }).collect())
-            .unwrap_or_default()
-    };
-    let failed: Vec<Vec<i64>> = rows.iter().filter(|r| r.get("error").is_some()).map(addr).collect();
+    let failed: Vec<Vec<i64>> = rows.iter().filter(|r| r.get("error").is_some()).map(place).collect();
     let mut out = Vec::new();
     for r in rows {
         let Some(act) = r.get("action") else { break };
@@ -181,7 +240,7 @@ fn in_flat(v: &In, to: &str, sel: &str) -> Vec<Call> {
         } else {
             (low(act.get("to")), low(act.get("input")))
         };
-        let me = addr(r);
+        let me = place(r);
         if hit(&t, &i, to, sel) && !failed.iter().any(|f| me.starts_with(f)) {
             out.push(Call { from: low(act.get("from")), input: i });
         }
@@ -201,6 +260,17 @@ mod tests {
     fn a_parity_create_frame_is_found_by_its_address_and_init() {
         let v = rows(r#"[{"action":{"from":"0xaa","input":"0x01","to":"0xdd"},"traceAddress":[],"type":"call"},{"action":{"from":"0xdd","init":"0x3d602d80"},"result":{"address":"0xee"},"traceAddress":[0],"type":"create"}]"#);
         assert_eq!(in_flat(&v, "0xee", "0x3d602d80").into_iter().map(|x| x.from).collect::<Vec<_>>(), ["0xdd"]);
+    }
+
+    #[test]
+    fn calls_wanted_together_come_in_the_order_they_began_and_say_which_they_sit_under() {
+        let wants = [("0xaa".to_string(), "0x11111111".to_string()), ("0xbb".to_string(), "0x22222222".to_string())];
+        let tree = rows(r#"{"from":"0xe0","to":"0xc0","input":"0x","type":"CALL","calls":[{"from":"0xc0","to":"0xbb","input":"0x22222222","type":"CALL"},{"from":"0xc0","to":"0xaa","input":"0x11111111","type":"CALL","calls":[{"from":"0xaa","to":"0xbb","input":"0x22222222","type":"CALL"}]}]}"#);
+        let flat = rows(r#"[{"action":{"from":"0xe0","to":"0xc0","input":"0x"},"traceAddress":[],"type":"call"},{"action":{"from":"0xaa","to":"0xbb","input":"0x22222222"},"traceAddress":[1,0],"type":"call"},{"action":{"from":"0xc0","to":"0xbb","input":"0x22222222"},"traceAddress":[0],"type":"call"},{"action":{"from":"0xc0","to":"0xaa","input":"0x11111111"},"traceAddress":[1],"type":"call"}]"#);
+        let want = vec![(1, vec![]), (0, vec![]), (1, vec![1])];
+        for got in [tree_order(&tree, &wants), flat_order(&flat, &wants)] {
+            assert_eq!(got.into_iter().map(|s| (s.which, s.under)).collect::<Vec<_>>(), want, "victim: one whose amendment is said to be signed by a key that took over only after it");
+        }
     }
 
     #[test]

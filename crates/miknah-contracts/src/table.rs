@@ -41,6 +41,20 @@ pub struct Row {
     pub place: Place,
 }
 
+pub fn reserve(rows: &[Row], me: Party, chain: u64, fund: &str, token: &str) -> Option<U256> {
+    let mut sum = U256::ZERO;
+    for r in rows.iter().filter(|r| r.chain == chain) {
+        match &r.at {
+            At::Stands(s) if s.deal.offer().token.eq_ignore_ascii_case(token) && miknah_standard::consent::fund_now(&s.deal, &s.live, me).eq_ignore_ascii_case(fund) => {
+                sum = miknah_standard::ladder::plus(&sum, &miknah_standard::ladder::respond_reserve(&s.deal, &s.read.live(&s.live), me.number()));
+            }
+            At::Stands(_) | At::Ended(_) | At::Pending => {}
+            At::Reading | At::Unread(_) => return None,
+        }
+    }
+    Some(sum)
+}
+
 pub fn is_done(w: Word) -> bool {
     matches!(w, Word::Released | Word::Voided)
 }
@@ -108,6 +122,14 @@ pub fn other_of<'a>(serving: &'a str, paying: &'a str, me: Party) -> &'a str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_contract_that_never_opened_holds_nothing_back_and_one_not_read_leaves_the_sum_unsaid() {
+        let row = |at: At| Row { chain: 1, instance: "0x1".into(), contract_id: String::new(), title: None, other: String::new(), token: String::new(), dues: None, period: 0, at, place: (0, 0, 0) };
+        let sum = |all: &[Row]| reserve(all, Party::Paying, 1, "0xf", "0xt");
+        assert_eq!(sum(&[row(At::Pending)]), Some(U256::ZERO), "victim: one with a contract that never opened, who is not shown what his other ones need to answer a claim");
+        assert_eq!([sum(&[row(At::Reading)]), sum(&[row(At::Unread(String::new()))])], [None, None]);
+    }
 
     #[test]
     fn a_search_reads_every_word_given_without_case_and_a_tab_keeps_its_own() {

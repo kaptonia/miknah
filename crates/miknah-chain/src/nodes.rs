@@ -220,13 +220,14 @@ impl Net {
         self.0.eps.iter().map(|e| NodeAt::new(e.url.for_transport())).collect()
     }
 
-    pub fn has_index(&self) -> bool {
-        !self.0.indexes.is_empty()
+    pub fn at_host(&self, host: &str) -> Option<Net> {
+        let of = |e: &&Endpoint| zikaron_net::parse(e.url.for_transport()).is_some_and(|t| t.host.eq_ignore_ascii_case(host));
+        let one = self.0.eps.iter().find(of)?.clone();
+        Some(Net(Arc::new(Inner { chain: self.0.chain, eps: vec![one], indexes: self.0.indexes.clone(), block_ms: self.0.block_ms, floors: self.0.floors })))
     }
 
-    pub fn without(&self, dropped: &[NodeAt]) -> Net {
-        let eps = self.0.eps.iter().filter(|e| !dropped.contains(&NodeAt::new(e.url.for_transport()))).cloned().collect();
-        Net(Arc::new(Inner { chain: self.0.chain, eps, indexes: self.0.indexes.clone(), block_ms: self.0.block_ms, floors: self.0.floors }))
+    pub fn has_index(&self) -> bool {
+        !self.0.indexes.is_empty()
     }
 
     pub(crate) fn index_nodes(&self) -> Vec<(u64, String)> {
@@ -239,6 +240,10 @@ impl Net {
 
     pub(crate) fn urls(&self) -> Vec<node::NodeAddr> {
         self.0.eps.iter().map(|e| e.url.clone()).collect()
+    }
+
+    pub fn each(&self) -> Vec<Net> {
+        self.0.eps.iter().map(|e| Net(Arc::new(Inner { chain: self.0.chain, eps: vec![e.clone()], indexes: self.0.indexes.clone(), block_ms: self.0.block_ms, floors: self.0.floors }))).collect()
     }
 
     pub(crate) fn serving(&self) -> R<Vec<Endpoint>> {

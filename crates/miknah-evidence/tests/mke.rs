@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const PARTY: &str = "0x00000000000000000000000000000000000000a1";
-const SUBJECT: &str = r#"{"chainId":10,"codeHash":"0x8d0090e4b9a1513a6921862989c06c616ad7936e6f9bf06ae67e4fca4d5a623d","contract":"0x00000000000000000000000000000000000000b2","id":"0x1111111111111111111111111111111111111111111111111111111111111111","kind":"evm"}"#;
+fn subject() -> String {
+    format!(r#"{{"chainId":10,"codeHash":"{}","contract":"0x00000000000000000000000000000000000000b2","id":"0x{}","kind":"evm"}}"#, miknah_literals::constants::PROXY_CODE_HASH, "11".repeat(32))
+}
 
 struct Folder(PathBuf);
 
@@ -11,7 +13,7 @@ impl Folder {
         let at = std::env::temp_dir().join(format!("miknah-mke-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&at);
         std::fs::create_dir_all(at.join("in")).expect("a folder");
-        std::fs::write(at.join("subject.json"), SUBJECT).expect("a subject");
+        std::fs::write(at.join("subject.json"), subject()).expect("a subject");
         for (name, body) in files {
             std::fs::write(at.join("in").join(name), body).expect(name);
         }

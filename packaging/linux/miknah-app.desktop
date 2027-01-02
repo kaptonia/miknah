@@ -1,0 +1,10 @@
+# packaging-release · family version 4
+[Desktop Entry]
+Type=Application
+Name=Miknah
+Comment=Standing service contracts with a deposit and a bond held on chain
+Exec=miknah-app window
+Icon=miknah-app
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=miknah-app

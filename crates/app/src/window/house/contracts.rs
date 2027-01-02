@@ -5,7 +5,7 @@ use super::*;
 use crate::house::deals::{judge_name, party};
 use crate::house::queue::{act_key, State as Sent};
 use crate::house::shell::Seat;
-use crate::house::term::{At, Of, Sheet, Tab};
+use crate::house::term::{At, Due, Of, Sheet, Tab};
 use miknah_cli::standing::{Reads, Standing};
 use miknah_contracts::detail::{self, Head};
 use miknah_contracts::table::{At as Stood, Row};
@@ -18,6 +18,7 @@ use miknah_term::pay;
 use miknah_terms::derive::Party;
 use miknah_terms::u256::U256;
 use miknah_watch::clock;
+use miknah_watch::draw;
 use miknah_watch::seat;
 
 type Coin = (String, Option<u8>);
@@ -48,23 +49,34 @@ pub(in crate::window) fn state_say(w: Word, serving: bool) -> (Key, PillTone) {
     }
 }
 
-fn named_title(x: Option<&str>) -> String {
+pub(super) fn named_title(x: Option<&str>) -> String {
     x.filter(|x| !x.trim().is_empty()).unwrap_or(t(Key::Unnamed)).to_string()
 }
 
-fn fee_line(dues: &U256, period: u64, c: &Coin) -> String {
+fn each_then(ui: &mut egui::Ui, f: &mut card::Form, x: &pay::Each, c: &Coin) {
+    if let Some((n, dues)) = &x.then {
+        let _ = f.info(ui, &fill1(Key::KfEachFrom, &(n + 1).to_string()), card::Show::Mono(&dec(dues, c)));
+    }
+}
+
+pub(super) fn fee_line(dues: &U256, period: u64, c: &Coin) -> String {
     format!("{} / {}", dec(dues, c), lasts(period))
 }
 
-fn first_claim(l: &Live, until: Option<u64>) -> Option<usize> {
-    l.claims.iter().position(|c| matches!(c.step, 1..=3) && state::window_of(l, c) == until)
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Press {
+pub(super) enum Press {
+    File,
+    Respond(u64),
+    Follow(u64),
+    Offer(u64),
+    EndClaim(u64),
+    EvidenceFor(u64),
+    See(usize),
+    Type(usize),
     Settle,
     Draw,
     Release,
+    Released,
     Pay,
     Amend(u64),
     Once(u64),
@@ -73,6 +85,9 @@ enum Press {
     Evidence,
     Dossier,
     Pack,
+    Export,
+    Docs,
+    Complain,
     Notice,
     Bench,
     Terms,
@@ -80,15 +95,15 @@ enum Press {
     Credit(u64),
 }
 
-struct Shown<'a> {
-    k: &'a Of,
-    s: &'a Standing,
-    l: Live,
+pub(super) struct Shown<'a> {
+    pub(super) k: &'a Of,
+    pub(super) s: &'a Standing,
+    pub(super) l: Live,
     word: Word,
     turn: Turn,
     then: Option<Then>,
-    c: Coin,
-    me: Party,
+    pub(super) c: Coin,
+    pub(super) me: Party,
 }
 
 pub(super) fn more_to_come(ui: &mut egui::Ui) {
@@ -167,7 +182,8 @@ impl Win {
         let make = |i: usize| {
             let (r, (word, tone, due)) = (rows[i], &words[i]);
             let c = self.coin(r.chain, &r.token);
-            let fee = r.dues.as_ref().map_or_else(|| "\u{2014}".to_string(), |d| if r.period == 0 { dec(d, &c) } else { fee_line(d, r.period, &c) });
+            let unread = r.token.is_empty() && matches!(r.at, Stood::Ended(_));
+            let fee = r.dues.as_ref().filter(|_| !unread).map_or_else(|| if unread { t(Key::SetNotRead) } else { "\u{2014}" }.to_string(), |d| if r.period == 0 { dec(d, &c) } else { fee_line(d, r.period, &c) });
             let cells = vec![
                 table::Cell::Two(named_title(r.title.as_deref()), miknah_cli::book::number_of(r.chain, &r.instance)),
                 table::Cell::Text(if r.other.is_empty() { "\u{2014}".into() } else { self.shell.name_of(&r.other) }),
@@ -179,7 +195,7 @@ impl Win {
             table::Row { cells, click: true, gone: false, on: false }
         };
         let empty = t(if !q.trim().is_empty() {
-            Key::OrdersNoHit
+            Key::KtNoHitHere
         } else if !table.whole() {
             Key::KtUnreadAll
         } else if seg_at == 0 {
@@ -207,7 +223,7 @@ impl Win {
         self.step(Step::TermOpen, &[("form", "contract"), ("chain", &chain.to_string()), ("contract", instance)]);
     }
 
-    fn row_word(&self, r: &Row, me: Party) -> (String, PillTone, Option<u64>) {
+    pub(super) fn row_word(&self, r: &Row, me: Party) -> (String, PillTone, Option<u64>) {
         match (&r.at, r.word(me)) {
             (_, Some(w)) => {
                 let (k, tone) = state_say(w, me == Party::Serving);
@@ -247,7 +263,7 @@ impl Win {
         let c = self.term_coin(s);
         let x = Shown { k, s, l, word, turn, then, c, me };
         let (w, tone) = state_say(word, me == Party::Serving);
-        let mut sub = format!("{} \u{b7} {}", miknah_cli::book::number_of(s.chain, &s.instance), fee_line(&x.l.head.dues, s.deal.offer().period, &x.c));
+        let mut sub = format!("{} \u{b7} {}", miknah_cli::book::number_of(s.chain, &s.instance), fee_line(&pay::each(&s.deal, &x.l).dues, s.deal.offer().period, &x.c));
         let live = s.in_flight.is_some() && s.live.status.phase == 2;
         let mut pills = vec![card::HeroPill { words: t(w).to_string(), tone, live }];
         if s.read.stale() {
@@ -259,20 +275,29 @@ impl Win {
             pills.push(card::HeroPill { words: t(Key::KdSingle).to_string(), tone: PillTone::Grey, live: false });
         }
         let _ = card::hero(ui, &named_title(Some(&s.title)), &sub, false, &pills);
-        let labels = [t(Key::CandsTabOverview), t(Key::KdPeriods), t(Key::CardSeq), t(Key::PlCands), t(Key::CandsTabRecords), t(Key::KdFees)];
+        if s.company && x.l.status.phase < 3 {
+            states::banner(ui, states::Banner::Note, t(Key::CoBar), |_| ());
+        }
+        let labels = [t(Key::CandsTabOverview), t(Key::KdPeriods), t(Key::CardSeq), t(Key::CardClaim), t(Key::PlCands), t(Key::CandsTabRecords), t(Key::KdFees), t(Key::BoTabMessages)];
         let at = self.shell.term().tab;
         let now = Tab::ALL.iter().position(|t| *t == at).unwrap_or_default();
-        if let Some(i) = seg::tabs(ui, "contract-tabs", &labels, now) {
+        let (unread, muted) = self.shell.desk.held.post.mail().map_or((0, false), |m| if m.set.as_ref().is_some_and(|s| s.on) { (m.unread_in(k), m.muted(k)) } else { (0, false) });
+        if let Some(i) = tab_strip(ui, &labels, now, unread, muted) {
             self.step(Step::ContractsTab, &[("tab", Tab::ALL[i].word())]);
         }
         let press = match at {
             Tab::Overview => self.overview(ui, &x),
             Tab::Periods => self.periods_tab(ui, &x),
             Tab::Amendments => self.amends_tab(ui, &x),
+            Tab::Claims => self.claims_tab(ui, &x),
             Tab::Judge => self.judge_tab(ui, &x),
             Tab::Records => self.records_tab(ui, &x),
             Tab::Fees => {
                 fees_tab(ui, &x);
+                None
+            }
+            Tab::Messages => {
+                self.chat_tab(ui, k, s);
                 None
             }
         };
@@ -293,18 +318,34 @@ impl Win {
         let on = [("contract", k.contract.as_str()), ("chain", chain.as_str())];
         let with = |k: &'static str, v: &'static str| [on[0], on[1], (k, v)];
         match p {
-            Press::Settle | Press::Draw if s.word_now(party(self.shell.desk.seat())).2.is_some_and(Then::ends_it) => self.shell.term_sheet(Sheet::Draw { of: k.clone(), settle: p == Press::Settle }),
-            Press::Settle => self.step(Step::Advance, &on),
+            Press::File => self.step(Step::TermOpen, &with("form", "file")),
+            Press::Respond(n) => self.shell.term_sheet(Sheet::Respond { of: k.clone(), claim: n }),
+            Press::Follow(n) => self.shell.term_sheet(Sheet::Follow { of: k.clone(), claim: n }),
+            Press::Offer(n) => self.shell.term_sheet(Sheet::Settle { of: k.clone(), claim: n }),
+            Press::EndClaim(n) => self.shell.term_sheet(Sheet::Due { of: k.clone(), due: Due::Claim(n) }),
+            Press::EvidenceFor(n) => self.step(Step::EvidenceOpen, &[on[0], on[1], ("form", "commit"), ("claim", &(n + 1).to_string())]),
+            Press::See(i) => {
+                if let Some(o) = s.offers.get(i) {
+                    self.shell.term_sheet(Sheet::Accept { of: k.clone(), text: o.text.clone() });
+                }
+            }
+            Press::Type(i) => self.shell.term_sheet(Sheet::Type { of: k.clone(), at: i }),
+            Press::Settle => self.shell.term_sheet(Sheet::Due { of: k.clone(), due: Due::Advance }),
+            Press::Draw if s.word_now(party(self.shell.desk.seat())).2.is_some_and(Then::ends_it) => self.shell.term_sheet(Sheet::Due { of: k.clone(), due: Due::Redraw }),
             Press::Draw => self.step(Step::Redraw, &on),
             Press::Release => self.shell.term_sheet(Sheet::Release { of: k.clone(), theirs: None }),
+            Press::Released => {
+                let theirs = self.stands(k).ok().and_then(|s| s.release_theirs.clone());
+                self.shell.term_sheet(Sheet::Release { of: k.clone(), theirs });
+            }
             Press::Pay => self.shell.term_sheet(Sheet::Pay(k.clone())),
             Press::Notice => self.shell.term_sheet(Sheet::Notice(k.clone())),
             Press::Amend(seq) => {
                 let at = At::Amend(k.clone(), seq);
                 self.step(Step::TermOpen, &[("form", at.word()), ("id", &at.id())]);
             }
-            Press::Once(i) => self.step(Step::ClaimOnce, &[on[0], on[1], ("index", &(i + 1).to_string())]),
-            Press::Credit(n) => self.step(Step::Credit, &[on[0], on[1], ("period", &(n + 1).to_string())]),
+            Press::Once(i) => self.shell.term_sheet(Sheet::Due { of: k.clone(), due: Due::Once(i) }),
+            Press::Credit(n) => self.shell.term_sheet(Sheet::Due { of: k.clone(), due: Due::Credit(n) }),
             Press::Draft => self.step(Step::TermOpen, &with("form", "amend-new")),
             Press::Bench => self.step(Step::TermOpen, &with("form", "bench")),
             Press::Terms => self.step(Step::TermOpen, &with("form", "terms")),
@@ -316,29 +357,67 @@ impl Win {
                 None => self.step(Step::EvidenceOpen, &with("form", "dossier")),
             },
             Press::Pack => self.pack_save(ui, k, true),
+            Press::Export => self.step(Step::ExOne, &[("contract", &k.contract), ("chain", &k.chain.to_string())]),
+            Press::Docs => {
+                let dir = self.shell.export_dir();
+                self.card_open(Some(super::card_sheets::Card::DocsOut { of: k.clone(), on: [true; 4], dir }));
+            }
+            Press::Complain => {
+                let (dir, title) = (self.shell.export_dir(), s.title.clone());
+                self.shell.exports().written = None;
+                self.shell.plan_forget();
+                self.card_open(Some(super::card_sheets::Card::Complain(Box::new(super::complaint::Form { of: k.clone(), title, dir, ..Default::default() }))));
+            }
         }
     }
 
-    fn by_command(&self, turn: &Turn) -> String {
-        let seat = self.shell.desk.seat().name();
-        let verbs: Vec<String> = turn.acts.iter().filter(|a| !matches!(a, miknah_standard::gate::Name::Settle | miknah_standard::gate::Name::Commit)).flat_map(|a| miknah_cli::contracts::verb_of(*a)).map(|v| format!("{seat}-{v}")).collect();
-        verbs.join(t(Key::ListJoin))
-    }
-
-    pub(super) fn suit_line(&self, l: &Live, word: Word, turn: &Turn, then: Option<Then>) -> Option<String> {
-        let n = match (word, then) {
-            (Word::ResponseOverdue | Word::FollowUpOverdue | Word::NoJudge, Some(Then::Executes { claim, .. } | Then::Lapses { claim } | Then::Defaults { claim, .. })) => claim as usize,
-            (Word::AwaitingResponse | Word::AwaitingFollowUp | Word::AwaitingRuling, _) => first_claim(l, turn.until)?,
-            (Word::RulingOverdue, _) => l.claims.iter().position(|c| c.step == 3 && state::window_of(l, c).is_some_and(|t| t <= l.now.timestamp)).or_else(|| l.claims.iter().position(|c| c.step == 3))?,
+    fn suit_line(x: &Shown<'_>) -> Option<String> {
+        let (d, l) = (&x.s.deal, &x.l);
+        let mine = |n: u64| l.claims.get(n as usize).is_some_and(|c| miknah_claims::view::mine(l, c, x.me));
+        let sum = |n: u64| l.claims.get(n as usize).and_then(|c| miknah_claims::tick::ending(d, l, c)).and_then(|e| e.executed).unwrap_or(U256::ZERO);
+        let line = match (x.word, x.then) {
+            (Word::ResponseOverdue, Some(Then::Executes { claim, rung })) => fill2(if mine(claim) { Key::SuLateGets } else { Key::SuLatePays }, &rung.to_string(), &dec(&sum(claim), &x.c)),
+            (Word::FollowUpOverdue, Some(Then::Lapses { claim })) => t(if mine(claim) { Key::SuLapsesMine } else { Key::SuLapsesTheirs }).to_string(),
+            (Word::NoJudge, Some(Then::Defaults { claim, rung })) => {
+                let (n, amount) = ((claim + 1).to_string(), sum(claim));
+                if amount.is_zero() { fill1(Key::SuDefaultZero, &n) } else { miknah_vault::lang::fill3(if mine(claim) { Key::SuDefaultGets } else { Key::SuDefaultPays }, &n, &rung.to_string(), &dec(&amount, &x.c)) }
+            }
+            (Word::RulingOverdue, then) => t(match then {
+                Some(Then::NoJudge) => Key::SuRuleNone,
+                Some(Then::LastDrawLeavesNone | Then::LastDrawVoids) => Key::SuRuleSpent,
+                _ => Key::SuRuleRedraw,
+            }).to_string(),
+            (Word::AwaitingResponse | Word::AwaitingFollowUp | Word::AwaitingRuling, _) => {
+                let (i, c) = miknah_claims::tick::pressing(l, x.word, x.turn.until)?;
+                let line = fill2(Key::SuWaits, &(i + 1).to_string(), &x.turn.until.map(at_word).unwrap_or_default());
+                if miknah_claims::tick::lapses_unpaid(d, l, c) { format!("{line} \u{b7} {}", t(Key::SuLapsing)) } else { line }
+            }
             _ => return None,
         };
-        let (which, verbs) = (fill1(Key::CardClaimN, &(n + 1).to_string()), self.by_command(turn));
-        Some(match (turn.who, turn.until.map(at_word)) {
-            (Who::Me, Some(u)) => miknah_vault::lang::fill3(Key::TmSuitStep, &which, &u, &verbs),
-            (Who::Me | Who::Anyone, _) => fill2(Key::TmSuitStepLate, &which, &verbs),
-            (_, Some(u)) => fill2(Key::TmSuitWait, &which, &u),
-            _ => which,
-        })
+        Some(line)
+    }
+
+    pub(super) fn settling(&self, k: &Of, s: &Standing) -> String {
+        let me = party(self.shell.desk.seat());
+        let (word, turn, then) = s.word_now(me);
+        let x = Shown { k, s, l: s.at_now(), word, turn, then, c: self.term_coin(s), me };
+        Self::suit_line(&x).unwrap_or_else(|| what_follows(&x.l, word, then))
+    }
+
+    pub(super) fn suit_banner(&mut self, ui: &mut egui::Ui, k: &Of, s: &Standing) {
+        let me = party(self.shell.desk.seat());
+        let (word, turn, then) = s.word_now(me);
+        let x = Shown { k, s, l: s.at_now(), word, turn, then, c: self.term_coin(s), me };
+        let suits = matches!(word, Word::AwaitingResponse | Word::AwaitingFollowUp | Word::AwaitingRuling | Word::ResponseOverdue | Word::FollowUpOverdue | Word::RulingOverdue);
+        let Some(line) = Self::suit_line(&x).filter(|_| suits) else { return };
+        let said = format!("{} \u{b7} {line}", t(state_say(word, me == Party::Serving).0));
+        if states::banner(ui, states::Banner::Warn, &said, |ui| key::key(ui, t(Key::ImSee), Role::Secondary, true).clicked()) {
+            self.shell.contract_open(k.clone(), Tab::Claims);
+        }
+    }
+
+    fn pressing(x: &Shown<'_>) -> Option<u64> {
+        miknah_claims::tick::pressing(&x.l, x.word, x.turn.until).map(|(i, _)| i as u64)
     }
 
     fn waits_for(&self, x: &Shown<'_>) -> String {
@@ -348,7 +427,7 @@ impl Win {
         let owed = s.owed.iter().fold(U256::ZERO, |a, b| ladder::plus(&a, &b.amount));
         let closed = s.records.lines.iter().rev().find(|r| matches!(r.name, miknah_contracts::record::Name::Voided { .. } | miknah_contracts::record::Name::Released { .. })).and_then(|r| r.at).map_or_else(|| t(Key::SetNotRead).to_string(), at_word);
         let plus_owed = |line: String| if owed.is_zero() { line } else { fill2(Key::KwOwed, &line, &dec(&owed, c)) };
-        if let Some(line) = self.suit_line(l, x.word, &x.turn, x.then) {
+        if let Some(line) = Self::suit_line(x) {
             return line;
         }
         match x.word {
@@ -356,16 +435,19 @@ impl Win {
             Word::Released => plus_owed(closed),
             Word::AcceptOverdue | Word::DrawOverdue => what_follows(l, x.word, x.then),
             Word::AwaitingDraw if st.phase == 1 => self.draw_line(x),
+            Word::AwaitingDraw if state::draw_may_fail(l) && x.then == Some(Then::Redraw) => t(Key::KwDrawMayFail).to_string(),
             Word::AwaitingDraw => what_follows(l, x.word, x.then),
             Word::AwaitingAccept => fill2(Key::KwAccepting, &l.standing_seat().map(|j| judge_name(&self.shell, &j.judge)).unwrap_or_default(), &x.turn.until.map(at_word).unwrap_or_default()),
             Word::Releasable => {
-                let to = miknah_term::end::back(&s.deal, l, &ladder::Owed { paying_fund: U256::ZERO, serving_fund: U256::ZERO, serving_payout: U256::ZERO });
+                let to = miknah_term::end::back(&s.deal, l, &s.owes);
                 if x.me == Party::Serving { fill1(Key::KwReleasePays, &dec(&to.serving(), c)) } else { fill1(Key::KwReleaseBack, &dec(&to.paying(), c)) }
             }
+            Word::TermEnded | Word::NoJudge if last_late(x).is_some() => fill1(Key::KwLastLate, &last_late(x).map(at_word).unwrap_or_default()),
+            Word::NoJudge if file_by(x).is_some() => fill1(Key::KwMayFile, &file_by(x).map(at_word).unwrap_or_default()),
             Word::TermEnded | Word::NoJudge => fill1(Key::KwReleasableFrom, &at_word(state::release_from(l, st.t_stop))),
             Word::Overdue => {
                 let (n, at) = period(st.settled);
-                fill2(if x.me == Party::Paying { Key::KwStillPay } else { Key::KwPeriodDue }, &n, &at)
+                fill2(if x.me == Party::Paying { Key::KwStillPay } else if miknah_claims::file::may_for_unpaid(l, x.me) { Key::KwUnpaidFile } else { Key::KwPeriodDue }, &n, &at)
             }
             Word::NoticeGiven => fill2(Key::KwLastEnds, &(st.last_period + 1).to_string(), &at_word(st.t_stop)),
             Word::ToPay => {
@@ -392,7 +474,7 @@ impl Win {
         match held.and_then(|d| d.why.as_ref()) {
             Some(w) => fill2(Key::KwDrawWhy, &crate::house::docs::refused_line(w), &by),
             None if x.then.is_some_and(Then::ends_it) => fill2(Key::KwAccepting, &what_follows(&x.l, x.word, x.then), &by),
-            None => fill1(if held.is_some() { Key::KwDrawing } else { Key::KwDueAt }, &by),
+            None => fill1(if held.is_some() && !draw::yields(&x.l, party(self.shell.desk.seat()), x.s.read.block_ms) { Key::KwDrawing } else { Key::KwDueAt }, &by),
         }
     }
 
@@ -401,10 +483,19 @@ impl Win {
         let pays = pay::next(&x.s.deal, &x.l).filter(|_| x.me == Party::Paying && !matches!(x.word, Word::AwaitingAccept)).map(|r| r.n);
         Some(match x.word {
             Word::AcceptOverdue | Word::DrawOverdue => (t(Key::BoActAdvance).into(), Role::Guide, Press::Settle),
+            Word::RulingOverdue => (t(Key::BoActAdvance).into(), Role::Guide, Press::Settle),
+            Word::ResponseOverdue | Word::FollowUpOverdue | Word::NoJudge if ended_claim(x).is_some() => (t(Key::BoActAdvance).into(), Role::Guide, Press::EndClaim(ended_claim(x)?)),
+            Word::AwaitingResponse if x.turn.who == Who::Me => (t(Key::ActContest).into(), Role::Guide, Press::Respond(Self::pressing(x)?)),
+            Word::AwaitingFollowUp if x.turn.who == Who::Me => (t(Key::ActFollowUp).into(), Role::Guide, Press::Follow(Self::pressing(x)?)),
+            Word::AwaitingRuling => (t(Key::OrdersEvidenceKey).into(), Role::Guide, Press::EvidenceFor(Self::pressing(x)?)),
+            Word::AwaitingResponse | Word::AwaitingFollowUp => (t(Key::ActSettle).into(), Role::Secondary, Press::Offer(Self::pressing(x)?)),
             Word::AwaitingDraw => (t(Key::ActDraw).into(), Role::Guide, Press::Draw),
             Word::Releasable => (t(Key::ActRelease).into(), Role::Guide, Press::Release),
             Word::TermEnded | Word::NoJudge | Word::Overdue | Word::NoticeGiven | Word::ToPay if pays.is_some() && x.l.status.open_claims == 0 => (fill1(Key::ActPayPeriod, &(pays? + 1).to_string()), Role::Guide, Press::Pay),
+            Word::Overdue if miknah_claims::file::may_for_unpaid(&x.l, x.me) => (t(Key::ActFileClaim).into(), Role::Secondary, Press::File),
+            Word::TermEnded | Word::NoJudge if miknah_claims::file::may_any(&x.l, x.me) => (t(Key::ActFileClaim).into(), Role::Secondary, Press::File),
             Word::Active | Word::NoticeGiven => (t(Key::KkSeeAmend).into(), Role::Secondary, Press::Amend(to_sign?)),
+            Word::Released | Word::Voided => (t(Key::IdExportGroup).into(), Role::Secondary, Press::Export),
             _ => return None,
         })
     }
@@ -425,16 +516,20 @@ impl Win {
         let mut out = None;
         let next = pay::next(&s.deal, l);
         let judge = self.judge_line(l);
+        if x.me == Party::Paying && state::owes_at_release(&s.deal, l) {
+            states::banner(ui, states::Banner::Warn, t(Key::KwUrge), |_| ());
+        }
         card::form(ui, |ui, f| {
             f.summary(ui, glyph, tint, t(word), None, &sub, |ui| {
                 if let Some((label, role, p)) = &head {
-                    let waits = *p == Press::Pay && s.paying == next.map(|n| n.n);
+                    let waits = *p == Press::Pay && s.paying == next.map(|n| n.n) || of_claims(*p) && s.in_flight.is_some();
                     if key::show(ui, key::Key::new(label, *role).enabled(!busy && !waits).why(if waits { t(Key::WlFlowWait) } else { "" })).clicked() {
                         out = Some(*p);
                     }
                 }
             });
-            let dues = dec(&l.head.dues, c);
+            let each = pay::each(&s.deal, l);
+            let dues = dec(&each.dues, c);
             let closed = s.records.lines.iter().rev().find(|r| matches!(r.name, miknah_contracts::record::Name::Voided { .. } | miknah_contracts::record::Name::Released { .. })).and_then(|r| r.at).map(miknah_contracts::when::day).unwrap_or_default();
             let (label, value) = match next {
                 _ if st.phase == 3 => (t(Key::KfEndedOn).to_string(), closed),
@@ -442,11 +537,13 @@ impl Win {
                 None => (t(Key::KfSettled).to_string(), st.settled.to_string()),
             };
             f.facts(ui, &[(t(Key::TpPerPeriod), card::Fact::Text(&dues)), (t(Key::PlCands), card::Fact::Text(&judge)), (&label, card::Fact::Mono(&value))]);
+            each_then(ui, f, &each, c);
             if st.phase == 3 {
                 let [a, b, j] = &l.paid_out;
                 let _ = f.info(ui, t(Key::CardDid), card::Show::Text(&miknah_vault::lang::fill3(Key::KfPaidOut, &dec(a, c), &dec(b, c), &dec(j, c))));
             }
         });
+        self.co_made(ui, s);
         self.notes(ui, x, &mut out);
         self.basics(ui, x, &mut out);
         self.collects(ui, x, busy, &mut out);
@@ -462,10 +559,22 @@ impl Win {
         let live = x.l.running();
         let (sign, register): (Vec<_>, Vec<_>) = s.links.iter().filter(|a| live && !a.overtaken && matches!(a.stage, Stage::ToSign | Stage::ToRegister)).partition(|a| a.stage == Stage::ToSign);
         let stale = self.dossier_stale(x);
-        if sign.is_empty() && register.is_empty() && !stale {
+        let offered: Vec<(usize, &miknah_cli::settles::Offered)> = s.offers.iter().enumerate().filter(|(_, o)| !o.mine && miknah_claims::settle::stands(&x.l, &o.terms)).collect();
+        let released = s.release_theirs.is_some();
+        if sign.is_empty() && register.is_empty() && offered.is_empty() && !stale && !released {
             return;
         }
         card::form(ui, |ui, f| {
+            if released && f.line(ui, Some(card::Lead::Mark(Mark::Warn)), t(Key::ReOtherSigned), "", false, false, c(C::Ink), |ui| key::key(ui, t(Key::ImSee), Role::Secondary, true).clicked()).1 {
+                *out = Some(Press::Released);
+            }
+            for (i, o) in offered {
+                f.key(("offered", i));
+                let say = fill2(Key::SuOfferSay, &dec(&o.terms.amount, &x.c), &at_word(o.terms.expiry));
+                if f.line(ui, Some(card::Lead::Mark(Mark::Warn)), &fill1(Key::SuOfferGotN, &(o.terms.claim + 1).to_string()), &say, false, false, c(C::Ink), |ui| key::key(ui, t(Key::ImSee), Role::Secondary, true).clicked()).1 {
+                    *out = Some(Press::See(i));
+                }
+            }
             for a in sign {
                 f.key(("sign", a.seq));
                 let note = a.envelope.as_ref().map(|e| miknah_amend::compose::note_of(&e.document)).unwrap_or_default();
@@ -491,9 +600,9 @@ impl Win {
         gone_to.is_some_and(|to| !to.eq_ignore_ascii_case(&j.judge))
     }
 
-    fn dossier_sent<'s>(x: &Shown<'s>) -> Option<&'s miknah_cli::evidence::Shelved> {
-        let on_chain = |m: &str| x.s.handed.iter().any(|h| h.by == x.me && h.manifest.eq_ignore_ascii_case(m));
-        x.s.shelf.iter().rev().find(|e| e.dossier && on_chain(&e.manifest))
+    pub(super) fn dossier_sent(s: &Standing, me: Party) -> Option<&miknah_cli::evidence::Shelved> {
+        let on_chain = |m: &str| s.handed.iter().any(|h| h.by == me && h.manifest.eq_ignore_ascii_case(m));
+        s.shelf.iter().rev().find(|e| e.dossier && on_chain(&e.manifest))
     }
 
     fn judge_line(&self, l: &Live) -> String {
@@ -552,7 +661,7 @@ impl Win {
             });
         }
         if let Some(who) = sweep {
-            self.step(Step::Sweep, &[("contract", &x.k.contract), ("chain", &x.k.chain.to_string()), ("who", &who)]);
+            self.shell.term_sheet(Sheet::Due { of: x.k.clone(), due: Due::Sweep(who) });
         }
         let Some(stray) = pay::stray(&s.deal, &x.l) else { return };
         card::section(ui, t(Key::KcStray), "", |ui| {
@@ -590,7 +699,7 @@ impl Win {
                 if let Some(i) = drawn {
                     let judge = x.l.standing_seat().map(|j| judge_name(&self.shell, &j.judge)).unwrap_or_default();
                     if f.line(ui, Some(card::Lead::Mark(Mark::Ok)), t(Key::KpDrawn), &judge, false, false, c(C::Ink), |ui| key::key(ui, t(Key::KpSeeTx), Role::Secondary, true).clicked()).1 {
-                        see = Some(i);
+                        see = x.s.records.lines.get(i).cloned();
                     }
                 }
             });
@@ -600,7 +709,7 @@ impl Win {
             self.step(Step::QueueOpen, &[("tx", &tx)]);
         }
         if let Some(line) = see {
-            self.shell.term_sheet(Sheet::Event { of: x.k.clone(), line });
+            self.shell.term_sheet(Sheet::Event { of: x.k.clone(), line: Box::new(line) });
         }
     }
 
@@ -643,6 +752,9 @@ impl Win {
         for o in pay::sums(l).iter().filter(|o| o.ready) {
             add(fill1(Key::KaOnce, &dec(&o.amount, c)), String::new(), true, "", Press::Once(o.index));
         }
+        if live && miknah_claims::file::may_any(l, x.me) {
+            add(t(Key::ActFileClaim).into(), String::new(), s.in_flight.is_none(), if s.in_flight.is_some() { t(Key::WlFlowWait) } else { "" }, Press::File);
+        }
         if matches!(x.word, Word::AcceptOverdue | Word::DrawOverdue) {
             add(t(Key::BoActAdvance).into(), String::new(), true, "", Press::Settle);
         }
@@ -659,11 +771,16 @@ impl Win {
         if st.phase < 3 && !st.no_judge {
             add(t(Key::OrdersEvidenceKey).into(), String::new(), true, "", Press::Evidence);
         }
+        add(t(Key::IdExportGroup).into(), String::new(), s.payload.is_some(), t(Key::TvNoFile), Press::Export);
         if s.payload.is_some() {
             add(t(Key::KaPack).into(), String::new(), true, "", Press::Pack);
+            add(t(Key::ExDocs).into(), String::new(), true, "", Press::Docs);
         }
-        if st.phase < 3 && !st.no_judge && s.payload.is_some() && !Self::dossier_sent(x).is_some_and(|e| e.current) {
+        if st.phase < 3 && !st.no_judge && s.payload.is_some() && !Self::dossier_sent(x.s, x.me).is_some_and(|e| e.current) {
             add(t(Key::AcDossier).into(), String::new(), true, "", Press::Dossier);
+        }
+        if !miknah_cli::export::judges(l).is_empty() && !s.company {
+            add(t(Key::OrdersComplain).into(), String::new(), true, "", Press::Complain);
         }
         if !rows.is_empty() {
             card::section(ui, t(Key::QueueColAct), "", |ui| {
@@ -812,8 +929,10 @@ impl Win {
         self.import_file(ui, "contract-amend-import", import);
         card::form(ui, |ui, f| {
             ui.add_space(FACTS_TOP);
-            let (a, b, d, n) = (dec(&l.head.dues, c), dec(&l.head.counted, c), dec(&l.escrow.deposit_target, c), fill1(Key::TvPeriodsN, &l.head.notice.to_string()));
+            let each = pay::each(&s.deal, l);
+            let (a, b, d, n) = (dec(&each.dues, c), dec(&l.head.counted, c), dec(&l.escrow.deposit_target, c), fill1(Key::TvPeriodsN, &l.head.notice.to_string()));
             f.facts(ui, &[(t(Key::MdNow), card::Fact::Text(&a)), (t(Key::MdCounted), card::Fact::Text(&b)), (t(Key::MdTarget), card::Fact::Text(&d)), (t(Key::CardNotice), card::Fact::Text(&n))]);
+            each_then(ui, f, &each, c);
         });
         out
     }
@@ -853,7 +972,7 @@ impl Win {
         let q = &s.deal.quote;
         card::section(ui, t(Key::JgQuote), "", |ui| {
             card::form(ui, |ui, f| {
-                quote_rows(ui, f, s, c0);
+                quote_rows(ui, f, s, &self.shell.desk.data);
                 let _ = f.info(ui, t(Key::CandsQAccept), card::Show::Text(t(if q.auto_accept { Key::TpAutoAccept } else { Key::TpManual })));
                 let cap = if q.amount_cap.is_zero() { t(Key::CdNoLimit).to_string() } else { dec(&q.amount_cap, c0) };
                 let _ = f.info(ui, t(Key::CdCap), card::Show::Text(&cap));
@@ -862,7 +981,7 @@ impl Win {
         self.evidence_list(ui, x, &mut out);
         self.seal_card(ui, x);
         if st.phase < 3 && !st.no_judge {
-            let last = Self::dossier_sent(x);
+            let last = Self::dossier_sent(x.s, x.me);
             let word = t(match last {
                 None => Key::JgUndelivered,
                 Some(e) if !e.current || self.dossier_stale(x) => Key::JgUpdated,
@@ -877,6 +996,13 @@ impl Win {
                         out = Some(Press::Dossier);
                     }
                 });
+            });
+        }
+        if !miknah_cli::export::judges(l).is_empty() && !s.company {
+            card::form(ui, |ui, f| {
+                if f.go(ui, t(Key::OrdersComplain), "", true, "").clicked() {
+                    out = Some(Press::Complain);
+                }
             });
         }
         let seats = seat::claimed(l);
@@ -927,7 +1053,12 @@ impl Win {
                     let head = if h.by == x.me { fill1(Key::JgMine, kind) } else { format!("{kind} \u{b7} {}", t(if h.by == Party::Serving { Key::IdSeatAuthor } else { Key::IdSeatGrantee })) };
                     let mut sub: Vec<String> = Vec::new();
                     sub.extend(own.and_then(|e| e.claim).map(|n| fill1(Key::CardClaimN, &(n + 1).to_string())));
-                    sub.extend(own.map(|e| fill1(Key::BoFilesN, &e.files.to_string())));
+                    let place = self.shell.desk.held.post.mail().and_then(|m| m.place(s.chain, &s.instance, &h.manifest)).filter(|_| own.is_some());
+                    sub.extend(own.map(|e| match place.map_or(0, |p| p.messages) {
+                        0 => fill1(Key::BoFilesN, &e.files.to_string()),
+                        n => super::chat::counted(n, (e.files as u64).saturating_sub(1)),
+                    }));
+                    sub.extend(place.map(|p| crate::house::post::words::told(p.at, p.was)).filter(|w| !w.is_empty()));
                     let at = s.records.lines.iter().find(|r| r.tx.as_deref() == Some(h.tx.as_str())).and_then(|r| r.at).map(at_word).unwrap_or_default();
                     let (row, ()) = f.line(ui, None, &head, &sub.join(" \u{b7} "), false, own.is_some(), c(C::Ink), |ui| drop(paint::text(ui, &at, Type::MonoSmall, c(C::Ink2))));
                     if own.is_some() && row.clicked() {
@@ -984,17 +1115,15 @@ impl Win {
         let generation = listed_gen(self.shell.desk.rows_gen, &format!("records{}", all.len()));
         let hit = table::table_with(ui, "contract-records", table::Spec::new(&cols, generation).head(true).empty(t(Key::HomeNone)), all.len(), make).clicked;
         if let Some(i) = hit.filter(|i| all[at(*i)].tx.is_some()) {
-            self.shell.term_sheet(Sheet::Event { of: x.k.clone(), line: at(i) });
+            self.shell.term_sheet(Sheet::Event { of: x.k.clone(), line: Box::new(all[at(i)].clone()) });
         }
         None
     }
 
-    pub(super) fn event_sheet(&mut self, ctx: &egui::Context, of: &Of, line: usize) -> Option<super::card_sheets::Go> {
+    pub(super) fn event_sheet(&mut self, ctx: &egui::Context, of: &Of, r: &miknah_contracts::record::Line) -> Option<super::card_sheets::Go> {
         use super::card_sheets::Go;
-        let Ok(s) = self.stands(of) else { return Some(Go::Close) };
-        let Some(r) = s.records.lines.get(line).cloned() else { return Some(Go::Close) };
         let Some(tx) = r.tx.clone() else { return Some(Go::Close) };
-        let url = miknah_literals::constants::explorer_tx(s.chain, &tx);
+        let url = miknah_literals::constants::explorer_tx(of.chain, &tx);
         let mut link = false;
         let out = sheet::show(ctx, sheet::Spec::new("event", tk::SHEET_W), &mut (), |ui, ()| {
             Self::sheet_head(ui, &event_say(&r.name), "");
@@ -1024,6 +1153,58 @@ impl Win {
     }
 }
 
+fn tab_strip(ui: &mut egui::Ui, labels: &[&str], now: usize, unread: usize, muted: bool) -> Option<usize> {
+    let font = egui::FontId::new(Type::Body.size(), miknah_ui::fonts::strong());
+    let wide = |l: &&str| ui.painter().layout_no_wrap(l.to_string(), font.clone(), egui::Color32::BLACK).size().x + 2.0 + tk::S5;
+    let widths: Vec<f32> = labels.iter().map(wide).collect();
+    let need = widths.iter().sum::<f32>() + if unread > 0 { tk::S6 } else { 0.0 };
+    let strip = |ui: &mut egui::Ui| super::chatcard::tabs_with_unread(ui, "contract-tabs", labels, now, unread, muted);
+    if need <= ui.available_width() + tk::S5 {
+        return strip(ui);
+    }
+    let at = ui.cursor().min;
+    let room = egui::Rect::from_min_max(at, egui::pos2(ui.clip_rect().right(), ui.clip_rect().bottom().max(at.y)));
+    let mut wide = ui.new_child(egui::UiBuilder::new().max_rect(room));
+    let bars = egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
+    let was_id = ui.id().with("contract-tab-was");
+    let seen = room.width().round() as u32;
+    let turned = ui.ctx().data_mut(|d| d.get_temp::<(usize, u32)>(was_id).is_none_or(|w| w != (now, seen)).then(|| d.insert_temp(was_id, (now, seen)))).is_some();
+    let hit = miknah_ui::scroll::nested(&mut wide, egui::ScrollArea::horizontal().id_salt("contract-tab-strip").auto_shrink([false, true]).scroll_bar_visibility(bars), |ui| {
+        ui.set_min_width(need);
+        let from = ui.cursor().min;
+        let hit = strip(ui);
+        if turned {
+            let left = from.x + widths[..now].iter().sum::<f32>();
+            let beside = tk::S6;
+            ui.scroll_to_rect(egui::Rect::from_min_max(egui::pos2(left - beside, from.y), egui::pos2(left + widths[now] + beside, from.y + 1.0)), None);
+        }
+        hit
+    })
+    .inner;
+    ui.allocate_space(egui::vec2(ui.available_width(), (wide.min_rect().height() - ui.spacing().item_spacing.y).max(0.0)));
+    hit
+}
+
+fn of_claims(p: Press) -> bool {
+    matches!(p, Press::File | Press::Respond(_) | Press::Follow(_) | Press::Offer(_) | Press::EndClaim(_) | Press::Settle)
+}
+
+fn ended_claim(x: &Shown<'_>) -> Option<u64> {
+    match x.then? {
+        Then::Executes { claim, .. } | Then::Lapses { claim } | Then::Defaults { claim, .. } => Some(claim),
+        _ => None,
+    }
+}
+
+fn last_late(x: &Shown<'_>) -> Option<u64> {
+    state::last_after_window(&x.s.deal, &x.l).filter(|_| x.me == Party::Serving)
+}
+
+fn file_by(x: &Shown<'_>) -> Option<u64> {
+    let mine = x.l.types.iter().filter(|k| x.l.stopped() && state::may_file_type(&x.l, x.me, k));
+    mine.map(|k| state::filing_ends(&x.l, k)).min()
+}
+
 pub(super) fn what_follows(l: &Live, word: Word, then: Option<Then>) -> String {
     let line = |k: Key| t(k).to_string();
     let over = |k: Key| if l.stopped() { line(k) } else { fill1(Key::KwAndEnds, t(k)) };
@@ -1040,10 +1221,10 @@ pub(super) fn what_follows(l: &Live, word: Word, then: Option<Then>) -> String {
     }
 }
 
-pub(super) fn quote_rows(ui: &mut egui::Ui, f: &mut card::Form, s: &Standing, c: &Coin) {
+pub(super) fn quote_rows(ui: &mut egui::Ui, f: &mut card::Form, s: &Standing, data: &str) {
     let q = &s.deal.quote;
     let _ = f.info(ui, t(Key::CardStandby), card::Show::Text(&fill1(Key::CdStandbyOf, &percent(q.premium_bps))));
-    let _ = f.info(ui, t(Key::OrdersKvLf), card::Show::Text(&fee_formula(&s.deal.settled_quote().unwrap_or_else(|| q.clone()), c)));
+    let _ = f.info(ui, t(Key::OrdersKvLf), card::Show::Text(&fee_formula(&s.deal.settled_quote().unwrap_or_else(|| q.clone()), s.chain, data)));
     let _ = f.info(ui, t(Key::CandsQRuling), card::Show::Text(&lasts(q.ruling_window)));
     let _ = f.info(ui, t(Key::LapseOfferWindowName), card::Show::Text(&lasts(q.offer_window)));
 }
@@ -1121,9 +1302,10 @@ fn fees_tab(ui: &mut egui::Ui, x: &Shown<'_>) {
     });
     card::section(ui, t(Key::AmEach), "", |ui| {
         card::form(ui, |ui, f| {
-            let bps = s.deal.quote.premium_bps;
-            let _ = f.info(ui, t(Key::TpPerPeriod), card::Show::Mono(&dec(&l.head.dues, c)));
-            let _ = f.info(ui, t(Key::CardStandby), card::Show::Mono(&fill2(Key::FeStandbyOf, &dec(&ladder::bps(&l.head.dues, bps), c), &percent(bps))));
+            let (bps, each) = (s.deal.quote.premium_bps, pay::each(&s.deal, l));
+            let _ = f.info(ui, t(Key::TpPerPeriod), card::Show::Mono(&dec(&each.dues, c)));
+            each_then(ui, f, &each, c);
+            let _ = f.info(ui, t(Key::CardStandby), card::Show::Mono(&fill2(Key::FeStandbyOf, &dec(&ladder::bps(&each.dues, bps), c), &percent(bps))));
             let _ = f.info(ui, t(Key::AmLf), card::Show::Mono(&dec(&e.lf, c)));
         });
     });
@@ -1143,6 +1325,7 @@ pub(in crate::window) struct Rungs {
     pub coin: Coin,
     pub text: Option<Vec<u8>>,
     pub hash: String,
+    pub brief: bool,
 }
 
 fn rung_say(g: &miknah_terms::doc::Rung, c: &Coin) -> String {
@@ -1164,7 +1347,7 @@ impl Win {
         let x = &r.kind;
         let title = x.title.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| fill1(Key::TvTypeN, &(r.at + 1).to_string()));
         let side = t(if x.claimant == 0 { Key::IdSeatAuthor } else { Key::IdSeatGrantee });
-        let out = sheet::show(ctx, sheet::Spec::new("ladder", tk::SHEET_WIDE), &mut (), |ui, ()| {
+        let out = sheet::show(ctx, sheet::Spec::new(if r.brief { "type-view" } else { "ladder" }, tk::SHEET_WIDE), &mut (), |ui, ()| {
             Self::sheet_head(ui, &title, &fill2(Key::TvWithin, side, &lasts(x.claim_window)));
             fields::rows(ui, |ui, f| {
                 for (i, g) in x.ladder.iter().enumerate() {
@@ -1186,6 +1369,9 @@ impl Win {
             if let Some(b) = &r.text {
                 card::section(ui, t(Key::TvClassDoc), "", |ui| text_box(ui, "class-doc", &String::from_utf8_lossy(b), 200.0));
             }
+            if r.brief {
+                return;
+            }
             fields::stack(ui, |ui, st| {
                 st.field(ui, t(Key::TvClassHash), None, None, |ui, w| {
                     let copied = card::whole(ui, &r.hash, w);
@@ -1196,6 +1382,7 @@ impl Win {
         if let Some(dir) = path_answer(ctx, egui::Id::new("class-save"), out.foot.0, crate::platform::Pick::Folder) {
             let name = format!("class-{}.md", r.at);
             self.lay_file(&dir, &name, r.text.as_deref().unwrap_or_default());
+            self.lay_mark(&dir, &name);
         }
         (out.foot.1 || out.esc).then_some(Go::Close)
     }
@@ -1212,12 +1399,19 @@ impl Win {
         self.shell.desk.sh.toast(toast);
     }
 
+    fn lay_mark(&mut self, dir: &str, name: &str) {
+        if self.shell.desk.seat() == Seat::Paying {
+            self.shell.mark_received(&std::path::Path::new(dir).join(name));
+        }
+    }
+
     pub(super) fn terms_page(&mut self, ui: &mut egui::Ui, k: &Of, s: &Standing) {
         let document = s.payload.as_ref().map(|p| &p.document);
         let mut asked = false;
         Self::hero_beside(ui, &named_title(Some(&s.title)), &miknah_cli::book::number_of(s.chain, &s.instance), &[], |ui| asked = document.is_some() && key::key(ui, t(Key::TermsExport), Role::Secondary, true).clicked());
         if let (Some(dir), Some(d)) = (path_answer(ui.ctx(), egui::Id::new("contract-terms"), asked, crate::platform::Pick::Folder), document) {
             self.lay_file(&dir, "terms.md", d);
+            self.lay_mark(&dir, "terms.md");
         }
         let seq = s.live.head.seq;
         if seq > 0 {

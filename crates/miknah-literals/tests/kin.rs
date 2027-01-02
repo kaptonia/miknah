@@ -69,15 +69,9 @@ fn a_register_not_given_is_misuse_and_says_nothing() {
 }
 
 #[test]
-fn the_release_check_stops_while_a_first_block_is_open_and_lists_each() {
+fn the_release_check_passes_with_every_first_block_written() {
     let (code, out) = run(&["release".to_string()]);
     let v = json::read(&out).expect("an answer");
-    let open: Vec<String> = v.get("unfilled").and_then(In::as_arr).expect("unfilled").iter().filter_map(|s| s.get("name").and_then(In::as_str).map(str::to_string)).collect();
-    let want: Vec<String> = miknah_literals::constants::unfilled_slots().into_iter().map(|s| s.name).collect();
-    assert_eq!(open, want);
-    if want.is_empty() {
-        assert_eq!(code, Some(0));
-    } else {
-        assert_eq!((code, v.get("token").and_then(In::as_str)), (Some(1), Some("E_CONSTANTS_UNFILLED")), "victim: one given a release that cannot read a chain it offers");
-    }
+    assert_eq!((code, v.get("ok"), v.get("token")), (Some(0), Some(&In::Bool(true)), None), "victim: one given a release that cannot read a chain it offers");
+    assert_eq!(v.get("unfilled").and_then(In::as_arr).map(|a| a.len()), Some(0));
 }

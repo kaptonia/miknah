@@ -6,7 +6,7 @@ use super::*;
 use crate::house::docs::{refused_line, Args};
 use crate::house::papers::{number, rows, text};
 use crate::house::parts::Said;
-use crate::house::term::{coin, Of, SHEET_DRAW, SHEET_NOTICE, SHEET_PAY, SHEET_REGISTER, SHEET_RELEASE};
+use crate::house::term::{coin, Due, Of, SHEET_DRAW, SHEET_DUE, SHEET_NOTICE, SHEET_PAY, SHEET_REGISTER, SHEET_RELEASE};
 use miknah_cli::standing::Standing;
 use miknah_literals::json::In;
 use miknah_term::{end, pay};
@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
 pub(in crate::window) struct Watch {
-    digest: String,
+    pub(super) digest: String,
     now: Option<In>,
     was: Option<In>,
 }
@@ -30,27 +30,27 @@ impl Watch {
         (self.digest, self.now) = (digest, Some(v.clone()));
     }
 
-    fn moved(&self) -> bool {
+    pub(super) fn moved(&self) -> bool {
         self.was.as_ref().is_some_and(|w| text(w, "figuresDigest") != self.digest)
     }
 }
 
-struct Look {
-    watch: Watch,
-    ok: Option<In>,
-    lack: Option<String>,
+pub(super) struct Look {
+    pub(super) watch: Watch,
+    pub(super) ok: Option<In>,
+    pub(super) lack: Option<String>,
 }
 
-type Coin = (String, Option<u8>);
+pub(super) type Coin = (String, Option<u8>);
 
-fn at<'a>(v: &'a In, path: &str) -> Option<&'a str> {
+pub(super) fn at<'a>(v: &'a In, path: &str) -> Option<&'a str> {
     path.split('.').try_fold(v, |v, k| match k.parse::<usize>() {
         Ok(i) => v.as_arr()?.get(i),
         Err(_) => v.get(k),
     })?.as_str()
 }
 
-fn money(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, path: &str, coin: &Coin) {
+pub(super) fn money(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, path: &str, coin: &Coin) {
     let of = |v: Option<&In>| v.and_then(|v| at(v, path)).map(|x| if x == "0" && k == Key::CardStandby { t(Key::Nothing).to_string() } else { amount(x, coin) });
     let Some(now) = of(l.ok.as_ref()) else { return };
     match of(l.watch.was.as_ref()).filter(|was| *was != now) {
@@ -62,7 +62,7 @@ fn money(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, path: &str, co
     }
 }
 
-fn moment(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, name: &str, say: &dyn Fn(u64) -> String) {
+pub(super) fn moment(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, name: &str, say: &dyn Fn(u64) -> String) {
     let Some(v) = &l.ok else { return };
     let now = number(v, name);
     match l.watch.was.as_ref().map(|w| number(w, name)).filter(|w| *w != now) {
@@ -74,7 +74,7 @@ fn moment(ui: &mut egui::Ui, f: &mut card::Form, k: Key, l: &Look, name: &str, s
     }
 }
 
-fn below(ui: &mut egui::Ui, l: &Look, note: &str) {
+pub(super) fn below(ui: &mut egui::Ui, l: &Look, note: &str) {
     ui.add_space(miknah_ui::metrics::CARD_GAP);
     if l.watch.moved() {
         states::banner(ui, states::Banner::Warn, t(Key::TmMoved), |_| ());
@@ -86,14 +86,48 @@ fn below(ui: &mut egui::Ui, l: &Look, note: &str) {
     }
 }
 
-fn fee_row(ui: &mut egui::Ui, f: &mut card::Form, l: &Look) {
-    if let Some(v) = &l.ok {
+pub(super) fn votes(v: &In) -> bool {
+    text(v, "why") == miknah_cli::company::E_PROPOSES
+}
+
+pub(super) fn fee_row(ui: &mut egui::Ui, f: &mut card::Form, l: &Look) {
+    if let Some(v) = l.ok.as_ref().filter(|v| !votes(v)) {
         let (gas, short) = gas_word(v);
         let _ = f.info(ui, t(Key::WlFee), if short { card::Show::Mark(Mark::Warn, &gas) } else { card::Show::Mono(&gas) });
     }
 }
 
-fn waits(l: &Look) -> String {
+fn sum_line(label: String, value: String) -> crate::house::card::Line {
+    crate::house::card::Line { label, value, mono: true, moves: false }
+}
+
+fn figures(ui: &mut egui::Ui, l: &Look, lines: &[crate::house::card::Line]) {
+    if l.ok.is_none() && l.lack.is_none() {
+        states::skeleton_lines(ui, &miknah_ui::house::SKELETON_TWO);
+    }
+    if l.ok.is_some() {
+        fields::rows(ui, |ui, f| {
+            for x in lines {
+                let _ = f.info(ui, &x.label, if x.mono { card::Show::Mono(&x.value) } else { card::Show::Text(&x.value) });
+            }
+            fee_row(ui, f, l);
+        });
+    }
+}
+
+pub(super) fn vault_rows(ui: &mut egui::Ui, f: &mut card::Form, v: &In, need: &str, c: &Coin) -> Option<String> {
+    let of = |k: &str| v.get("vault").map(|x| text(x, k)).unwrap_or_default();
+    let (fund, held, allowed) = (of("address"), of("held"), of("allowed"));
+    let copied = f.info(ui, t(if votes(v) { Key::CoFromWallet } else { Key::DuFromVault }), card::Show::CopyAs(&short(&fund), &fund));
+    let short_of = |x: &str| U256::from_dec(x).zip(U256::from_dec(need)).is_some_and(|(h, n)| h.cmp_u(&n).is_lt());
+    for (k, raw) in [(Key::PlStepBalance, &held), (Key::OsAllowed, &allowed)] {
+        let shown = if miknah_cli::book::unlimited(raw) { t(Key::WlUnlimited).to_string() } else { amount(raw, c) };
+        let _ = f.info(ui, t(k), if k == Key::PlStepBalance && short_of(raw) { card::Show::Mark(Mark::Warn, &shown) } else { card::Show::Mono(&shown) });
+    }
+    copied
+}
+
+pub(super) fn waits(l: &Look) -> String {
     match &l.lack {
         Some(w) => w.clone(),
         None if l.ok.is_none() => t(Key::OfReading).to_string(),
@@ -105,15 +139,16 @@ pub(super) fn approves(v: Option<&In>) -> bool {
     v.is_some_and(|v| !rows(v, "approvals").is_empty())
 }
 
-fn as_link(text: &str) -> String {
-    use miknah_literals::literals::{PREFIX_RELEASE, PREFIX_RELEASE_SCHEME};
-    text.strip_prefix(PREFIX_RELEASE).map_or_else(|| text.to_string(), |rest| format!("{PREFIX_RELEASE_SCHEME}{rest}"))
+pub(super) fn as_link(text: &str) -> String {
+    use miknah_literals::literals::{PREFIX_RELEASE, PREFIX_RELEASE_SCHEME, PREFIX_SETTLE, PREFIX_SETTLE_SCHEME};
+    let forms = [(PREFIX_RELEASE, PREFIX_RELEASE_SCHEME), (PREFIX_SETTLE, PREFIX_SETTLE_SCHEME)];
+    forms.iter().find_map(|(plain, link)| Some(format!("{link}{}", text.strip_prefix(plain)?))).unwrap_or_else(|| text.to_string())
 }
 
 impl Win {
     pub(super) fn term_over(&self) -> Option<Of> {
         match &self.hx.up.card {
-            Some(Card::Pay { of, .. } | Card::Notice { of, .. } | Card::Draw { of, .. } | Card::Release { of, .. } | Card::Register { of, .. }) => Some(of.clone()),
+            Some(Card::Pay { of, .. } | Card::Notice { of, .. } | Card::Due { of, .. } | Card::Release { of, .. } | Card::Register { of, .. } | Card::Respond { of, .. } | Card::Follow { of, .. } | Card::Settle { of, .. } | Card::Accept { of, .. }) => Some(of.clone()),
             _ => None,
         }
     }
@@ -131,8 +166,12 @@ impl Win {
         coin(s, &self.shell.desk.data)
     }
 
-    fn look(&mut self, verb: &'static str, args: &Args, mut watch: Watch, coin: &Coin) -> Look {
-        if !self.card_busy() {
+    pub(super) fn look(&mut self, verb: &'static str, args: &Args, watch: Watch, coin: &Coin) -> Look {
+        self.look_as(verb, args, watch, coin, self.card_busy())
+    }
+
+    pub(super) fn look_as(&mut self, verb: &'static str, args: &Args, mut watch: Watch, coin: &Coin, held: bool) -> Look {
+        if !held {
             self.shell.plan(verb, args);
         }
         let plan = self.shell.planned_for(verb, args).cloned();
@@ -144,11 +183,11 @@ impl Win {
         Look { watch, ok, lack: plan.as_ref().and_then(|p| p.lack(coin, "")) }
     }
 
-    fn term_said(&self) -> Option<Said> {
+    pub(super) fn term_said(&self) -> Option<Said> {
         self.shell.desk.held.said.as_ref().map(|s| Said { detail: refused_line(s), ..s.clone() })
     }
 
-    fn unread_sheet(&mut self, ctx: &egui::Context, id: &'static str, title: &str, why: Option<&str>) -> Option<Go> {
+    pub(super) fn unread_sheet(&mut self, ctx: &egui::Context, id: &'static str, title: &str, why: Option<&str>) -> Option<Go> {
         let out = sheet::show(ctx, sheet::Spec::new(id, tk::SHEET_W), &mut (), |ui, ()| {
             Self::sheet_head(ui, title, "");
             match why {
@@ -176,7 +215,7 @@ impl Win {
         let l = self.look("pay", &args, watch, &c);
         self.hx.up.card = Some(Card::Pay { of: of.clone(), watch: l.watch.clone() });
         let two = approves(l.ok.as_ref());
-        let (word, why) = (t(if two { Key::DuApprovePay } else { Key::ActPay }), waits(&l));
+        let (word, why) = (self.co_word(s.company, t(if two { Key::DuApprovePay } else { Key::ActPay })), waits(&l));
         let ((), go, back) = Self::sheet_go(ctx, SHEET_PAY, tk::SHEET_W, (word, Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
             Self::sheet_head(ui, &fill1(Key::ActPayPeriod, &period), &format!("{} \u{b7} {}", s.title, fill1(Key::DuDueAt, &at_word(next.due))));
             let Some(v) = &l.ok else {
@@ -190,14 +229,7 @@ impl Win {
                 for (k, path) in [(Key::CardDues, "periods.0.dues"), (Key::CardStandby, "periods.0.standby"), (Key::CardTotal, "periods.0.total")] {
                     money(ui, f, k, &l, path, &c);
                 }
-                let of = |k: &str| v.get("vault").map(|x| text(x, k)).unwrap_or_default();
-                let (fund, held, allowed) = (of("address"), of("held"), of("allowed"));
-                let copied = f.info(ui, t(Key::DuFromVault), card::Show::CopyAs(&short(&fund), &fund));
-                let short_of = |x: &str| U256::from_dec(x).zip(U256::from_dec(at(v, "periods.0.total").unwrap_or_default())).is_some_and(|(h, n)| h.cmp_u(&n).is_lt());
-                for (k, raw) in [(Key::PlStepBalance, &held), (Key::OsAllowed, &allowed)] {
-                    let shown = if raw.len() >= 77 { t(Key::WlUnlimited).to_string() } else { amount(raw, &c) };
-                    let _ = f.info(ui, t(k), if k == Key::PlStepBalance && short_of(raw) { card::Show::Mark(Mark::Warn, &shown) } else { card::Show::Mono(&shown) });
-                }
+                let copied = vault_rows(ui, f, v, at(v, "periods.0.total").unwrap_or_default(), &c);
                 fee_row(ui, f, &l);
                 copied
             });
@@ -222,7 +254,7 @@ impl Win {
         let l = self.look("terminate", &args, watch, &c);
         self.hx.up.card = Some(Card::Notice { of: of.clone(), watch: l.watch.clone() });
         let why = waits(&l);
-        let ((), go, back) = Self::sheet_go(ctx, SHEET_NOTICE, tk::SHEET_W, (t(Key::ActTerminate), Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
+        let ((), go, back) = Self::sheet_go(ctx, SHEET_NOTICE, tk::SHEET_W, (self.co_word(s.company, t(Key::ActTerminate)), Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
             Self::sheet_head(ui, t(Key::ActTerminate), &s.title);
             if l.ok.is_none() && l.lack.is_none() {
                 states::skeleton_lines(ui, &miknah_ui::house::SKELETON_TWO);
@@ -247,24 +279,80 @@ impl Win {
         back.then_some(Go::Close)
     }
 
-    pub(super) fn draw_sheet(&mut self, ctx: &egui::Context, of: Of, settle: bool) -> Option<Go> {
-        let title = t(if settle { Key::BoActAdvance } else { Key::ActDraw });
+    pub(super) fn due_sheet(&mut self, ctx: &egui::Context, of: Of, due: Due, watch: Watch) -> Option<Go> {
+        use miknah_standard::state::{Then, Word};
+        let busy = self.card_busy();
+        let title = t(match due {
+            Due::Advance | Due::Claim(_) => Key::BoActAdvance,
+            Due::Redraw => Key::ActDraw,
+            Due::Once(_) => Key::ActClaimOnce,
+            Due::Credit(_) => Key::ActCredit,
+            Due::Sweep(_) => Key::BoActSweep,
+        });
+        let id = if due == Due::Redraw { SHEET_DRAW } else { SHEET_DUE };
         let s = match self.stands(&of) {
             Ok(s) => s,
-            Err(why) => return self.unread_sheet(ctx, SHEET_DRAW, title, why.as_deref()),
+            Err(why) => return self.unread_sheet(ctx, id, title, why.as_deref()),
         };
-        let (word, _, then) = s.word_now(crate::house::deals::party(self.shell.desk.seat()));
-        if !then.is_some_and(miknah_standard::state::Then::ends_it) || settle != (word == miknah_standard::state::Word::AcceptOverdue) {
+        let seat = self.shell.desk.seat();
+        let (word, _, then) = s.word_now(crate::house::deals::party(seat));
+        let turns = matches!(due, Due::Advance | Due::Redraw);
+        let ends = turns && then.is_some_and(|x| x == Then::Void || x.ends_it() && word != Word::RulingOverdue);
+        let voids = turns && matches!(then, Some(Then::Void | Then::LastDrawVoids)) && word != Word::RulingOverdue;
+        if !busy && match due {
+            Due::Redraw => !ends,
+            Due::Advance => !matches!(word, Word::AcceptOverdue | Word::DrawOverdue | Word::RulingOverdue),
+            _ => false,
+        } {
             return Some(Go::Close);
         }
-        let ((), go, back) = Self::sheet_go(ctx, SHEET_DRAW, tk::SHEET_W, (title, Role::Commit, true, ""), false, |ui| {
+        let (c, said, args) = (self.term_coin(&s), self.term_said(), due.args(&of));
+        let l = self.look(due.verb(), &args, watch, &c);
+        self.hx.up.card = Some(Card::Due { of: of.clone(), due: due.clone(), watch: l.watch.clone() });
+        let off = matches!(due, Due::Claim(n) if s.live.claims.get(n as usize).is_some_and(|x| miknah_claims::settle::written_off(&s.deal, &s.live, x).is_some()));
+        let mut lines = l.ok.as_ref().map(|v| crate::house::card::listed(due.verb(), seat, v, (of.chain, &s.deal.offer().token, &s.title), &self.shell.desk.data)).unwrap_or_default();
+        if voids {
+            let back = |who: u64| super::docs::dec(&miknah_standard::ladder::held_of(&s.deal, &s.live, who), &c);
+            lines.extend([(Key::CardServingBack, 0), (Key::CardPayingBack, 1)].map(|(k, who)| sum_line(t(k).to_string(), back(who))));
+        }
+        let (why, follows) = (waits(&l), if turns { self.settling(&of, &s) } else { String::new() });
+        let ((), go, back) = Self::sheet_go(ctx, id, tk::SHEET_W, (self.co_word(s.company, title), Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
             Self::sheet_head(ui, title, &s.title);
-            states::banner(ui, states::Banner::Warn, &super::contracts::what_follows(&s.at_now(), word, then), |_| ());
-            states::note_box(ui, t(Key::DwNoBack));
+            if turns {
+                states::banner(ui, states::Banner::Warn, &follows, |_| ());
+            }
+            figures(ui, &l, &lines);
+            below(ui, &l, &if ends { t(Key::DwNoBack).to_string() } else if off { crate::house::card::warned(due.verb()).unwrap_or_default() } else { String::new() });
+            Self::sheet_said(ui, "due-said", said.as_ref());
         });
-        if go {
-            self.step(if settle { Step::Advance } else { Step::Redraw }, &[("contract", &of.contract), ("chain", &of.chain.to_string())]);
+        let go = go && l.ok.is_some() && !busy;
+        if go && due == Due::Redraw {
+            self.step(Step::Redraw, &[("contract", &of.contract), ("chain", &of.chain.to_string())]);
             self.shell.sheet_done(crate::task::Kind::Deal);
+            return Some(Go::Close);
+        }
+        if go {
+            return Some(Go::Step(due.step(), args));
+        }
+        back.then_some(Go::Close)
+    }
+
+    pub(super) fn take_sheet(&mut self, ctx: &egui::Context, step: Step, args: Args, on: (u64, String, String), watch: Watch) -> Option<Go> {
+        let (busy, from_former) = (self.card_busy() || self.shell.sending(), step == Step::WlFormerMove);
+        let (verb, title) = if from_former { ("wallet-former-move", Key::CardFormerMove) } else { ("sweep", Key::FlowClaim) };
+        let l = self.look_as(verb, &args, watch, &self.coin(on.0, &on.1), busy);
+        self.hx.up.card = Some(Card::Take { step, args: args.clone(), on: on.clone(), watch: l.watch.clone() });
+        let lines = l.ok.as_ref().map(|v| crate::house::card::listed(verb, self.shell.desk.seat(), v, (on.0, &on.1, &on.2), &self.shell.desk.data)).unwrap_or_default();
+        let why = waits(&l);
+        let ((), go, back) = Self::sheet_go(ctx, SHEET_DUE, tk::SHEET_W, (t(title), Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
+            Self::sheet_head(ui, t(title), &on.2);
+            figures(ui, &l, &lines);
+            below(ui, &l, "");
+        });
+        let go = go && l.ok.is_some() && !busy;
+        if go {
+            let given: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            self.step(step, &given);
         }
         (go || back).then_some(Go::Close)
     }
@@ -295,7 +383,7 @@ impl Win {
             (_, true) => (t(Key::ReAccept), t(Key::ReOtherSigned).to_string(), t(Key::ReAcceptGo)),
             _ => (t(Key::ReSign), s.title.clone(), t(Key::ReSign)),
         };
-        let why = waits(&l);
+        let (word, why) = (self.co_word(s.company && !due, word), waits(&l));
         let ((), go, back) = Self::sheet_go(ctx, SHEET_RELEASE, tk::SHEET_W, (word, Role::Commit, why.is_empty() && !busy, &why), busy, |ui| {
             Self::sheet_head(ui, title, &sub);
             if l.ok.is_none() && l.lack.is_none() {
@@ -341,20 +429,7 @@ impl Win {
     }
 
     pub(super) fn release_text(&mut self, ctx: &egui::Context, whole: &str, title: &str) -> Option<Go> {
-        let link = as_link(whole);
-        let whole = link.as_str();
-        let out = sheet::show(ctx, sheet::Spec::new("release-text", tk::SHEET_W), &mut (), |ui, ()| {
-            Self::sheet_head(ui, t(Key::ReOffer), title);
-            let copied = card::whole(ui, whole, ui.available_width());
-            tell_copied(ui.ctx(), copied);
-            ui.add_space(miknah_ui::metrics::CARD_GAP);
-            states::note_box(ui, t(Key::ReByLink));
-        }, |ui, ()| (key::key(ui, t(Key::OrdersCopy), Role::Primary, true).clicked(), foot_leave(ui, t(Key::WizFinish), true)));
-        if out.foot.0 {
-            ctx.copy_text(whole.to_string());
-            tell_copied(ctx, Some(whole.to_string()));
-        }
-        (out.foot.1 || out.esc).then_some(Go::Close)
+        self.link_out(ctx, "release-text", t(Key::ReOffer), title, whole)
     }
 
     pub(super) fn amend_file(&self, title: &str, seq: u64, both: bool) -> String {
@@ -403,20 +478,25 @@ impl Win {
         }
         self.hx.up.card = Some(Card::Register { of: of.clone(), seq, watch: l.watch.clone() });
         let (two, why) = (approves(l.ok.as_ref()), waits(&l));
+        let of_net = [Key::CardServingAdds, Key::CardPayingAdds, Key::CardServingBack, Key::CardPayingBack].map(t);
+        let mut net = l.ok.as_ref().map(|v| crate::house::card::listed("amend-register", self.shell.desk.seat(), v, (of.chain, &s.deal.offer().token, &s.title), &self.shell.desk.data)).unwrap_or_default();
+        net.retain(|x| of_net.contains(&x.label.as_str()));
         let name = self.amend_file(&s.title, seq, true);
-        let live = s.links.iter().any(|x| x.seq == seq && x.envelope.is_some());
         let out = sheet::show(ctx, sheet::Spec::new(SHEET_REGISTER, tk::SHEET_WIDE), &mut (), |ui, ()| {
             Self::sheet_head(ui, &title, &s.title);
             let _ = drop::file_row(ui, "amend-both", &name, "", false, "");
             fields::rows(ui, |ui, f| {
-                if l.watch.moved() {
-                    for (k, path) in [(Key::TpPerPeriod, "dues"), (Key::OrdersKvBond, "deposit"), (Key::AmLf, "lf")] {
-                        money(ui, f, k, &l, path, &c);
-                    }
+                for (k, path) in [(Key::TpPerPeriod, "dues"), (Key::OrdersKvBond, "deposit"), (Key::AmLf, "lf")] {
+                    money(ui, f, k, &l, path, &c);
+                }
+                for x in &net {
+                    let _ = f.info(ui, &x.label, card::Show::Mono(&x.value));
                 }
                 fee_row(ui, f, &l);
             });
-            below(ui, &l, t(Key::AmEither));
+            below(ui, &l, "");
+            ui.add_space(miknah_ui::metrics::CARD_GAP);
+            states::banner(ui, states::Banner::Warn, t(Key::HnRegisterNow), |_| ());
             if two {
                 states::note_box(ui, t(Key::AmTwoTxs));
             }
@@ -424,14 +504,9 @@ impl Win {
         }, |ui, ()| {
             let phase = if busy { Phase::Busy { frac: None } } else { Phase::Idle };
             let go = key::show(ui, key::Key::new(t(Key::ActRegister), Role::Commit).enabled(why.is_empty() && !busy).phase(phase).why(&why)).clicked();
-            let asked = key::key(ui, t(Key::TpSaveFile), Role::Secondary, !busy && live).clicked();
-            (go, path_answer(ui.ctx(), egui::Id::new("amend-both-save"), asked, crate::platform::Pick::Folder), foot_cancel(ui, true))
+            (go, foot_cancel(ui, true))
         });
-        let (go, dir, back) = out.foot;
-        if let Some(dir) = dir {
-            self.amend_save(&of, seq, &dir);
-            return None;
-        }
+        let (go, back) = out.foot;
         if go {
             args.push(("figures-seen", l.watch.digest));
             return Some(Go::Step(Step::AmendRegister, args));

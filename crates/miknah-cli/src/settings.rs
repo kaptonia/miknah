@@ -50,7 +50,7 @@ fn row(r: &TokenRow) -> crate::fault::Rows {
 
 fn token_add(c: &Ctx, f: &Flags) -> R<Out> {
     let chain = token_chain(c)?;
-    let r = tokens::add(&c.data, chain, f.need("--token")?, f.one("--label").unwrap_or_default(), f.one("--decimals"), c.net(chain))?;
+    let r = tokens::add(&c.data, chain, f.need("--token")?, f.one("--label").unwrap_or_default(), f.one("--decimals"), f.one("--anyway").is_some(), c.net(chain))?;
     let mut m = row(&r);
     m.extend([("decimals", r.decimals.map_or(Out::Null, |d| Out::N(u64::from(d)))), ("decimalsSource", s(&r.source))]);
     Ok(ok(m))

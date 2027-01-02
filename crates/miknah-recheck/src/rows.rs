@@ -107,10 +107,16 @@ fn kinds(d: &Deal, tx: &Tx, evs: &[&Moment]) -> Vec<&'static str> {
     out
 }
 
-pub fn rows_of(net: &Net, d: &Deal, moments: &[Moment], more: &[String]) -> R<Vec<Row>> {
+pub fn kinds_of(net: &Net, d: &Deal, tx: &str, moments: &[Moment]) -> R<Vec<&'static str>> {
+    let whole = read::tx(net, tx)?;
+    let evs: Vec<&Moment> = moments.iter().filter(|m| m.tx.eq_ignore_ascii_case(tx)).collect();
+    Ok(kinds(d, &whole, &evs))
+}
+
+pub fn rows_of(net: &Net, d: &Deal, moments: &[Moment]) -> R<Vec<Row>> {
     crate::mark::mark(crate::mark::FEATURE);
     let mut hashes: Vec<String> = Vec::new();
-    for h in more.iter().chain(moments.iter().map(|m| &m.tx)).map(|h| h.to_ascii_lowercase()) {
+    for h in moments.iter().map(|m| m.tx.to_ascii_lowercase()) {
         if !hashes.contains(&h) {
             hashes.push(h);
         }

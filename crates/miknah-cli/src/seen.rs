@@ -12,7 +12,7 @@ pub fn told(f: &Figures) -> (&'static str, Out) {
 }
 
 pub fn agreed(c: &Ctx, f: &Figures, now: impl FnOnce() -> Rows) -> R<()> {
-    let moved = c.flags.sends() && c.flags.one(FLAG).is_some_and(|seen| !f.same(seen));
+    let moved = (c.flags.sends() || crate::company::exporting(c)) && c.flags.one(FLAG).is_some_and(|seen| !f.same(seen));
     if moved {
         let mut m = now();
         m.push(told(f));

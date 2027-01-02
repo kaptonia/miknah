@@ -1,6 +1,18 @@
 use crate::house::i18n::{get, Key, Lang};
 
-const IN_THE_WINDOW: [(&str, Key); 5] = [
+pub const CO_HOLDS: &str = "E_CO_HOLDS";
+pub const CO_UNREAD: &str = "E_CO_SEATS_UNREAD";
+pub const CO_NOT_CURRENT: &str = "E_CO_NOT_CURRENT";
+pub const CO_OTHER: &str = "E_CO_NOT_THIS";
+pub const CO_LATE: &str = "E_CO_LATE";
+
+const IN_THE_WINDOW: [(&str, Key); 11] = [
+    (CO_HOLDS, Key::CoHolds),
+    (CO_UNREAD, Key::CoHolderUnread),
+    (CO_NOT_CURRENT, Key::CoNotCurrent),
+    (CO_OTHER, Key::CoOther),
+    (CO_LATE, Key::CoLate),
+    (miknah_cli::company::E_PROPOSES, Key::CoByCompany),
     ("E_HOME_UNREACHABLE", Key::HereHomeAway),
     ("E_DELETE_UNBACKED", Key::FaultWhatDeleteUnbacked),
     ("E_LINK_IS_CONTRACT", Key::HereContractLink),
@@ -8,7 +20,12 @@ const IN_THE_WINDOW: [(&str, Key); 5] = [
     ("E_TEXT_KIND", Key::HereOtherText),
 ];
 
+pub const NO_FEE: &str = "E_FEE_SHORT";
+
 pub fn what(lang: Lang, name: &str) -> Option<String> {
+    if name == NO_FEE {
+        return Some(crate::house::i18n::filln_in(lang, Key::ErrGateFee, &[miknah_literals::constants::NATIVE_SYMBOL]));
+    }
     let named = miknah_cli::said::headed(name);
     if let Some((_, k)) = IN_THE_WINDOW.iter().find(|(n, _)| *n == named) {
         return Some(get(lang, *k).0);
@@ -17,7 +34,11 @@ pub fn what(lang: Lang, name: &str) -> Option<String> {
 }
 
 pub fn line(lang: Lang, name: &str, detail: &str) -> String {
-    what(lang, name).unwrap_or_else(|| said(lang, name, detail))
+    use miknah_standard::fault::{fee_short_by, fee_short_on};
+    if let (miknah_wallet::purse::E_FLOW_KEY_SHORT, Some(chain), Some(key)) = (name, fee_short_on(detail), fee_short_by(detail)) {
+        return crate::house::i18n::filln_in(lang, Key::FlowKeyShort, &[&crate::house::coin::chain_name_in(lang, chain, None), &miknah_contracts::table::short(key)]);
+    }
+    what(lang, miknah_cli::said::told_as(name, detail)).unwrap_or_else(|| said(lang, name, detail))
 }
 
 pub fn said(lang: Lang, name: &str, detail: &str) -> String {
@@ -47,6 +68,18 @@ pub fn of_answer(lang: Lang, body: &str) -> Option<crate::house::parts::Said> {
     }
     let name = text("downToken").or_else(|| text("token")).unwrap_or_else(|| "E_OUTCOME_LOST".to_string());
     let detail = text("detail").unwrap_or_else(|| body.to_string());
+    use miknah_standard::gate::Gate;
+    let gate = text("gate");
+    let at = |g: Gate| gate.as_deref() == Some(g.word());
+    let name = match () {
+        () if at(Gate::Fee) => NO_FEE.to_string(),
+        () if at(Gate::Holder) && text("kind").as_deref() == Some("holds") => CO_HOLDS.to_string(),
+        () if at(Gate::Holder) => CO_UNREAD.to_string(),
+        () if at(Gate::Current) => CO_NOT_CURRENT.to_string(),
+        () if at(Gate::Company) => CO_OTHER.to_string(),
+        () if at(Gate::Time) => CO_LATE.to_string(),
+        () => name,
+    };
     Some(crate::house::parts::Said::bad(&name, detail))
 }
 
@@ -82,6 +115,11 @@ mod tests {
     #[test]
     fn an_answer_that_refused_gives_its_inner_name() {
         assert_eq!(of_answer(Lang::Zh, r#"{"ok":true}"#), None);
+        let short: miknah_cli::fault::Fault = miknah_standard::fault::Fault::fee_short(10, "0xb1", "0", "5", None).into();
+        assert_eq!(miknah_standard::fault::fee_short_on(&short.detail()), Some(10));
+        assert_eq!(line(Lang::Zh, miknah_wallet::purse::E_FLOW_KEY_SHORT, &short.detail().replace("0xb1", "0x586ebabef8ef3361d7c666470cf39e96fd5a2a09")), "OP Mainnet 上现行钥 0x586e\u{2026}2a09 的 ETH 不够替旧钥付手续费,请先转入少量 ETH");
+        let s = of_answer(Lang::Zh, r#"{"detail":"d","gate":"fee","ok":false,"token":"E_V_PRECHECK"}"#).expect("refused");
+        assert_eq!(line(Lang::Zh, &s.name, &s.detail), "当前钱包缺少 ETH 支付链上手续费,请先转入少量 ETH", "victim: one told only that a check did not pass");
         let s = of_answer(Lang::Zh, r#"{"detail":"d","downToken":"E_NONCE_GAP","ok":false,"token":"E_V_DOWN"}"#).expect("refused");
         assert_eq!((s.name.as_str(), s.detail.as_str()), ("E_NONCE_GAP", "d"));
     }

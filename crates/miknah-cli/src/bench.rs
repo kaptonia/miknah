@@ -64,7 +64,7 @@ fn figures(o: &Opening, todo: &[u64]) -> miknah_term::seen::Figures {
     miknah_term::seen::Figures::of(rows)
 }
 
-fn at_once(run: &Sending<'_>, o: &Opening, first: u64, total: &U256) -> R<Vec<(miknah_chain::send::Deed, U256)>> {
+pub(crate) fn at_once(run: &Sending<'_>, o: &Opening, first: u64, total: &U256) -> R<Vec<(miknah_chain::send::Deed, U256)>> {
     let mut needs = run.needs(&o.contract.deal, &pay::pay(first), run.at()?)?;
     if let [one] = needs.as_mut_slice() {
         one.amount = *total;
@@ -78,27 +78,43 @@ pub fn pay(c: &Ctx, f: &Flags) -> R<Out> {
     let run = Sending::on(c, o.contract.chain)?;
     let mut m = o.triple();
     m.extend([("action", s("pay")), ("fund", s(miknah_standard::consent::fund_now(&o.contract.deal, &o.live, miknah_terms::derive::Party::Paying)))]);
-    if f.on("--units-text") {
-        let d = c.decimals(o.contract.chain, &o.contract.deal.offer().token)?;
-        m.extend([("amountDecimals", Out::N(u64::from(d))), ("amountText", s(miknah_literals::units::units_text(&o.live.head.dues.to_dec(), d, false)))]);
-    }
     let given = f.place("--period")?;
     let asked = match (given, pay::asked(&o.contract.deal, &o.live, given)) {
         (_, got) => got,
     };
     let todo = asked?;
+    if f.on("--units-text") {
+        let (d, one) = (c.decimals(o.contract.chain, &o.contract.deal.offer().token)?, pay::row(&o.contract.deal, &o.live, todo[0]).dues);
+        m.extend([("amountDecimals", Out::N(u64::from(d))), ("amountText", s(miknah_literals::units::units_text(&one.to_dec(), d, false)))]);
+    }
     let mut rows: Vec<Out> = Vec::new();
     if f.on("--all-due") {
         rows.extend(pay::from_the_deposit(&o.contract.deal, &o.live).into_iter().map(|(n, t)| period_row(&o, n, None, Some(&t.into()))));
     }
     let shown = figures(&o, &todo);
+    let company = crate::company::stands_for(&run, &o.contract.deal)?;
+    if company.is_some() && c.flags.sends() && !crate::company::exporting(c) {
+        return Err(crate::company::proposes(None));
+    }
     let total = todo.iter().fold(U256::ZERO, |sum, n| ladder::plus(&sum, &pay::row(&o.contract.deal, &o.live, *n).total));
+    if crate::company::exporting(c) || company.is_some() {
+        rows.extend(todo.iter().map(|n| period_row(&o, *n, None, None)));
+        if crate::company::exporting(c) {
+            crate::seen::agreed(c, &shown, || vec![("periods", Out::A(rows.clone())), ("total", s(total.to_dec()))])?;
+            m.extend(crate::company::paid(&run, &o, &todo)?);
+        } else {
+            m.extend([("sent", Out::B(false)), ("why", s(crate::company::E_PROPOSES)), crate::fees::purse_row(&run, &o.contract.deal, &o.live, miknah_terms::derive::Party::Paying)?]);
+        }
+        m.extend([("periods", Out::A(rows)), ("total", s(total.to_dec())), crate::seen::told(&shown)]);
+        return Ok(ok(m));
+    }
     if !c.flags.sends() {
         let mut first = run.preview(&o.contract.deal, &pay::pay(todo[0]))?;
         if todo.len() > 1 {
-            let approvals = at_once(&run, &o, todo[0], &total)?;
+            let approvals = if run.guarded() { Vec::new() } else { at_once(&run, &o, todo[0], &total)? };
+            let each = if run.guarded() { todo.len() } else { approvals.len() };
             first.retain(|(k, _)| !matches!(*k, "networkFee" | "approvals"));
-            first.push(crate::fees::network(&run, crate::fees::several(&run, &[(miknah_standard::gate::Name::Pay, todo.len())], approvals.len()), run.at()?));
+            first.push(crate::fees::network(&run, crate::fees::several(&run, &[(miknah_standard::gate::Name::Pay, todo.len())], each), each + todo.len(), true, run.at()?));
             if !approvals.is_empty() {
                 first.push(("approvals", Out::A(approvals.iter().map(|(a, _)| crate::send::called(&hex_of(&a.to), &a.data)).collect())));
             }
@@ -110,7 +126,7 @@ pub fn pay(c: &Ctx, f: &Flags) -> R<Out> {
         return Ok(ok(m));
     }
     crate::seen::agreed(c, &shown, || vec![("periods", Out::A(todo.iter().map(|n| period_row(&o, *n, None, None)).collect())), ("total", s(total.to_dec()))])?;
-    if todo.len() > 1 {
+    if todo.len() > 1 && !run.guarded() {
         run.approve(&at_once(&run, &o, todo[0], &total)?, &o.tag(), Then::More)?;
     }
     let mut undone: Vec<(String, Fault)> = Vec::new();
@@ -122,7 +138,7 @@ pub fn pay(c: &Ctx, f: &Flags) -> R<Out> {
             continue;
         }
         let reread = if n > periods::next_payable(&o.contract.deal, &o.live) || !c.sent.borrow().is_empty() {
-            run.at().and_then(|at| book::open_at(c, run.net.clone(), at, &o.contract.instance.clone())).map(|x| o = x)
+            book::open_now(c, run.net.clone(), &o.contract.instance.clone()).map(|x| o = x)
         } else {
             Ok(())
         };
@@ -140,6 +156,11 @@ pub fn pay(c: &Ctx, f: &Flags) -> R<Out> {
         m.extend(one.rows());
     }
     if undone.is_empty() { Ok(ok(m)) } else { Ok(crate::answer::undone(&undone, m)) }
+}
+
+fn drew(run: &Sending<'_>, d: &Deal, one: &One) -> Option<Drew> {
+    let now = || run.at().and_then(|at| Ok(live(&run.net, d, at)?)).ok();
+    seat::drew(&one.seen).or_else(|| one.blind().then(now).flatten().and_then(|l| seat::drew_live(&l)))
 }
 
 pub fn draw(run: &Sending<'_>, d: &Deal, l: &Live) -> R<Rows> {
@@ -161,7 +182,7 @@ fn draw_with(run: &Sending<'_>, d: &Deal, l: &Live, given: Option<seat::Roster>)
     match run.whole(d, &act, &tag, Then::Done)? {
         Told::Landed(one) => {
             let mut m = vec![("sent", Out::B(true))];
-            m.extend(seat::drew(&one.seen).map(|x| match x {
+            m.extend(drew(run, d, &one).map(|x| match x {
                 Drew::Judge(judge) => ("drawn", s(judge)),
                 Drew::Voided => ("voided", Out::B(true)),
                 Drew::NoJudge => ("noJudge", Out::B(true)),
@@ -196,10 +217,15 @@ pub fn keep_drawing(c: &Ctx, chain: u64, instance: &str) -> R<Kept> {
     if !l.status.pending_draw {
         return Ok(Kept::Seated);
     }
-    let Some(auto) = miknah_watch::draw::by_itself(d, l) else { return Ok(Kept::Waits) };
+    let Some(auto) = miknah_watch::draw::by_itself(d, l, c.party, run.net.block_ms()) else { return Ok(Kept::Waits) };
     let after = |net: &miknah_chain::Net| miknah_chain::view::height(net).map_err(Fault::from).and_then(|(b, _)| Ok(live(net, d, b)?));
     match by_itself(&run, d, l, &auto) {
-        Ok(got) => Ok(Kept::Drew(got)),
+        Ok(got) => {
+            if matches!(got, Some(Drew::Judge(_))) {
+                seated(&run, d);
+            }
+            Ok(Kept::Drew(got))
+        }
         Err(_) if after(&run.net).is_ok_and(|now| !now.status.pending_draw || now.status.draw_block != l.status.draw_block) => Ok(Kept::Drew(None)),
         Err(e) => Err(e),
     }
@@ -210,31 +236,50 @@ fn by_itself(run: &Sending<'_>, d: &Deal, l: &Live, a: &Auto) -> R<Option<Drew>>
     let _turn = miknah_watch::send::turn(a.chain(), a.instance()).ok_or_else(|| Fault::down("A1", "E_DRAW_BUSY", "这份合同正在抽签"))?;
     let tag = vec![("contract".to_string(), book::contract_record(a.chain(), a.instance()))];
     match run.whole(d, &act, &tag, Then::Done)? {
-        Told::Landed(one) => Ok(seat::drew(&one.seen)),
+        Told::Landed(one) => Ok(drew(run, d, &one)),
         Told::Out(_) => Ok(None),
         Told::Idle(says) | Told::Quiet(_, says) => Err(Fault::down("A1", "E_DRAW_NONE", says)),
     }
 }
 
+fn seating_sends(run: &Sending<'_>, o: &mut Opening, does: state::Then) -> R<usize> {
+    let by_hand = does == state::Then::Redraw && !o.contract.deal.quote.auto_accept && crate::company::stands_for(run, &o.contract.deal)?.is_none();
+    Ok(usize::from(by_hand && !crate::evidence::dossier_stands(run.c, o).unwrap_or(false)))
+}
+
+fn seated(run: &Sending<'_>, d: &Deal) -> Option<(&'static str, Out)> {
+    let outbox = crate::contracts::delivered(run, &d.instance);
+    crate::post::evidence::seated_anew(run.c, d.chain, &d.instance);
+    outbox.map(|x| ("outbox", x))
+}
+
+fn names_a_judge(m: &Rows) -> bool {
+    m.iter().any(|(k, _)| *k == "drawn")
+}
+
 fn redraw(c: &Ctx, f: &Flags) -> R<Out> {
-    let o = book::asked(c)?;
+    let mut o = book::asked(c)?;
     let run = Sending::on(c, o.contract.chain)?;
-    let (d, l) = (&o.contract.deal, &o.live);
-    if !l.status.pending_draw {
+    if !o.live.status.pending_draw {
         return Err(Fault::down("A1", "E_DRAW_NONE", "当前没有待抽的签"));
     }
+    let does = if state::draw_lapsed(&o.live) { state::Then::Void } else { state::judge_goes(&o.contract.deal, &o.live) };
+    let seating = if c.flags.sends() { 0 } else { seating_sends(&run, &mut o, does)? };
+    let (d, l) = (&o.contract.deal, &o.live);
     let members: Vec<String> = f.many("--member").into_iter().map(|a| a.to_ascii_lowercase()).collect();
     let given = if members.is_empty() { None } else { Some(seat::Roster { members, amanah_hashes: f.many("--amanah").iter().map(|h| b32_of("--amanah", h).map_err(|_| Fault::Arg("--amanah 要是 32 字节的哈希".into()))).collect::<R<Vec<_>>>()? }) };
     let mut m = o.triple();
     m.extend([("action", s("redraw")), ("drawBlock", Out::N(l.status.draw_block)), ("panelSize", Out::N(l.panel.size))]);
     if !c.flags.sends() {
-        let does = if state::draw_lapsed(l) { state::Then::Void } else { state::judge_goes(d, l) };
         m.push(("then", crate::contracts::then_row(does)));
     }
     m.extend(draw_with(&run, d, l, given)?);
     let lost = l.now.block > l.status.draw_block.saturating_add(miknah_standard::state::SEED_BLOCKS);
-    if lost && !c.flags.sends() {
-        crate::fees::also(&run, &mut m, miknah_standard::gate::Name::Redraw);
+    if lost && does != state::Then::Void && !c.flags.sends() {
+        crate::fees::also(&run, &mut m, miknah_standard::gate::Name::Redraw, 1);
+    }
+    if !c.flags.sends() {
+        crate::fees::also(&run, &mut m, miknah_standard::gate::Name::Commit, seating);
     }
     let mut undone = Vec::new();
     if m.iter().any(|(k, _)| *k == "armed") {
@@ -247,8 +292,8 @@ fn redraw(c: &Ctx, f: &Flags) -> R<Out> {
             }
         }
     }
-    if c.flags.sends() && m.iter().any(|(k, _)| *k == "drawn") {
-        m.extend(crate::contracts::delivered(&run, &d.instance)?.map(|x| ("outbox", x)));
+    if names_a_judge(&m) {
+        m.extend(seated(&run, d));
     }
     if c.flags.sends() {
         m.push(("txs", run.txs()));
@@ -262,7 +307,7 @@ fn foretold(c: &Ctx, d: &Deal, l: &Live) -> Option<(&'static str, Out)> {
 }
 
 fn advance(c: &Ctx, f: &Flags) -> R<Out> {
-    let o = book::asked(c)?;
+    let mut o = book::asked(c)?;
     let (d, l) = (&o.contract.deal, &o.live);
     if let Some(t) = named::standing(l).filter(|t| t.name == "E_CONTRACT_ENDED") {
         return Err(t.into());
@@ -287,12 +332,28 @@ fn advance(c: &Ctx, f: &Flags) -> R<Out> {
             });
             m.extend([("claims", Out::A(then.collect())), ("did", s("noJudge"))]);
         }
+        if let Some((act, n)) = seat::follows(d, l, at) {
+            crate::fees::also(&run, &mut m, act, n);
+            let does = state::judge_goes(d, l);
+            crate::fees::also(&run, &mut m, miknah_standard::gate::Name::Commit, seating_sends(&run, &mut o, does)?);
+        }
         return Ok(ok(m));
     };
-    let word = seat::did(&one.seen);
     let mut claims = crate::claims::ends(&one.seen);
     let mut undone = Vec::new();
-    let now = live(&run.net, d, run.at()?)?;
+    let now = match run.at().and_then(|at| Ok(live(&run.net, d, at)?)) {
+        Ok(now) => now,
+        Err(e) => {
+            m.push(("next", s(format!("{}-contract-show --contract {} --chain {}", c.party.name(), d.instance, d.chain))));
+            return Ok(crate::answer::undone(&[("read".to_string(), e)], m));
+        }
+    };
+    let word = match seat::drew_live(&now).filter(|_| one.blind()) {
+        Some(Drew::Voided) => "voided",
+        Some(Drew::NoJudge) => "noJudge",
+        Some(Drew::Armed) => "drawArmed",
+        Some(Drew::Judge(_)) | None => seat::did(&one.seen),
+    };
     if word == "noJudge" {
         for i in seat::left_open(&now) {
             let x = &now.claims[i as usize];
@@ -313,6 +374,9 @@ fn advance(c: &Ctx, f: &Flags) -> R<Out> {
             Ok(r) => m.extend(r.into_iter().filter(|(k, _)| *k != "sent")),
             Err(e) => undone.push(("redraw".to_string(), e)),
         }
+        if names_a_judge(&m) {
+            m.extend(seated(&run, d));
+        }
     }
     m.retain(|(k, _)| *k != "txs");
     m.extend([("claims", Out::A(claims)), ("did", s(word)), ("txs", run.txs())]);
@@ -321,6 +385,20 @@ fn advance(c: &Ctx, f: &Flags) -> R<Out> {
 
 fn swept(seen: &[Seen]) -> Vec<(String, U256)> {
     seat::paid_to(seen)
+}
+
+fn owed_at(c: &Ctx, o: &Opening, run: &Sending<'_>) -> R<Vec<String>> {
+    let (d, l) = (&o.contract.deal, &o.live);
+    let mut whom = end::addresses(d, l, c.party, &[]);
+    if !l.escrow.unpaid.is_zero() {
+        let asked = miknah_standard::chain::Asked { net: &run.net, at: o.at };
+        for k in end::addresses(d, l, c.party, &c.keys_on(o.contract.chain)?) {
+            if !whom.contains(&k) && !asked.owed(d, &k)?.is_zero() {
+                whom.push(k);
+            }
+        }
+    }
+    Ok(whom)
 }
 
 pub const E_SWEEP_REFUSED: &str = "E_SWEEP_REFUSED";
@@ -332,11 +410,11 @@ fn sweep(c: &Ctx, f: &Flags) -> R<Out> {
     let token = f.one("--token").map_or_else(|| d.offer().token.clone(), str::to_ascii_lowercase);
     let whom = match f.one("--who") {
         Some(w) => vec![w.to_ascii_lowercase()],
-        None => end::addresses(d, &o.live, c.party, &run.who),
+        None => owed_at(c, &o, &run)?,
     };
     let asked = miknah_standard::chain::Asked { net: &run.net, at: o.at };
     let overdue = ladder::landing(d, &o.live, false).overdue;
-    let (mut items, mut moved, mut undone, mut owing) = (Vec::new(), false, Vec::new(), U256::ZERO);
+    let (mut items, mut moved, mut undone, mut owing, mut fees) = (Vec::new(), false, Vec::new(), U256::ZERO, Vec::new());
     for who in whom {
         let owed = asked.owed(d, &who)?;
         owing = ladder::plus(&owing, &owed);
@@ -350,6 +428,7 @@ fn sweep(c: &Ctx, f: &Flags) -> R<Out> {
                 m.push(("why", s("E_SWEEP_NOTHING")));
             } else {
                 m.push(("tx", crate::send::called(&act.to(d), &act.data(d)?)));
+                fees.push(crate::fees::priced(&run, d, &act, &checked, o.at).and_then(|x| x.parse::<u128>().ok()));
             }
         } else {
             match run.whole(d, &act, &o.tag(), Then::Done) {
@@ -357,7 +436,7 @@ fn sweep(c: &Ctx, f: &Flags) -> R<Out> {
                     moved = true;
                     let (own, others): (Vec<_>, Vec<_>) = swept(&one.seen).into_iter().partition(|(to, _)| to.eq_ignore_ascii_case(&who));
                     let got = own.iter().fold(U256::ZERO, |a, (_, b)| ladder::plus(&a, b));
-                    m.extend([("sent", Out::B(true)), ("swept", s(got.to_dec())), ("tx", s(one.tx))]);
+                    m.extend([("sent", Out::B(true)), ("swept", if one.blind() { Out::Null } else { s(got.to_dec()) }), ("tx", s(one.tx))]);
                     if !others.is_empty() {
                         m.push(("elsewhere", Out::A(others.into_iter().map(|(to, x)| Out::O(vec![("amount", s(x.to_dec())), ("who", s(to))])).collect())));
                     }
@@ -381,6 +460,10 @@ fn sweep(c: &Ctx, f: &Flags) -> R<Out> {
     m.extend(overdue.map(|x| ("overdue", Out::O(vec![("amount", s(x.amount.to_dec())), ("through", Out::N(x.through + 1))]))));
     if c.flags.sends() {
         m.push(("txs", run.txs()));
+    } else if !fees.is_empty() {
+        let n = fees.len();
+        let most = fees.into_iter().sum::<Option<u128>>().map(|x| x.to_string());
+        m.push(crate::fees::network(&run, most, n, false, o.at));
     }
     if !undone.is_empty() {
         return Ok(crate::answer::undone(&undone, m));

@@ -54,10 +54,10 @@ pub fn of_applied(sh: &crate::shell::Shell, a: &Applied, typed: Typed<'_>) -> Op
         Applied::Endpoints(n) => note(fill1(Key::SaidEndpoints, &n.to_string())),
         Applied::LogAsks(_) => None,
         Applied::RestMode(on) => note(t(if *on { Key::SaidRestOn } else { Key::SaidRestOff }).to_string()),
-        Applied::RestAdded { base } => note(fill1(Key::SaidRestAdded, &miknah_net::sayable(base))),
-        Applied::RestKeyed { base } => note(fill1(Key::SaidRestKeyed, &miknah_net::sayable(base))),
+        Applied::RestAdded { base } => note(fill1(Key::SaidRestAdded, &miknah_chain::deploy::said(base))),
+        Applied::RestKeyed { base } => note(fill1(Key::SaidRestKeyed, &miknah_chain::deploy::said(base))),
         Applied::RestRemoved { .. } => note(t(Key::SaidRestRemoved).to_string()),
-        Applied::LogIndexAdded { url, .. } => note(fill1(Key::SaidLogIndexAdded, &miknah_net::sayable(url))),
+        Applied::LogIndexAdded { url, .. } => note(fill1(Key::SaidLogIndexAdded, &miknah_chain::deploy::said(url))),
         Applied::LogIndexRemoved { .. } => note(t(Key::SaidLogIndexRemoved).to_string()),
         Applied::Spoken(l) => note(fill1(Key::SaidLang, l.label())),
         Applied::Zoned(z) => note(zoned(*z)),
@@ -141,6 +141,10 @@ pub fn cli_expiry_said(expires: Option<u64>, zone: crate::when::Zone) -> String 
 
 pub fn id_name(r: &crate::identity::Row) -> String {
     id_name_of(&r.label, name_order(first_seat(&r.id)).iter().find_map(|s| r.current(*s)))
+}
+
+pub fn address_now(r: &crate::identity::Row, seat: crate::roles::Role) -> Option<crate::key::Address> {
+    r.current(seat).or_else(|| r.current(seat.other()))
 }
 
 pub fn name_order(first: Option<crate::roles::Role>) -> [crate::roles::Role; 2] {

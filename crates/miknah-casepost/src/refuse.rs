@@ -28,6 +28,8 @@ pub const FILE_HASH: &str = "E_MSG_FILE_HASH";
 pub const FILE_NAME: &str = "E_MSG_FILE_NAME";
 pub const PARTIES_SHORT: &str = "E_MSG_PARTIES_SHORT";
 pub const LINE_ALONE: &str = "E_MSG_LINE_ALONE";
+pub const HIDDEN_LINE: &str = "E_MSG_HIDDEN_LINE";
+pub const HIDDEN_NO_JUDGE: &str = "E_MSG_HIDDEN_NO_JUDGE";
 pub const NOT_MEMBER: &str = "E_MSG_NOT_MEMBER";
 pub const RELAY_DOWN: &str = "E_MSG_RELAY_DOWN";
 pub const RELAY_REFUSED: &str = "E_MSG_RELAY_REFUSED";
@@ -37,11 +39,12 @@ pub const URL: &str = "E_MSG_STATION_URL";
 pub const CONFLICT: &str = "E_MSG_CONFLICT";
 pub const TRANSCRIPT: &str = "E_MSG_TRANSCRIPT";
 pub const TRANSCRIPT_SIGNED: &str = "E_MSG_TRANSCRIPT_SIGNED";
+pub const TRANSCRIPT_UNBOUND: &str = "E_MSG_TRANSCRIPT_UNBOUND";
 pub const TRANSCRIPT_CHANGED: &str = "E_MSG_TRANSCRIPT_CHANGED";
 pub const TRANSCRIPT_MEMBER: &str = "E_MSG_TRANSCRIPT_MEMBER";
 pub const ENTROPY: &str = "E_MSG_ENTROPY";
 
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 27] = [
     KEY,
     TOO_LONG,
     TOO_LARGE,
@@ -54,6 +57,8 @@ pub const NAMES: [&str; 24] = [
     FILE_NAME,
     PARTIES_SHORT,
     LINE_ALONE,
+    HIDDEN_LINE,
+    HIDDEN_NO_JUDGE,
     NOT_MEMBER,
     RELAY_DOWN,
     RELAY_REFUSED,
@@ -63,6 +68,7 @@ pub const NAMES: [&str; 24] = [
     CONFLICT,
     TRANSCRIPT,
     TRANSCRIPT_SIGNED,
+    TRANSCRIPT_UNBOUND,
     TRANSCRIPT_CHANGED,
     TRANSCRIPT_MEMBER,
     ENTROPY,

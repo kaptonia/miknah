@@ -1,4 +1,8 @@
-pub use super::unix::{alert, console};
+pub use super::unix::{alert, console, downloads_dir, system_home};
+
+pub fn reveal(path: &str) -> Result<(), String> {
+    super::unix::launch("open", &["-R", path])
+}
 
 pub fn open_url(url: &str) -> Result<(), String> {
     super::unix::launch("open", &[url])

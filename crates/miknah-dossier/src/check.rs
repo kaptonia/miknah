@@ -27,6 +27,7 @@ impl From<Fault> for Stop {
 pub struct Dossier {
     pub index: Index,
     pub chain: Chain,
+    pub envelopes: Vec<Vec<u8>>,
 }
 
 fn named(folder: &Folder, name: &str, key: &str) -> Result<Vec<u8>, Stop> {
@@ -69,7 +70,8 @@ pub fn check(folder: &Folder) -> Result<Dossier, Stop> {
     claims(&ix, terms)?;
     seats(&ix, &chain.pack)?;
     entry_files(&ix, entries)?;
-    Ok(Dossier { index: ix, chain })
+    let envelopes = envelopes.to_vec();
+    Ok(Dossier { index: ix, chain, envelopes })
 }
 
 fn texts(ix: &Index, t: &Terms) -> Result<(), Fault> {

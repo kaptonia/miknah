@@ -15,6 +15,7 @@ pub enum Landed {
     FirstPayout(Result<(), Said>),
     Own(crate::house::action::Action, Vec<(&'static str, String)>, String),
     Funds(String, Vec<crate::house::ours::Fund>),
+    Keys(String, Option<Box<crate::house::keys::Got>>),
     Chain(crate::action::chain::Then, Vec<String>, String),
     Allow(u64, String, String, Option<String>),
     Calls(String, Result<Vec<crate::house::ours::Call>, Said>),
@@ -38,6 +39,17 @@ pub enum Landed {
     Book(Box<crate::house::addrbook::Book>),
     JudgeKey(String, (u64, String), Result<String, &'static str>),
     Leaves(String, crate::house::leaves::Seats),
+    Post(String, Box<crate::house::post::Got>),
+    Wallet(String, Result<std::sync::Arc<crate::house::purse::Wallet>, Said>),
+    Ways(String, Result<std::sync::Arc<crate::house::purse::Ways>, Said>),
+    Quote(String, String, String),
+    Purse(String, crate::house::action::Action, Vec<(&'static str, String)>, String),
+    Proposed(String, crate::house::act::Act, bool, Vec<String>),
+    Company(String, Vec<crate::house::company::Seen>),
+    Leaving(String, u64, Result<(usize, u64), Said>),
+    Exported(String, crate::house::export::Done, String),
+    Others(String, Vec<crate::house::home::Other>),
+    Rang(String, Vec<(String, Option<String>)>),
 }
 
 impl std::fmt::Debug for Landed {
@@ -52,6 +64,7 @@ impl std::fmt::Debug for Landed {
             Landed::FirstPayout(_) => "Landed::first-payout",
             Landed::Own(..) => "Landed::own",
             Landed::Funds(..) => "Landed::funds",
+            Landed::Keys(..) => "Landed::keys",
             Landed::Chain(..) => "Landed::chain",
             Landed::Allow(..) => "Landed::allow",
             Landed::Calls(..) => "Landed::calls",
@@ -75,6 +88,17 @@ impl std::fmt::Debug for Landed {
             Landed::Book(_) => "Landed::book",
             Landed::JudgeKey(..) => "Landed::judge_key",
             Landed::Leaves(..) => "Landed::leaves",
+            Landed::Post(..) => "Landed::post",
+            Landed::Wallet(..) => "Landed::wallet",
+            Landed::Ways(..) => "Landed::ways",
+            Landed::Quote(..) => "Landed::quote",
+            Landed::Purse(..) => "Landed::purse",
+            Landed::Proposed(..) => "Landed::proposed",
+            Landed::Company(..) => "Landed::company",
+            Landed::Leaving(..) => "Landed::leaving",
+            Landed::Exported(..) => "Landed::exported",
+            Landed::Others(..) => "Landed::others",
+            Landed::Rang(..) => "Landed::rang",
         })
     }
 }
@@ -97,6 +121,7 @@ pub(crate) fn land(sh: &mut Shell, got: Landed, stale: bool, fl: Flying) {
         Landed::FirstSeat(seat, got) => crate::house::exec::first::land_seat(sh, seat, got),
         Landed::FirstPayout(got) => crate::house::exec::first::land_payout(sh, got),
         Landed::Own(step, args, body) => crate::house::ours::landed(sh, step, args, &body),
+        Landed::Keys(me, got) => crate::house::keys::landed(sh, &me, got.map(|g| *g)),
         Landed::Funds(me, rows) => {
             if !stale && me.eq_ignore_ascii_case(&sh.desk.addr) {
                 sh.desk.held.funds = Some(rows);
@@ -111,8 +136,23 @@ pub(crate) fn land(sh: &mut Shell, got: Landed, stale: bool, fl: Flying) {
         Landed::Term(me, k, got) => crate::house::term::looked(sh, &me, k, got),
         Landed::Dues(me, got) => crate::house::term::dues_in(sh, &me, got),
         Landed::Contracts(me, got) => crate::house::deals::listed(sh, &me, got),
+        Landed::Others(me, all) => {
+            if crate::house::docs::mine(sh, &me) {
+                sh.home_held().others = all;
+            }
+        }
+        Landed::Rang(me, went) => crate::house::home::rang(sh, &me, went),
         Landed::Drew(me, k, got) => crate::house::deals::drew(sh, &me, k, got),
         Landed::JudgeKey(me, at, got) => crate::house::deals::keyed(sh, &me, at, got),
+        Landed::Wallet(me, got) => crate::house::purse::wallet_landed(sh, &me, got),
+        Landed::Ways(me, got) => crate::house::purse::ways_landed(sh, &me, got),
+        Landed::Quote(me, key, body) => crate::house::purse::quote_landed(sh, &me, key, &body),
+        Landed::Purse(me, step, args, body) => crate::house::purse::landed(sh, &me, step, args, &body),
+        Landed::Proposed(me, act, late, all) => crate::house::company::proposed(sh, &me, &act, late, &all),
+        Landed::Company(me, all) => crate::house::company::seen_in(sh, &me, all),
+        Landed::Leaving(me, chain, got) => crate::house::company::leaving_in(sh, &me, chain, got),
+        Landed::Exported(me, done, body) => crate::house::export::landed(sh, &me, done, &body),
+        Landed::Post(me, got) => crate::house::post::landed(sh, &me, *got),
         Landed::Leaves(id, got) => crate::house::leaves::landed(sh, &id, got),
         Landed::Book(b) => crate::house::addrbook::landed(sh, *b),
         Landed::Doc(me, at, got) => crate::house::docs::read_in(sh, &me, &at, got),

@@ -60,6 +60,10 @@ pub struct Ctx {
     pub notes: RefCell<Vec<String>>,
     pub received: OnceCell<Vec<(String, miknah_link::payload::Payload)>>,
     pub promised: RefCell<Vec<((u64, String, String, Option<String>), miknah_terms::u256::U256)>>,
+    pub strange: RefCell<Vec<(u64, bool)>>,
+    pub stood: RefCell<Vec<(u64, u64)>>,
+    pub papers: RefCell<Vec<miknah_standard::proposal::Original>>,
+    pub stays: RefCell<Option<Net>>,
 }
 
 impl Ctx {
@@ -84,6 +88,10 @@ impl Ctx {
             notes: RefCell::new(Vec::new()),
             received: OnceCell::new(),
             promised: RefCell::new(Vec::new()),
+            strange: RefCell::new(Vec::new()),
+            stood: RefCell::new(Vec::new()),
+            papers: RefCell::new(Vec::new()),
+            stays: RefCell::new(None),
         })
     }
 
@@ -107,6 +115,10 @@ impl Ctx {
             notes: RefCell::new(Vec::new()),
             received: OnceCell::new(),
             promised: RefCell::new(Vec::new()),
+            strange: RefCell::new(Vec::new()),
+            stood: RefCell::new(Vec::new()),
+            papers: RefCell::new(Vec::new()),
+            stays: RefCell::new(None),
         };
         c.given = Some(NetSettings { chains: chain.and_then(k7::network_of).map(|n| ChainSettings { chain: n.chain_id, nodes: n.factory.iter().map(|x| x.to_string()).collect(), indexes: Vec::new(), block_ms: None, floors: None }).into_iter().collect(), proxy: None });
         Ok(c)
@@ -120,6 +132,22 @@ impl Ctx {
 
     fn way(&self) -> R<Option<miknah_chain::transport::Choice>> {
         self.flags.one("--proxy").filter(|_| self.lent).map(|p| Ok(miknah_chain::transport::choice_of(p)?)).transpose()
+    }
+
+    pub fn is_lent(&self) -> bool {
+        self.lent
+    }
+
+    pub fn take_route(&self) -> R<()> {
+        miknah_chain::nodes::host()?;
+        if self.lent {
+            return Ok(());
+        }
+        let mut settings = self.settings()?;
+        if let Some(p) = self.flags.one("--proxy") {
+            settings.proxy = Some(p.to_string());
+        }
+        Ok(miknah_chain::nodes::take_route(&settings)?)
     }
 
     pub fn desk(&self) -> Desk {
@@ -182,12 +210,24 @@ impl Ctx {
             notes: RefCell::new(Vec::new()),
             received: OnceCell::new(),
             promised: RefCell::new(Vec::new()),
+            strange: RefCell::new(Vec::new()),
+            stood: RefCell::new(Vec::new()),
+            papers: RefCell::new(Vec::new()),
+            stays: RefCell::new(None),
         })
     }
 
+    pub fn beside(&self, seat: Seat, key: &str) -> R<Ctx> {
+        let flags = self.flags.with("--address", key);
+        Ok(Ctx { seat, party: crate::seam::party_of(seat), flags, asked_chain: None, ..self.fork()? })
+    }
+
+    pub(crate) fn by_program(&self) -> bool {
+        !self.lent && self.flags.one("--passcode").is_none() && self.machine().is_ok_and(|m| crate::desk::writes_alone(&m))
+    }
+
     pub(crate) fn desktop_holds(&self, e: Fault) -> Fault {
-        let alone = !self.lent && self.flags.one("--passcode").is_none() && self.machine().is_ok_and(|m| crate::desk::writes_alone(&m));
-        if !alone || e.token() != "E_STORE_LOCKED" {
+        if !self.by_program() || e.token() != "E_STORE_LOCKED" {
             return e;
         }
         Fault::down("desk", E_CREDENTIAL_DESKTOP_HOLDS, "桌面正占着这个数据目录,经凭据的命令写不成;请先退出桌面再写,或在桌面上关掉「经凭据操作」后加 --desktop 经桌面写")
@@ -228,7 +268,32 @@ impl Ctx {
         Ok(self.desk().who(self.flags.one("--address")).map(|a| a.to_ascii_lowercase())?)
     }
 
-    pub(crate) fn left_to_the_desktop(&self) -> R<()> {
+    pub fn who_on(&self, chain: u64) -> R<String> {
+        let who = self.who()?;
+        Ok(miknah_vault::accounts::office_on(&self.data, &who, chain)?.to_ascii_lowercase())
+    }
+
+    pub fn identity(&self) -> R<miknah_store::settings::Identity> {
+        self.session()?;
+        crate::company::identity_of(&self.data, &self.who()?)
+    }
+
+    pub fn company_at(&self, chain: u64) -> R<Option<String>> {
+        if let Some(a) = self.flags.one(crate::company::COMPANY).filter(|_| crate::company::exporting(self)) {
+            return Ok(Some(a.to_ascii_lowercase()));
+        }
+        let t = self.identity()?;
+        Ok(t.company_at(chain).filter(|_| t.company_on()).map(str::to_ascii_lowercase))
+    }
+
+    pub fn party_on(&self, chain: u64) -> R<String> {
+        match self.company_at(chain)? {
+            Some(a) => Ok(a),
+            None => self.who_on(chain),
+        }
+    }
+
+    pub fn left_to_the_desktop(&self) -> R<()> {
         if self.lent {
             return Ok(());
         }
@@ -240,38 +305,51 @@ impl Ctx {
         }
     }
 
-    pub fn agrees(&self, digest: &[u8; 32]) -> R<String> {
+    pub fn agrees(&self, chain: u64, digest: &[u8; 32]) -> R<String> {
         crate::stop::signs()?;
-        Ok(self.signer(Purpose::Agree)?.agree(digest)?)
+        Ok(self.signer(chain, Purpose::Agree)?.agree(digest)?)
     }
 
-    pub fn rehearses(&self, digest: &[u8; 32]) -> R<String> {
+    pub fn rehearses(&self, chain: u64, digest: &[u8; 32]) -> R<String> {
         crate::stop::may()?;
-        Ok(self.signer(Purpose::Agree)?.agree(digest)?)
+        Ok(self.signer(chain, Purpose::Agree)?.agree(digest)?)
     }
 
-    pub fn signer(&self, purpose: Purpose) -> R<Signer> {
+    pub fn signer(&self, chain: u64, purpose: Purpose) -> R<Signer> {
         self.left_to_the_desktop()?;
-        self.signer_here(purpose)
+        self.signer_here(chain, purpose)
     }
 
-    pub(crate) fn signer_here(&self, purpose: Purpose) -> R<Signer> {
-        Ok(Signer::of(self.session()?, self.seat, &self.who()?, purpose)?)
+    pub(crate) fn signer_here(&self, chain: u64, purpose: Purpose) -> R<Signer> {
+        Ok(Signer::on(self.session()?, self.seat, &self.who_on(chain)?, purpose, chain)?)
     }
 
     pub fn ways(&self) -> R<Ways> {
+        self.ways_of(self.who()?)
+    }
+
+    pub fn ways_on(&self, chain: u64) -> R<Ways> {
+        let mut w = self.ways_of(self.who_on(chain)?)?;
+        if let Some(co) = self.company_at(chain)? {
+            let of = |at: String| ways::Place { at, kept: String::new(), own: false };
+            w.fund = of(miknah_standard::company::wallet_of(&co));
+            w.payout = w.payout.map(|_| of(miknah_standard::company::ledger_of(&co)));
+        }
+        Ok(w)
+    }
+
+    fn ways_of(&self, who: String) -> R<Ways> {
         self.session()?;
-        let who = self.who()?;
         let kept = ways::read(&self.data, self.seat, &who)?;
         Ok(kept)
     }
 
-    pub fn fund(&self) -> R<String> {
-        self.ways()?.fund.set().map(str::to_string).ok_or_else(|| Fault::named(E_FUND_UNSET, format!("请先用 {}-fund-set 设置金库", self.seat.word())))
+    pub fn fund(&self, chain: u64) -> R<String> {
+        self.ways_on(chain)?.fund.set().map(str::to_string).ok_or_else(|| Fault::named(E_FUND_UNSET, format!("请先用 {}-fund-set 设置金库", self.seat.word())))
     }
 
-    pub fn payout(&self) -> R<String> {
-        let w = self.ways()?;
+    pub fn payout(&self, chain: u64) -> R<String> {
+        let w = self.ways_on(chain)?;
         w.payout.as_ref().and_then(|p| p.set()).map(str::to_string).ok_or_else(|| Fault::named(E_PAYOUT_UNSET, "请先用 serving-payout-set 设置收款地址"))
     }
 
@@ -284,11 +362,26 @@ impl Ctx {
         Ok(keys.into_iter().map(|k| k.to_ascii_lowercase()).collect())
     }
 
+    pub fn keys_on(&self, chain: u64) -> R<Vec<String>> {
+        let mut keys = self.keys()?;
+        let given = self.company_at(chain)?;
+        for k in given.into_iter().chain(self.identity()?.seen(&self.who()?, chain)) {
+            if !keys.iter().any(|x| x.eq_ignore_ascii_case(&k)) {
+                keys.push(k.to_ascii_lowercase());
+            }
+        }
+        Ok(keys)
+    }
+
     fn settings(&self) -> R<NetSettings> {
         if let Some(g) = &self.given {
             return Ok(g.clone());
         }
         Ok(store::nets(&self.data, &self.who()?)?)
+    }
+
+    pub fn set_on(&self, chain: u64) -> R<Option<ChainSettings>> {
+        Ok(self.settings()?.chains.into_iter().find(|c| c.chain == chain))
     }
 
     pub fn home_chains(&self) -> R<Vec<u64>> {
@@ -315,7 +408,14 @@ impl Ctx {
         Ok(Some((nodes.filter(|n| !n.is_empty()).ok_or_else(|| Fault::Arg("节点表的 endpoints 要是一列地址".into()))?, Source::File)))
     }
 
+    pub fn stay_on(&self, net: &Net) {
+        *self.stays.borrow_mut() = Some(net.clone());
+    }
+
     pub fn net(&self, chain: u64) -> R<Net> {
+        if let Some(net) = self.stays.borrow().as_ref().filter(|n| n.chain() == chain) {
+            return Ok(net.clone());
+        }
         let mut settings = self.settings()?;
         let typed = self.typed_nodes()?;
         let indexes = self.flags.many("--log-index");
@@ -394,7 +494,7 @@ impl Ctx {
             let rows = present(store::read_floors(&self.data, &self.who()?))?.unwrap_or_default().rows;
             (Some(Arc::new(miknah_send::checked::Logs(miknah_send::checked::Sealed(machine.clone())))), rows.into_iter().map(|r| Floor { chain: r.chain, block: r.block, at: r.at }).collect())
         };
-        let home = Home::new(machine, keeper, floors).by(self.way()?);
+        let home = Home::new(machine, keeper, floors).reading(&self.settings()?).by(self.way()?);
         Ok(self.chain_home.get_or_init(|| home))
     }
 
@@ -416,7 +516,7 @@ impl Ctx {
 
     pub fn decimals(&self, chain: u64, token: &str) -> R<u8> {
         let rows = miknah_vault::tokens::list(&self.data);
-        if let Some(d) = miknah_vault::tokens::decimals_of(&rows, chain, token, None) {
+        if let Some(d) = miknah_vault::tokens::decimals_of(&rows, chain, token, None).or_else(|| crate::book::learned(chain, token)) {
             return Ok(d);
         }
         let net = self.net(chain)?;
@@ -426,6 +526,7 @@ impl Ctx {
         u8::from_str_radix(digits.get(digits.len().saturating_sub(2)..).unwrap_or_default(), 16)
             .ok()
             .filter(|d| *d <= 77 && digits.len() == 64 && digits[..62].bytes().all(|b| b == b'0'))
+            .inspect(|d| crate::book::learn(chain, token, *d))
             .ok_or_else(|| Fault::named("E_TOKEN_DECIMALS", format!("读不出 {token} 的小数位数,请用 --amount 给最小单位")))
     }
 }

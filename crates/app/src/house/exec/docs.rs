@@ -3,7 +3,7 @@ use crate::house::action::Action as Step;
 use crate::house::docs::{At, Batch, SHEET_ACTIVATE, SHEET_COMMIT, SHEET_RECEIPT, SHEET_SIGN};
 use crate::shell::Shell;
 
-fn all(a: &Act, names: &[&'static str]) -> Vec<(&'static str, String)> {
+pub(super) fn all(a: &Act, names: &[&'static str]) -> Vec<(&'static str, String)> {
     a.args.iter().filter_map(|(k, v)| names.iter().find(|n| *n == k).map(|n| (*n, v.clone()))).collect()
 }
 
@@ -78,18 +78,20 @@ fn cand(sh: &mut Shell, a: &Act) -> Said {
         }
         held.push(who.clone());
     }
-    let h = sh.docs();
-    h.asked.clear();
-    h.fees.clear();
+    sh.plan_again();
+    sh.docs().fees.clear();
     Ok(who)
 }
 
 fn terms(sh: &mut Shell, a: &Act) -> Said {
     let out = a.arg("out")?;
-    let d = sh.docs().doc.as_ref().map(|d| d.payload.document.clone()).ok_or_else(|| "没有开着的文书".to_string())?;
+    let (d, came) = sh.docs().doc.as_ref().map(|d| (d.payload.document.clone(), !matches!(d.at, At::Sent(_)))).ok_or_else(|| "没有开着的文书".to_string())?;
     let at = std::path::Path::new(&out).join("terms.md");
     match miknah_file::documents::lay(&at, &d) {
         Ok(()) => {
+            if came {
+                sh.mark_received(&at);
+            }
             crate::house::docs::note(sh, crate::house::i18n::t(crate::house::i18n::Key::OfTermsSaved), at.display().to_string());
             Ok(at.display().to_string())
         }

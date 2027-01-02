@@ -214,7 +214,7 @@ fn asked(w: &World, verb: &[&str]) -> R<Option<Members>> {
         ["send", role, to, data] => sends(w, role, to, bytes_of("数据", data)?)?,
         ["discover", party, key] => {
             let party = if *party == "serving" { Party::Serving } else { Party::Paying };
-            found(&scan::discover(&w.home, &w.nets, party, &[key.to_string()], &[]))
+            found(&scan::discover(&w.nets, party, &[key.to_string()], &[]))
         }
         ["rebuild", instance, block] => {
             let (o, at) = opened(net, instance, block)?;
@@ -229,11 +229,11 @@ fn asked(w: &World, verb: &[&str]) -> R<Option<Members>> {
             vec![("fee", text(deal.offer().fee.to_dec()))]
         }
         ["consents", key, to] => {
-            let seen = watch(&w.home, net, &[key.to_string()], &Consents::default(), &[], net.standard_from(), number(to)?)?;
+            let seen = watch(net, &[key.to_string()], &Consents::default(), &[], net.standard_from(), number(to)?)?;
             let word = match seen.verdict {
                 Verdict::Strange => "strange",
                 Verdict::Clear => "clear",
-                Verdict::Unsettled { .. } => "unsettled",
+                Verdict::Unread => "unread",
             };
             vec![("verdict", text(word)), ("rows", Out::N(seen.rows.len() as u64))]
         }

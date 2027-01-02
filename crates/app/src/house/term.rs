@@ -25,15 +25,26 @@ use crate::task::Kind;
 pub const SHEET_PAY: &str = "pay";
 pub const SHEET_NOTICE: &str = "terminate";
 pub const SHEET_DRAW: &str = "draw";
+pub const SHEET_DUE: &str = "due";
 pub const SHEET_RELEASE: &str = "release";
 pub const SHEET_REGISTER: &str = "amend-register";
+pub const SHEET_RESPOND: &str = "respond";
+pub const SHEET_FOLLOW: &str = "follow";
+pub const SHEET_SETTLE: &str = "settle";
+pub const SHEET_ACCEPT: &str = "settle-view";
 
 pub const E_MOVED: &str = miknah_term::seen::E_MOVED;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Of {
     pub chain: u64,
     pub contract: String,
+}
+
+impl Default for Of {
+    fn default() -> Of {
+        Of::new(0, "")
+    }
 }
 
 impl Of {
@@ -61,22 +72,26 @@ pub enum Tab {
     Overview,
     Periods,
     Amendments,
+    Claims,
     Judge,
     Records,
     Fees,
+    Messages,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [Tab::Overview, Tab::Periods, Tab::Amendments, Tab::Judge, Tab::Records, Tab::Fees];
+    pub const ALL: [Tab; 8] = [Tab::Overview, Tab::Periods, Tab::Amendments, Tab::Claims, Tab::Judge, Tab::Records, Tab::Fees, Tab::Messages];
 
     pub const fn word(self) -> &'static str {
         match self {
             Tab::Overview => "overview",
             Tab::Periods => "periods",
             Tab::Amendments => "amendments",
+            Tab::Claims => "claims",
             Tab::Judge => "judge",
             Tab::Records => "records",
             Tab::Fees => "fees",
+            Tab::Messages => "messages",
         }
     }
 
@@ -93,12 +108,45 @@ pub enum At {
     Period(Of, u64),
     Amend(Of, u64),
     Draft(Of),
+    File(Of),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Proof {
+    pub dossier: Option<bool>,
+    pub files: Vec<String>,
+}
+
+impl Proof {
+    pub fn with(&self, due: bool) -> bool {
+        self.dossier.unwrap_or(due)
+    }
+
+    pub fn args(&self, due: bool) -> Args {
+        let mut out: Args = self.with(due).then(|| ("dossier", "true".to_string())).into_iter().collect();
+        out.extend(self.files.iter().map(|f| ("file", f.clone())));
+        out
+    }
+
+    pub fn take(&mut self, more: impl IntoIterator<Item = String>) {
+        for p in more {
+            if !self.files.contains(&p) {
+                self.files.push(p);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Filing {
+    pub picks: Vec<miknah_claims::file::Pick>,
+    pub proof: Proof,
 }
 
 impl At {
     pub fn of(&self) -> &Of {
         match self {
-            At::Contract(k) | At::Bench(k) | At::Terms(k) | At::Period(k, _) | At::Amend(k, _) | At::Draft(k) => k,
+            At::Contract(k) | At::Bench(k) | At::Terms(k) | At::Period(k, _) | At::Amend(k, _) | At::Draft(k) | At::File(k) => k,
         }
     }
 
@@ -110,13 +158,14 @@ impl At {
             At::Period(..) => "period",
             At::Amend(..) => "amend",
             At::Draft(_) => "amend-new",
+            At::File(_) => "file",
         }
     }
 
     pub fn id(&self) -> String {
         match self {
             At::Period(k, n) | At::Amend(k, n) => format!("{}:{n}", k.word()),
-            At::Contract(k) | At::Bench(k) | At::Terms(k) | At::Draft(k) => k.word(),
+            At::Contract(k) | At::Bench(k) | At::Terms(k) | At::Draft(k) | At::File(k) => k.word(),
         }
     }
 
@@ -129,8 +178,55 @@ impl At {
             "period" => numbered().map(|(k, n)| At::Period(k, n))?,
             "amend" => numbered().map(|(k, n)| At::Amend(k, n))?,
             "amend-new" => At::Draft(Of::read(id)?),
+            "file" => At::File(Of::read(id)?),
             _ => return None,
         })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Due {
+    Advance,
+    Redraw,
+    Claim(u64),
+    Once(u64),
+    Credit(u64),
+    Sweep(String),
+}
+
+impl Due {
+    pub const fn verb(&self) -> &'static str {
+        match self {
+            Due::Advance => "advance",
+            Due::Redraw => "redraw",
+            Due::Claim(_) => "claim-advance",
+            Due::Once(_) => "contract-claim-once",
+            Due::Credit(_) => "contract-credit",
+            Due::Sweep(_) => "sweep",
+        }
+    }
+
+    pub const fn step(&self) -> Step {
+        match self {
+            Due::Advance => Step::Advance,
+            Due::Redraw => Step::Redraw,
+            Due::Claim(_) => Step::ClaimAdvance,
+            Due::Once(_) => Step::ClaimOnce,
+            Due::Credit(_) => Step::Credit,
+            Due::Sweep(_) => Step::Sweep,
+        }
+    }
+
+    pub fn args(&self, of: &Of) -> Args {
+        let mut args = of.args();
+        args.extend(match self {
+            Due::Advance | Due::Redraw => None,
+            Due::Claim(n) => Some(("claim", (n + 1).to_string())),
+            Due::Once(n) => Some(("index", (n + 1).to_string())),
+            Due::Credit(n) => Some(("period", (n + 1).to_string())),
+            Due::Sweep(who) => Some(("who", who.clone())),
+        });
+        args
     }
 }
 
@@ -138,12 +234,18 @@ impl At {
 pub enum Sheet {
     Pay(Of),
     Notice(Of),
-    Draw { of: Of, settle: bool },
+    Due { of: Of, due: Due },
     Release { of: Of, theirs: Option<String> },
     ReleaseText { text: String, title: String },
     AmendSigned { of: Of, seq: u64, title: String },
     Register { of: Of, seq: u64 },
-    Event { of: Of, line: usize },
+    Event { of: Of, line: Box<miknah_contracts::record::Line> },
+    Respond { of: Of, claim: u64 },
+    Follow { of: Of, claim: u64 },
+    Settle { of: Of, claim: u64 },
+    SettleText { text: String, title: String },
+    Accept { of: Of, text: String },
+    Type { of: Of, at: usize },
 }
 
 #[derive(Clone)]
@@ -161,9 +263,11 @@ pub struct Held {
     pub acted: Vec<(Of, u64)>,
     pub seg: usize,
     pub form: Option<(Of, Change, Change)>,
+    pub file: Option<(Of, Filing)>,
     pub sheet: Option<Sheet>,
     pub over: Option<Of>,
     pub wish: Option<Of>,
+    pub settled_in: Option<String>,
     pub party: Party,
 }
 
@@ -183,7 +287,7 @@ impl Default for Held {
 
 impl Held {
     pub fn new() -> Held {
-        Held { me: String::new(), page: None, at: Vec::new(), tab: Tab::Overview, bench_tab: 0, looks: Vec::new(), again: Default::default(), dues: None, dues_owed: false, dues_drawn: None, acted: Vec::new(), seg: 0, form: None, sheet: None, over: None, wish: None, party: Party::Paying }
+        Held { me: String::new(), page: None, at: Vec::new(), tab: Tab::Overview, bench_tab: 0, looks: Vec::new(), again: Default::default(), dues: None, dues_owed: false, dues_drawn: None, acted: Vec::new(), seg: 0, form: None, file: None, sheet: None, over: None, wish: None, settled_in: None, party: Party::Paying }
     }
 
     pub fn since(&self, x: &miknah_cli::standing::Due) -> bool {
@@ -249,7 +353,7 @@ impl Held {
                 At::Contract(_) | At::Bench(_) | At::Terms(_) => Some(x.word_now(self.party).0.word()),
                 At::Period(_, n) => period(&x, *n).map(|(p, _)| p.word.word()),
                 At::Amend(_, seq) => x.links.iter().find(|l| l.seq == *seq).map(|l| l.stage.word()),
-                At::Draft(_) => Some("draft"),
+                At::Draft(_) | At::File(_) => Some("draft"),
             });
             m.push(("term", Out::O(vec![("form", s(at.word())), ("id", s(&at.id())), ("state", word.map_or(Out::Null, s))])));
         }
@@ -310,6 +414,9 @@ impl Shell {
         if !matches!((&h.form, &at), (Some((x, ..)), At::Draft(y)) if x == y) {
             h.form = None;
         }
+        if !matches!((&h.file, &at), (Some((x, _)), At::File(y)) if x == y) {
+            h.file = None;
+        }
         if h.page != page || h.at.first().is_some_and(|a| *a.of() != k) {
             h.at.clear();
         }
@@ -333,13 +440,14 @@ impl Shell {
             h.at.clear();
         }
         h.form = None;
+        h.file = None;
     }
 
     pub(crate) fn term_sheet(&mut self, s: Sheet) {
         let k = match &s {
-            Sheet::Pay(k) | Sheet::Notice(k) | Sheet::Draw { of: k, .. } | Sheet::Release { of: k, .. } | Sheet::AmendSigned { of: k, .. } | Sheet::Register { of: k, .. } => Some(k.clone()),
-            Sheet::Event { .. } => None,
-            Sheet::ReleaseText { .. } => None,
+            Sheet::Pay(k) | Sheet::Notice(k) | Sheet::Due { of: k, .. } | Sheet::Release { of: k, .. } | Sheet::AmendSigned { of: k, .. } | Sheet::Register { of: k, .. } | Sheet::Respond { of: k, .. } | Sheet::Follow { of: k, .. } | Sheet::Settle { of: k, .. } | Sheet::Accept { of: k, .. } => Some(k.clone()),
+            Sheet::Event { .. } | Sheet::Type { .. } => None,
+            Sheet::ReleaseText { .. } | Sheet::SettleText { .. } => None,
         };
         self.plan_forget();
         self.term().sheet = Some(s);
@@ -359,12 +467,17 @@ impl Shell {
         let h = self.term();
         let shown = h.at.last().map(|a| a.of().clone());
         let over = h.over.clone();
-        if over.is_some() {
-            self.plan_again();
-        }
+        self.plan_again();
         if let Some(k) = over.or(also).or(shown) {
             self.term_look(&k);
         }
+    }
+
+    fn amend_propose(&mut self, a: &Act, k: &Of, draft: miknah_cli::door::Request) -> crate::house::act::Said {
+        let seq = self.desk.held.term.stands(k).map(|s| s.live.head.seq + 1).ok_or_else(|| t(Key::AmNoContract))?;
+        let mut args = k.args();
+        args.push(("seq", seq.to_string()));
+        self.propose_after(Some(draft), crate::house::company::Wait { act: a.clone(), verb: "amend-sign".into(), all: vec![args], sheet: None, chain: Some(k.chain) }, false)
     }
 
     pub(crate) fn amend_make(&mut self, a: &Act, k: &Of, cells: Vec<String>) -> crate::house::act::Said {
@@ -375,6 +488,9 @@ impl Shell {
         let mut args = k.args();
         args.extend(cells.into_iter().map(|c| ("set", c)));
         let draft = self.asks("amend-draft", &args);
+        if self.acts_for(Some(k.chain)) && self.desk.held.term.stands(k).is_some_and(|s| s.company) {
+            return self.amend_propose(a, k, draft);
+        }
         let sign: Vec<(u64, miknah_cli::door::Request)> = self.desk.held.term.stands(k).map(|s| s.live.head.seq + 1).into_iter().map(|seq| (seq, seq)).map(|(seq, n)| {
             let mut args = k.args();
             args.extend([("seq", n.to_string()), ("send", "true".to_string())]);
@@ -438,7 +554,7 @@ pub(crate) fn dues_in(sh: &mut Shell, me: &str, got: Result<Arc<Dues>, Said>) {
 }
 
 pub fn is_term(s: Step) -> bool {
-    matches!(s, Step::Pay | Step::Credit | Step::ClaimOnce | Step::AmendMake | Step::AmendSign | Step::AmendSave | Step::AmendRegister | Step::Terminate | Step::ReleaseSign | Step::Release | Step::Sweep | Step::Advance | Step::Redraw)
+    matches!(s, Step::Pay | Step::Credit | Step::ClaimOnce | Step::AmendMake | Step::AmendSign | Step::AmendSave | Step::AmendRegister | Step::ClaimFile | Step::ClaimPay | Step::ClaimContest | Step::ClaimFollow | Step::ClaimAdvance | Step::SettleSign | Step::SettleTake | Step::Terminate | Step::ReleaseSign | Step::Release | Step::Sweep | Step::Advance | Step::Redraw)
 }
 
 pub fn replaced_word(lead: Key, seq: u64, signed: [bool; 2], me: Party) -> Option<String> {
@@ -459,8 +575,7 @@ pub fn replaced_in(v: &In, me: Party) -> Option<String> {
 
 fn figure(raw: &str, s: Option<&Standing>, data: &str) -> String {
     let coin = s.map(|s| coin(s, data)).unwrap_or_default();
-    let words = if crate::lang::lang() == crate::lang::Lang::En { &miknah_vault::tokens::EN } else { &miknah_vault::tokens::ZH };
-    miknah_literals::units::amount(raw, coin.1, &coin.0, miknah_literals::units::Form::Full, words)
+    crate::house::coin::amount(raw, coin.1, &coin.0)
 }
 
 pub(crate) fn dealt(sh: &mut Shell, a: &Act, body: &str) {
@@ -477,7 +592,11 @@ pub(crate) fn dealt(sh: &mut Shell, a: &Act, body: &str) {
             return;
         }
         sh.plan_again();
-        if matches!(a.step, Step::Pay | Step::Terminate | Step::Release | Step::ReleaseSign | Step::AmendRegister) {
+        if claimed_and_not_proved(a, body) {
+            claims_shown(sh, &k);
+            sh.desk.held.done += 1;
+            sh.desk.sh.toast(Toast { head: t(Key::SuPartly), next: crate::house::docs::refused_line(&s), ..Toast::refused(&s) });
+        } else if matches!(a.step, Step::Pay | Step::ClaimPay | Step::ClaimContest | Step::ClaimFollow | Step::SettleSign | Step::SettleTake | Step::Terminate | Step::Release | Step::ReleaseSign | Step::AmendRegister) {
             if s.name != E_MOVED {
                 sh.desk.held.said = Some(s);
             }
@@ -492,6 +611,36 @@ pub(crate) fn dealt(sh: &mut Shell, a: &Act, body: &str) {
     let v = read(body.as_bytes()).unwrap_or(In::Null);
     done(sh, a, &k, &v);
     sh.term_turn(Some(k));
+}
+
+fn claimed_and_not_proved(a: &Act, body: &str) -> bool {
+    let on_chain = |v: In| (v.get("claim").is_some() || v.get("claims").is_some()) && rows(&v, "txs").iter().any(|x| matches!(text(x, "what").as_str(), "fileClaim" | "contest" | "followUp"));
+    matches!(a.step, Step::ClaimFile | Step::ClaimContest | Step::ClaimFollow) && read(body.as_bytes()).is_ok_and(on_chain)
+}
+
+pub(crate) fn claims_shown(sh: &mut Shell, k: &Of) {
+    let h = sh.term();
+    if matches!(h.at.last(), Some(At::File(x)) if x == k) {
+        h.at.pop();
+        h.file = None;
+    }
+    h.tab = Tab::Claims;
+}
+
+pub fn outcome_word(n: u64) -> Key {
+    match n {
+        1 => Key::OutcomePaid,
+        2 => Key::OutcomeExecuted,
+        3 => Key::OrdersWordRuled,
+        4 => Key::OrdersWordSettled,
+        5 => Key::OutcomeLapsed,
+        _ => Key::OutcomeNoJudge,
+    }
+}
+
+fn outcome_of(v: &In) -> Option<Key> {
+    let word = text(v, "outcome");
+    (1..=6).find(|n| miknah_cli::claims::outcome(*n) == word).map(outcome_word)
 }
 
 fn done(sh: &mut Shell, a: &Act, k: &Of, v: &In) {
@@ -511,8 +660,26 @@ fn done(sh: &mut Shell, a: &Act, k: &Of, v: &In) {
                 _ => crate::fill!(Key::TmOncePaying; sum),
             }
         }
+        Step::ClaimFile => {
+            claims_shown(sh, k);
+            t(Key::SfDone)
+        }
+        Step::ClaimPay => t(Key::SaPaid),
+        Step::ClaimContest | Step::ClaimFollow if v.get("default").is_some() => t(Key::SaEnded),
+        Step::ClaimContest => t(Key::SaContested),
+        Step::ClaimFollow => t(Key::SaFollowed),
+        Step::ClaimAdvance => match outcome_of(v) {
+            Some(w) => crate::fill!(Key::SuEndedN; number(v, "claim").to_string(), t(w)),
+            None => t(Key::Done),
+        },
+        Step::SettleSign => {
+            sh.term().sheet = Some(Sheet::SettleText { text: text(v, "text"), title });
+            t(Key::StSigned)
+        }
+        Step::SettleTake => t(Key::StDone),
         Step::Advance | Step::Redraw => {
             match drew_of(v) {
+                None if text(v, "did") == "noJudge" => rows(v, "claims").iter().find_map(|c| Some(crate::fill!(Key::SuEndedN; number(c, "claim").to_string(), t(outcome_of(c)?)))).unwrap_or_else(|| t(Key::BeSpent)),
                 None if text(v, "did") != "voided" => t(Key::Done),
                 what => {
                     crate::house::deals::told(sh, what.or(Some(miknah_watch::seat::Drew::Voided)));
@@ -584,7 +751,7 @@ mod tests {
     #[test]
     fn a_place_of_a_contract_is_named_and_found_again_by_its_name() {
         let k = Of::new(31_337, "0xAB00000000000000000000000000000000000001");
-        for at in [At::Contract(k.clone()), At::Bench(k.clone()), At::Terms(k.clone()), At::Period(k.clone(), 2), At::Amend(k.clone(), 1), At::Draft(k.clone())] {
+        for at in [At::Contract(k.clone()), At::Bench(k.clone()), At::Terms(k.clone()), At::Period(k.clone(), 2), At::Amend(k.clone(), 1), At::Draft(k.clone()), At::File(k.clone())] {
             assert_eq!(At::read(at.word(), &at.id()), Some(at));
         }
         assert_eq!(At::read("period", &k.word()), None, "a period with no number is no place");

@@ -79,6 +79,7 @@ pub struct Round {
     pub me: String,
     pub heads: Vec<Head>,
     pub rows: Result<Vec<Row>, Said>,
+    pub local: Option<crate::house::home::Local>,
     pub at: u64,
 }
 
@@ -99,11 +100,11 @@ pub fn ctx_of(session: Session, data: &str, me: &str, seat: Seat, now: u64) -> R
 }
 
 pub fn run(p: Plan) -> Round {
-    let done = |heads: Vec<Head>, rows: Result<Vec<Row>, Said>| Round { cause: p.cause, me: p.me.clone(), heads, rows, at: crate::house::desk::wall_now() };
+    let done = |heads: Vec<Head>, rows: Result<Vec<Row>, Said>, local| Round { cause: p.cause, me: p.me.clone(), heads, rows, local, at: crate::house::desk::wall_now() };
     let own = p.session.fork().map_err(|e| crate::house::said_of(&e)).and_then(|s| ctx_of(s, &p.data, &p.me, p.seat, p.now));
     let c = match own {
         Ok(c) => c,
-        Err(s) => return done(Vec::new(), Err(s)),
+        Err(s) => return done(Vec::new(), Err(s), None),
     };
     let kept = if p.me.is_empty() { Ok(Vec::new()) } else { crate::house::queue::kept(&c, &p.me) };
     let open = kept.as_ref().map(Vec::as_slice).unwrap_or(&[]).to_vec();
@@ -117,8 +118,14 @@ pub fn run(p: Plan) -> Round {
     });
     let (heads, told): (Vec<Head>, Vec<Vec<Row>>) = legs.into_iter().unzip();
     let told: Vec<Row> = told.into_iter().flatten().collect();
-    let rows = kept.map(|rows| rows.into_iter().map(|r| told.iter().find(|t| t.tx == r.tx).cloned().unwrap_or(r)).filter(|r| r.state.listed()).collect());
-    done(heads, rows)
+    let now = if open.is_empty() { kept } else { crate::house::queue::kept(&c, &p.me) };
+    let local = (!p.me.is_empty()).then(|| crate::house::home::Local::read(&c)).flatten();
+    done(heads, now.map(|rows| told_over(rows, &told)), local)
+}
+
+fn told_over(rows: Vec<Row>, told: &[Row]) -> Vec<Row> {
+    let over = |r: Row| if matches!(r.state, State::Waiting | State::Lost) { told.iter().find(|t| t.tx == r.tx).cloned().unwrap_or(r) } else { r };
+    rows.into_iter().map(over).filter(|r| r.state.listed()).collect()
 }
 
 fn leg(p: &Plan, session: Option<Session>, chain: u64, open: &[Row]) -> (Head, Vec<Row>) {
@@ -177,6 +184,16 @@ mod tests {
         use miknah_cli::send as c;
         let of = |w: &str, un: bool| judged(&r, w, Some(5), un).state;
         assert_eq!([of(c::SUBMITTED, false), of(c::LOST, false), of(c::REVERTED, false), of(c::INCLUDED, true), of(c::INCLUDED, false)], [State::Waiting, State::Lost, State::Reverted, State::Unrecorded, State::Landed]);
+    }
+
+    #[test]
+    fn what_ended_while_a_slow_chain_was_read_is_not_put_back_as_waiting() {
+        let of = |tx: &str, state: State| Row { tx: tx.into(), what: "pay".into(), contract: None, period: None, title: None, to: String::new(), from: String::new(), nonce: Some(1), chain: 1, block: None, state, judged: false, replaced: false };
+        let told = [of("0x01", State::Waiting), of("0x02", State::Unrecorded), of("0x03", State::Lost)];
+        let now = told_over(vec![of("0x02", State::Waiting), of("0x03", State::Waiting), of("0x04", State::Waiting)], &told);
+        assert_eq!(now.iter().map(|r| (r.tx.as_str(), r.state)).collect::<Vec<_>>(), [("0x02", State::Unrecorded), ("0x03", State::Lost), ("0x04", State::Waiting)], "victim: one told his payment is still on its way, after it landed");
+        let landed = told_over(vec![of("0x01", State::Reverted)], &told);
+        assert_eq!(landed[0].state, State::Reverted, "victim: one whose own list is newer than what was read before it");
     }
 
     #[test]

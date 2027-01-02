@@ -400,7 +400,7 @@ contract MiknahRound1 is MiknahBase {
         second.init(t, quote, ss, ps, new address[](0), new bytes32[](0));
         // and nobody but an instance marks an offer
         vm.expectRevert(MiknahStore.NotInstance.selector);
-        logic.take(keccak256("some offer"));
+        logic.take(keccak256("some contract"), keccak256("some offer"));
     }
 
     // ------------------------------------------------------------------ the draw's cost (standard s4)

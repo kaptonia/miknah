@@ -2,9 +2,11 @@ pub mod act;
 pub mod action;
 pub mod addrbook;
 pub mod approve;
+pub mod bundle;
 pub mod cands;
 pub mod card;
 pub mod coin;
+pub mod company;
 pub mod bychain;
 pub mod deals;
 pub mod desk;
@@ -13,12 +15,15 @@ pub mod came;
 pub mod evidence;
 pub mod drive;
 pub mod exec;
+pub mod export;
 pub mod first;
 pub mod flow;
 pub mod forms;
 pub mod gatecard;
 pub mod general;
+pub mod home;
 pub mod i18n;
+pub mod keys;
 pub mod landed;
 pub mod leaves;
 pub mod links;
@@ -27,7 +32,9 @@ pub mod openurl;
 pub mod ours;
 pub mod papers;
 pub mod parts;
+pub mod post;
 pub use crate::platform::house as platform;
+pub mod purse;
 pub mod queue;
 pub mod refresh;
 pub mod refusal;
@@ -65,7 +72,7 @@ pub mod mark {
 
 pub fn is_house(k: crate::task::Kind) -> bool {
     use crate::task::Kind;
-    matches!(k, Kind::Sync | Kind::Queue | Kind::QueueAct | Kind::First | Kind::Settings | Kind::Funds | Kind::ChainCheck | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook)
+    matches!(k, Kind::Sync | Kind::Queue | Kind::QueueAct | Kind::First | Kind::Settings | Kind::Funds | Kind::ChainCheck | Kind::Card | Kind::Cands | Kind::Papers | Kind::Paper | Kind::Audit | Kind::Docs | Kind::Plan | Kind::Deal | Kind::Term | Kind::Dues | Kind::Contracts | Kind::Draw | Kind::Addrbook | Kind::Post | Kind::PostRead | Kind::PostLook | Kind::PostFetch | Kind::Watch | Kind::Keys | Kind::Renew | Kind::Export | Kind::Company | Kind::Others | Kind::Remind)
 }
 
 pub const WRITER: &str = "miknah-app";

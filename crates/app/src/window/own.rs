@@ -156,7 +156,11 @@ impl Win {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum OwnChainPress {}
+pub(super) enum OwnChainPress {
+    Bridge(u64, u64),
+    Flow(u64, usize, usize),
+    Wallet,
+}
 
 pub(super) struct GasTail {
     pub word: String,
@@ -221,6 +225,10 @@ impl Win {
         self.shell.settings.chain(chain).map(|c| c.nodes.clone()).unwrap_or_default()
     }
 
+    pub(super) fn own_address_said(&self, url: &str) -> String {
+        miknah_chain::deploy::said(url)
+    }
+
     pub(super) fn own_chain_rest(&self, chain: u64) -> Option<Vec<(String, String, String)>> {
         if !self.shell.settings.rest_on {
             return None;
@@ -271,7 +279,9 @@ impl Win {
         let wired: Vec<u64> = self.shell.settings.chains.iter().filter(|c| !c.nodes.is_empty()).map(|c| c.chain_id).collect();
         if let Some(who) = self.own_gas_payer().filter(|_| !self.shell.tasks.in_flight(Kind::ChainGas)) {
             let unread: Vec<u64> = wired.iter().copied().filter(|c| self.shell.chain_gas.of(*c, &who).is_none()).collect();
-            if !unread.is_empty() && self.hx.gas_asked != unread {
+            if unread.is_empty() {
+                self.hx.gas_asked.clear();
+            } else if self.hx.gas_asked != unread {
                 self.hx.gas_asked = unread;
                 self.act(Action::ReadChainGas, now);
             }
@@ -287,7 +297,7 @@ impl Win {
 
     pub(super) fn own_chain_pressed(&mut self, p: OwnChainPress, now: f64) {
         let _ = now;
-        match p {}
+        self.house_chain_pressed(p);
     }
 
     pub(super) fn own_chain_remove(&self, chain: u64) -> Action {
@@ -526,6 +536,7 @@ impl Win {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum OwnIdPress {
     Consent,
+    Rotate,
 }
 
 pub(super) type DeleteRow = (Key, String, Vec<String>);
@@ -557,14 +568,17 @@ impl Win {
     pub(super) fn own_id_rows(&self, ui: &mut egui::Ui, f: &mut card::Form, current: bool, unseated: bool, can_sign: bool) -> Option<OwnIdPress> {
         let live = self.shell.unlocked();
         let _ = unseated;
+        let unfinished = if self.shell.desk.held.keys.unfinished() { t(Key::FirstFailed) } else { "" };
+        let rotate = f.go(ui, t(Key::IdRotate), unfinished, live && current && can_sign, "").clicked();
         let consent = f.go(ui, &crate::house::i18n::t(crate::house::i18n::Key::SetConsentRow), "", live && current && can_sign, "").clicked();
-        consent.then_some(OwnIdPress::Consent)
+        rotate.then_some(OwnIdPress::Rotate).or(consent.then_some(OwnIdPress::Consent))
     }
 
     pub(super) fn own_id_pressed(&mut self, p: OwnIdPress, now: f64) {
         let _ = now;
         match p {
             OwnIdPress::Consent => self.house_consent_open(),
+            OwnIdPress::Rotate => self.rotate_open(false),
         }
     }
 
@@ -632,7 +646,8 @@ impl Win {
     }
 
     pub(super) fn own_keys_after(&mut self, ui: &mut egui::Ui, now: f64) {
-        let _ = (ui, now);
+        let _ = now;
+        self.regs_card(ui);
     }
 }
 

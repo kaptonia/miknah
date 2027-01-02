@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "app",
  "bip39",
@@ -294,6 +294,8 @@ dependencies = [
  "galeed-os",
  "galeed-pack",
  "galeed-papers",
+ "galeed-payout",
+ "galeed-read",
  "galeed-record",
  "galeed-roster",
  "galeed-scan",
@@ -2125,7 +2127,7 @@ dependencies = [
 
 [[package]]
 name = "galeed"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "aes",
  "age",
@@ -2145,11 +2147,11 @@ dependencies = [
 
 [[package]]
 name = "galeed-addrbook"
-version = "0.1.4"
+version = "0.1.5"
 
 [[package]]
 name = "galeed-anchor"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "alloy-primitives",
  "alloy-sol-types",
@@ -2159,7 +2161,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-campaign"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "app",
  "galeed",
@@ -2173,7 +2175,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-casepost"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chacha20 0.9.1",
  "chacha20poly1305 0.10.1",
@@ -2188,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-casepost-stand"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-casepost",
@@ -2198,17 +2200,17 @@ dependencies = [
 
 [[package]]
 name = "galeed-chain"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-net",
- "galeed-together",
  "zikaron",
+ "zikaron-anchor",
 ]
 
 [[package]]
 name = "galeed-cli"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-anchor",
@@ -2217,6 +2219,7 @@ dependencies = [
  "galeed-glue",
  "galeed-os",
  "galeed-papers",
+ "galeed-payout",
  "galeed-roster",
  "galeed-scan",
  "galeed-seal",
@@ -2227,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-desk-drive"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "app",
  "egui",
@@ -2241,6 +2244,7 @@ dependencies = [
  "galeed-net",
  "galeed-os",
  "galeed-papers",
+ "galeed-payout",
  "galeed-roster",
  "galeed-seal",
  "galeed-store",
@@ -2251,7 +2255,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-ethbridge"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-chain",
@@ -2259,21 +2263,21 @@ dependencies = [
 
 [[package]]
 name = "galeed-evidence"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
 ]
 
 [[package]]
 name = "galeed-face"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "zikaron",
 ]
 
 [[package]]
 name = "galeed-glue"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-face",
@@ -2284,36 +2288,56 @@ dependencies = [
 
 [[package]]
 name = "galeed-net"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
- "galeed-os",
- "rquickjs",
  "rustls",
  "webpki-roots",
+ "zikaron-net",
 ]
 
 [[package]]
 name = "galeed-os"
-version = "0.1.4"
+version = "0.1.5"
 
 [[package]]
 name = "galeed-pack"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed-os",
 ]
 
 [[package]]
 name = "galeed-papers"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-roster",
 ]
 
 [[package]]
+name = "galeed-payout"
+version = "0.1.5"
+dependencies = [
+ "galeed",
+ "galeed-roster",
+]
+
+[[package]]
+name = "galeed-read"
+version = "0.1.5"
+dependencies = [
+ "galeed",
+ "galeed-anchor",
+ "galeed-pack",
+ "galeed-payout",
+ "galeed-roster",
+ "galeed-venue",
+ "getrandom 0.2.17",
+]
+
+[[package]]
 name = "galeed-record"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-chain",
@@ -2326,21 +2350,21 @@ dependencies = [
 
 [[package]]
 name = "galeed-recordkit"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "zikaron",
 ]
 
 [[package]]
 name = "galeed-roster"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
 ]
 
 [[package]]
 name = "galeed-scan"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-chain",
@@ -2348,7 +2372,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-seal"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "aes",
  "chacha20poly1305 0.10.1",
@@ -2365,7 +2389,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-send"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-chain",
@@ -2380,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "galeed-store"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
  "galeed-os",
@@ -2388,11 +2412,14 @@ dependencies = [
 
 [[package]]
 name = "galeed-together"
-version = "0.1.4"
+version = "0.1.5"
+dependencies = [
+ "zikaron-together",
+]
 
 [[package]]
 name = "galeed-ui"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "egui",
  "galeed-os",
@@ -2400,8 +2427,9 @@ dependencies = [
 
 [[package]]
 name = "galeed-venue"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
+ "alloy-primitives",
  "galeed",
  "galeed-anchor",
  "galeed-chain",
@@ -6678,12 +6706,39 @@ dependencies = [
 
 [[package]]
 name = "zikaron"
-version = "0.2.0"
+version = "0.2.5"
 dependencies = [
  "k256",
  "sha2 0.10.9",
  "sha3 0.10.9",
 ]
+
+[[package]]
+name = "zikaron-anchor"
+version = "0.2.5"
+dependencies = [
+ "zikaron",
+ "zikaron-net",
+ "zikaron-together",
+]
+
+[[package]]
+name = "zikaron-net"
+version = "0.2.5"
+dependencies = [
+ "rquickjs",
+ "rustls",
+ "webpki-roots",
+ "zikaron-os",
+]
+
+[[package]]
+name = "zikaron-os"
+version = "0.2.5"
+
+[[package]]
+name = "zikaron-together"
+version = "0.2.5"
 
 [[package]]
 name = "zlib-rs"

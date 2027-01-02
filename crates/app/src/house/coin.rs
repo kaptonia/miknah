@@ -17,15 +17,39 @@ pub fn chain_name_in(lang: Lang, chain: u64, named: Option<&str>) -> String {
     }
 }
 
+pub fn words(lang: Lang) -> &'static miknah_literals::units::Words<'static> {
+    if lang == Lang::En { &miknah_vault::tokens::EN } else { &miknah_vault::tokens::ZH }
+}
+
+pub fn figure(raw: &str, decimals: Option<u8>) -> String {
+    miknah_literals::units::figure(raw, decimals, miknah_literals::units::Form::Full, words(crate::lang::lang()))
+}
+
+pub fn amount(raw: &str, decimals: Option<u8>, name: &str) -> String {
+    miknah_literals::units::amount(raw, decimals, name, miknah_literals::units::Form::Full, words(crate::lang::lang()))
+}
+
 pub fn figure_tip(lang: Lang, raw: &str, decimals: Option<u64>) -> miknah_ui::layer::Amount {
-    let _ = lang;
-    let (shown, whole) = miknah_literals::units::pair(raw, decimals.and_then(|d| u8::try_from(d).ok()), None, &miknah_vault::tokens::ZH);
+    let (shown, whole) = miknah_literals::units::pair(raw, decimals.and_then(|d| u8::try_from(d).ok()), None, words(lang));
     miknah_ui::layer::Amount::new(shown, whole)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sum_whose_decimals_nobody_could_read_says_it_is_in_the_smallest_unit() {
+        let was = crate::lang::lang();
+        for (lang, unit) in [(Lang::Zh, "最小单位"), (Lang::En, "smallest units")] {
+            crate::lang::set(lang);
+            let whole = format!("300000000 {unit}");
+            assert_eq!((figure("300000000", None), amount("300000000", None, "X")), (whole.clone(), format!("{whole} \u{b7} X")), "victim: one who reads a sum a million times what it is");
+            assert_eq!(figure_tip(lang, "300000000", None).shown, whole);
+            assert_eq!(amount("300000000", Some(6), "USDC"), "300 USDC");
+        }
+        crate::lang::set(was);
+    }
 
     #[test]
     fn a_chain_goes_by_one_name_on_every_page_and_never_by_the_word_the_table_keeps_it_under() {

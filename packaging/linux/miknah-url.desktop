@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Miknah
+Exec=miknah-app window --open %u
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/miknah;application/vnd.miknah;

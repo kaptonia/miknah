@@ -18,6 +18,14 @@ pub(crate) fn id_of(addr: &str) -> Result<String, String> {
     miknah_vault::records::seat_of(addr).map(|(row, _)| row.id).map_err(|f| format!("{} · {}", f.said(), f.tail()))
 }
 
+fn seat_said(sh: &Shell, role: &str) -> Result<crate::roles::Role, String> {
+    use crate::roles::Role;
+    if role.trim().is_empty() {
+        return Ok(miknah_vault::vault::role_of(sh.desk.seat().store()));
+    }
+    Role::ALL.into_iter().find(|r| crate::action::consent_role(*r) == role.trim()).ok_or_else(|| format!("认不出这一种角色:{role}"))
+}
+
 fn on_off(v: &str) -> Result<bool, String> {
     match v {
         "on" | "true" => Ok(true),
@@ -123,7 +131,7 @@ pub(crate) fn fam_of(sh: &mut Shell, act: Action, st: &In) -> Option<Result<Fam,
             Action::SetLook => Fam::SetAppearance { appearance: arg(st, "v")? },
             Action::Selfcheck => Fam::SelfCheck,
             Action::TakeOver => Fam::TakeWriter,
-            Action::Consent => Fam::FaceConsent { identity: arg(st, "identity")?, role: opt(st, "role"), pin: secret(st, "pin")? },
+            Action::Consent => Fam::FaceConsent { identity: arg(st, "identity")?, seat: seat_said(sh, &opt(st, "role"))?, pin: secret(st, "pin")? },
             Action::SetEndpoints => Fam::SetEndpoints { specs: arg(st, "v")? },
             _ => return Err(String::new()),
         })

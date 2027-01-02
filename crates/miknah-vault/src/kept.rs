@@ -23,6 +23,36 @@ pub fn of(p: &Path) -> Option<Stands> {
 
 pub fn let_go() {
     *face_held() = None;
+    expanded_held().clear();
+}
+
+struct Made([u8; 32]);
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        miknah_os::wipe(&mut self.0);
+    }
+}
+
+type Expanded = std::collections::BTreeMap<(String, String), Made>;
+
+fn expanded_held() -> std::sync::MutexGuard<'static, Expanded> {
+    static HELD: Mutex<Expanded> = Mutex::new(Expanded::new());
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn expanded(s: &crate::session::Session, address: &str, info: &str) -> crate::vfault::R<[u8; 32]> {
+    crate::session::need_open(s)?;
+    let key = (address.to_ascii_lowercase(), info.to_string());
+    if let Some(k) = expanded_held().get(&key).filter(|_| open()) {
+        return Ok(k.0);
+    }
+    let made = crate::sign::expanded_of(s, address, info)?;
+    let mut held = expanded_held();
+    if open() {
+        held.insert(key, Made(made));
+    }
+    Ok(made)
 }
 
 type Face = Option<(PathBuf, [Option<Stands>; 2], std::sync::Arc<crate::machine::Machine>)>;

@@ -74,7 +74,7 @@ impl Win {
         stagger(ui, 2, |ui| {
             card::section(ui, t(Key::SetCliAnchoring), "", |ui| {
                 card::form(ui, |ui, f| {
-                    pick = f.with(ui, t(Key::SetCliAnchor), "", |ui| house::cli_anchor_seg(ui, &self.shell.machine, &cells, cur));
+                    pick = f.with(ui, t(Key::SetCliAnchor), house::cli_anchor_say(&self.shell.machine), |ui| house::cli_anchor_seg(ui, &self.shell.machine, &cells, cur));
                 });
             });
         });

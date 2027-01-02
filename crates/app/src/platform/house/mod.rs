@@ -13,6 +13,18 @@ mod windows;
 #[cfg(windows)]
 use windows as sys;
 
+pub fn downloads_dir(home: &str) -> String {
+    sys::downloads_dir(home)
+}
+
+pub fn system_home() -> String {
+    sys::system_home()
+}
+
+pub fn reveal(path: &str) -> Result<(), String> {
+    sys::reveal(path)
+}
+
 pub const E_URL_SCHEME: &str = "E_APP_URL_SCHEME";
 
 pub fn foreign_ok(url: &str) -> Result<String, &'static str> {
@@ -54,28 +66,43 @@ pub fn open_foreign(url: &str) -> Result<(), String> {
     sys::open_url(&full)
 }
 
+pub fn open_kept(path: &str) -> Result<(), String> {
+    let at = std::path::Path::new(path);
+    if !at.is_absolute() || !at.is_file() {
+        return Err(path.to_string());
+    }
+    sys::open_url(path)
+}
+
 #[cfg(any(test, target_os = "linux"))]
 fn desktop_entry(exe: &str) -> String {
     use miknah_literals::literals as lit;
     format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\" {} {} %u\nNoDisplay=true\nTerminal=false\nMimeType=x-scheme-handler/{};\n",
+        "[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\" {} {} %u\nNoDisplay=true\nTerminal=false\nMimeType=x-scheme-handler/{};{};\n",
         crate::app_name::APP_NAME,
         exe.replace('\\', "\\\\").replace('"', "\\\""),
         crate::house::seam::V_WINDOW,
         crate::house::seam::OPEN,
-        lit::URL_SCHEME
+        lit::URL_SCHEME,
+        lit::DOCUMENT_MIME
     )
 }
+
+#[cfg(any(test, target_os = "linux"))]
+const MIME_TYPES: &str = include_str!("../../../../../packaging/linux/miknah.xml");
 
 #[cfg(any(test, windows))]
 fn registry_rows(exe: &str) -> Vec<(String, Option<&'static str>, String)> {
     use miknah_literals::literals as lit;
     let command = format!("\"{exe}\" {} {} \"%1\"", crate::house::seam::V_WINDOW, crate::house::seam::OPEN);
     let link = format!("Software\\Classes\\{}", lit::URL_SCHEME);
+    let document = format!("Software\\Classes\\{}", lit::DOCUMENT_CLASS_WINDOWS);
     vec![
         (link.clone(), None, format!("URL:{}", lit::URL_SCHEME)),
         (link.clone(), Some("URL Protocol"), String::new()),
-        (format!("{link}\\shell\\open\\command"), None, command),
+        (format!("{link}\\shell\\open\\command"), None, command.clone()),
+        (format!("Software\\Classes\\.{}", lit::DOCUMENT_EXT), None, lit::DOCUMENT_CLASS_WINDOWS.to_string()),
+        (format!("{document}\\shell\\open\\command"), None, command),
     ]
 }
 
@@ -87,9 +114,16 @@ mod registered_tests {
     fn what_the_system_is_told_to_run_is_the_line_the_app_takes() {
         let entry = desktop_entry("/opt/a \"b\"/miknah-app");
         assert!(entry.contains("Exec=\"/opt/a \\\"b\\\"/miknah-app\" window --open %u\n"), "victim: one who clicks a link and sees nothing open: {entry}");
-        assert!(entry.contains("MimeType=x-scheme-handler/miknah;\n"));
+        assert!(entry.contains("MimeType=x-scheme-handler/miknah;application/vnd.miknah;\n"));
+        let read = |p: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/linux").join(p)).expect(p);
+        assert!(read("miknah-url.desktop").contains("window --open %u\n") && read("miknah-url.desktop").contains("MimeType=x-scheme-handler/miknah;application/vnd.miknah;\n"), "the installed package registers what the program does");
+        assert!(MIME_TYPES.contains("type=\"application/vnd.miknah\"") && MIME_TYPES.contains("pattern=\"*.miknah\""), "victim: one whose system does not know what an offer file is");
         let command = "\"C:\\m\\miknah-app.exe\" window --open \"%1\"";
-        assert!(registry_rows("C:\\m\\miknah-app.exe").iter().any(|(at, _, v)| at.ends_with("miknah\\shell\\open\\command") && v == command), "victim: the same one on Windows");
+        let rows = registry_rows("C:\\m\\miknah-app.exe");
+        for class in ["miknah", "Miknah.Document"] {
+            assert!(rows.iter().any(|(at, _, v)| *at == format!("Software\\Classes\\{class}\\shell\\open\\command") && v == command), "victim: the same one on Windows: {class}");
+        }
+        assert!(rows.iter().any(|(at, _, v)| at == "Software\\Classes\\.miknah" && v == "Miknah.Document"));
     }
 }
 

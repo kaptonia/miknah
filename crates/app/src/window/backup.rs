@@ -358,6 +358,7 @@ impl Win {
                 }
                 self.ux.gate_clear();
                 self.ux.bk_close();
+                self.house_restored();
             }
             Applied::Trouble(f) => {
                 self.ux.pin_shake = Some(now);

@@ -99,7 +99,7 @@ fn add(c: &Ctx, f: &Flags) -> R<Out> {
     let mut m = got.rows();
     m.retain(|(k, _)| *k != "logIndexes");
     let kept = home(c)?;
-    m.push(("logIndexes", crate::answer::strs(kept.chain(chain).map(|c| c.log_indexes.clone()).unwrap_or_default())));
+    m.push(("logIndexes", ops::said_all(&kept.chain(chain).map(|c| c.log_indexes.clone()).unwrap_or_default())));
     m.push(("added", Out::B(true)));
     m.extend(more);
     Ok(ok(m))
@@ -149,12 +149,12 @@ fn deploy(run: &Sending<'_>, parts: &[Part]) -> (Vec<(Part, One)>, Option<(&'sta
 pub fn left_on(c: &Ctx, chain: u64) -> Left {
     let rotating = c.who().is_ok_and(|me| cs::rotating_on(&c.data, &me, chain));
     match counted(c, chain) {
-        Ok((contracts, offers, owed)) => Left { contracts, offers, owed: Some(owed), rotating },
-        Err(_) => Left { contracts: 0, offers: 0, owed: None, rotating },
+        Ok((contracts, offers, owed, former)) => Left { contracts, offers, owed: Some(owed), former, rotating },
+        Err(_) => Left { contracts: 0, offers: 0, owed: None, former: false, rotating },
     }
 }
 
-fn counted(c: &Ctx, chain: u64) -> R<(usize, usize, bool)> {
+fn counted(c: &Ctx, chain: u64) -> R<(usize, usize, bool, bool)> {
     let net = c.net(chain)?;
     let at = miknah_chain::view::height(&net)?.0;
     let got = crate::contracts::owned_on(c, &net)?;
@@ -179,7 +179,7 @@ fn counted(c: &Ctx, chain: u64) -> R<(usize, usize, bool)> {
         }
         owed |= owing(c, &asked, &o)?;
     }
-    Ok((live, open_offers(c, &asked)?, owed))
+    Ok((live, open_offers(c, &asked)?, owed, crate::rotate::list::left_behind(c, &asked)?))
 }
 
 fn owing(c: &Ctx, asked: &At<'_>, o: &crate::book::Opening) -> R<bool> {
@@ -292,7 +292,7 @@ mod tests {
     #[test]
     fn a_deployment_is_said_with_its_name_address_block_and_transaction() {
         let p = present::five()[4];
-        let one = One { chain: 1, what: DEPLOY.into(), tx: "0xab".into(), block: Some(9), gas_used: None, seen: Vec::new(), nonce: None, gas_limit: 0, fee_source: "chain", record_open: None };
+        let one = One { chain: 1, what: DEPLOY.into(), tx: "0xab".into(), block: Some(9), gas_used: None, unread: None, seen: Vec::new(), nonce: None, gas_limit: 0, fee_source: "chain", record_open: None };
         let text = String::from_utf8(miknah_literals::json::write(&deployed(&p, &one))).expect("utf-8");
         assert_eq!(text, format!(r#"{{"address":"{}","block":9,"name":"Miknah","tx":"0xab"}}"#, p.address));
         assert_eq!(miknah_standard::order::hex_of(&miknah_standard::order::addr_of("", k7::PUBLIC_DEPLOYER).expect("an address")), k7::PUBLIC_DEPLOYER.to_ascii_lowercase());

@@ -45,6 +45,21 @@ pub fn signed_by(digest: &[u8; 32], slot: &[u8], key: &str) -> bool {
     !slot.is_empty() && sig::verify(digest, &hex_of(slot), &key.to_ascii_lowercase()).is_ok()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    Current,
+    Former,
+    Nobody,
+}
+
+pub fn whose(asked: &Asked<'_>, digest: &[u8; 32], slot: &str, current: &str) -> R<Whose> {
+    let Ok(signer) = sig::signer(digest, slot) else { return Ok(Whose::Nobody) };
+    if signer.eq_ignore_ascii_case(current) {
+        return Ok(Whose::Current);
+    }
+    Ok(if asked.current(&signer)?.eq_ignore_ascii_case(current) { Whose::Former } else { Whose::Nobody })
+}
+
 pub struct Consenting<'a> {
     pub key: &'a str,
     pub current: &'a str,

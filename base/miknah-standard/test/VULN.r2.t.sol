@@ -286,7 +286,7 @@ contract VULN2Named is MiknahBase {
         q = defaultQuote(true);
         bytes memory quote = encodeQuote(q);
         ContractTerms memory tt = namedTerms(JUDGE_A, quote);
-        (, bytes32 oh) = contractIdOf(tt);
+        (bytes32 cid, bytes32 oh) = contractIdOf(tt);
         inst = deployProxy(tt);
         bytes memory ss = servingSig(tt);
         bytes memory ps = payingSig(tt);
@@ -304,11 +304,11 @@ contract VULN2Named is MiknahBase {
         inst.init(tt, quote, ss, ps, new address[](0), new bytes32[](0));
         // the registry is the logic's: on an instance `take` is refused and `taken` reads empty storage
         vm.expectRevert(MiknahStore.NotRegistry.selector);
-        inst.take(oh);
+        inst.take(cid, oh);
         assertFalse(inst.taken(oh));
         vm.prank(STRANGER);
         vm.expectRevert(MiknahStore.NotInstance.selector);
-        logic.take(oh);
+        logic.take(cid, oh);
     }
 
     /// A token's hook inside the pull of `init` cannot mark an offer: it is no instance.
@@ -323,7 +323,8 @@ contract VULN2Named is MiknahBase {
         q = defaultQuote(true);
         bytes memory quote = encodeQuote(q);
         ContractTerms memory tt = namedTerms(JUDGE_A, quote);
-        v.setHook(address(logic), abi.encodeCall(Miknah.take, (keccak256("another offer"))), false, true);
+        (bytes32 cid,) = contractIdOf(tt);
+        v.setHook(address(logic), abi.encodeCall(Miknah.take, (cid, keccak256("another offer"))), false, true);
         (inst, id) = open(tt, quote);
         assertTrue(v.hookRan());
         assertEq(bytes4(v.lastRet()), MiknahStore.NotInstance.selector);

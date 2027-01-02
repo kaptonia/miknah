@@ -1,10 +1,9 @@
 use miknah_zikaron::{origins, pack, seam, survey};
 use std::path::{Path, PathBuf};
 
-const SUBJECT: &[u8] = br#"{"chainId":10,"codeHash":"0x8d0090e4b9a1513a6921862989c06c616ad7936e6f9bf06ae67e4fca4d5a623d","contract":"0x00000000000000000000000000000000000000b2","id":"0x1111111111111111111111111111111111111111111111111111111111111111","kind":"evm"}"#;
 
 fn subject() -> miknah_galeed::Value {
-    miknah_galeed::canon::read_open(SUBJECT).expect("a subject")
+    miknah_galeed::canon::read_open(format!(r#"{{"chainId":10,"codeHash":"{}","contract":"0x00000000000000000000000000000000000000b2","id":"0x{}","kind":"evm"}}"#, miknah_literals::constants::PROXY_CODE_HASH, "11".repeat(32)).as_bytes()).expect("a subject")
 }
 
 struct Room(PathBuf);

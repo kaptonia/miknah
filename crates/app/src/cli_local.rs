@@ -142,12 +142,12 @@ fn told(shell: &Shell, a: &Asked, got: &Applied) -> Option<Vec<(&'static str, Ou
     let s = |x: &str| Out::S(x.to_string());
     let chain = arg(a, "chain").and_then(|c| c.trim().parse::<u64>().ok());
     let on_chain = ("chainId", chain.map_or(Out::Null, Out::N));
-    let given = |k: &str| miknah_net::sayable(arg(a, k).unwrap_or_default().trim());
+    let given = |k: &str| miknah_chain::deploy::said(arg(a, k).unwrap_or_default().trim());
     Some(match got {
         Applied::Endpoints(_) => vec![("address", s(&a.who)), on_chain, ("endpointCount", Out::N(chain.and_then(|c| shell.settings.chain(c)).map_or(0, |c| c.nodes.len()) as u64))],
-        Applied::RestAdded { base } | Applied::RestKeyed { base } => vec![("added", Out::B(matches!(got, Applied::RestAdded { .. }))), ("base", s(base)), on_chain],
-        Applied::RestRemoved { left } => vec![("base", Out::S(miknah_chain::rest::base_of(arg(a, "base").unwrap_or_default()).map_or_else(|_| given("base"), |t| t.url()))), on_chain, ("left", Out::N(*left as u64))],
-        Applied::LogIndexAdded { url, added } => vec![("added", Out::B(*added)), on_chain, ("url", Out::S(miknah_net::sayable(url)))],
+        Applied::RestAdded { base } | Applied::RestKeyed { base } => vec![("added", Out::B(matches!(got, Applied::RestAdded { .. }))), ("base", Out::S(miknah_chain::deploy::said(base))), on_chain],
+        Applied::RestRemoved { left } => vec![("base", Out::S(miknah_chain::rest::base_of(arg(a, "base").unwrap_or_default()).map_or_else(|_| given("base"), |t| miknah_chain::deploy::said(&t.url())))), on_chain, ("left", Out::N(*left as u64))],
+        Applied::LogIndexAdded { url, added } => vec![("added", Out::B(*added)), on_chain, ("url", Out::S(miknah_chain::deploy::said(url)))],
         Applied::LogIndexRemoved { left } => vec![on_chain, ("left", Out::N(*left as u64)), ("url", Out::S(given("url")))],
         Applied::RestMode(on) => vec![("on", Out::B(*on))],
         Applied::LogAsks(n) => vec![("asks", Out::N(*n))],

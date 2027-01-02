@@ -1,8 +1,19 @@
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStrExt;
+use std::path::Path;
 use std::sync::OnceLock;
 
 pub const LINK_DELIVERY: &str = "argv";
+
+#[repr(C)]
+struct Guid {
+    d1: u32,
+    d2: u16,
+    d3: u16,
+    d4: [u8; 8],
+}
+
+const DOWNLOADS: Guid = Guid { d1: 0x374D_E290, d2: 0x123F, d3: 0x4565, d4: [0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B] };
 
 const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
 const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
@@ -14,6 +25,12 @@ const MB_ICONERROR: u32 = 0x0000_0010;
 #[link(name = "shell32")]
 unsafe extern "system" {
     fn ShellExecuteW(hwnd: *mut c_void, op: *const u16, file: *const u16, params: *const u16, dir: *const u16, show: i32) -> isize;
+    fn SHGetKnownFolderPath(id: *const Guid, flags: u32, token: *mut c_void, out: *mut *mut u16) -> i32;
+}
+
+#[link(name = "ole32")]
+unsafe extern "system" {
+    fn CoTaskMemFree(p: *mut c_void);
 }
 
 #[link(name = "kernel32")]
@@ -35,6 +52,43 @@ unsafe extern "system" {
 
 fn wide(s: &str) -> Vec<u16> {
     std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+}
+
+fn known(id: &Guid) -> Result<String, String> {
+    let mut out: *mut u16 = std::ptr::null_mut();
+    // SAFETY: a valid folder id; `out` receives a buffer freed with CoTaskMemFree below (also on failure, per the docs).
+    let hr = unsafe { SHGetKnownFolderPath(id, 0, std::ptr::null_mut(), &mut out) };
+    let got = if hr >= 0 && !out.is_null() {
+        // SAFETY: a NUL-terminated string the call allocated.
+        let len = (0..).take_while(|i| unsafe { *out.add(*i) } != 0).count();
+        // SAFETY: `len` units before the NUL.
+        Ok(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(out, len) }))
+    } else {
+        Err(format!("SHGetKnownFolderPath 答 0x{:08x}", hr as u32))
+    };
+    // SAFETY: the buffer the call allocated (null is allowed).
+    unsafe { CoTaskMemFree(out.cast()) };
+    got
+}
+
+pub fn system_home() -> String {
+    miknah_os::user_home().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+pub fn downloads_dir(home: &str) -> String {
+    if !home.is_empty() && home == system_home()
+        && let Ok(d) = known(&DOWNLOADS)
+    {
+        return d;
+    }
+    Path::new(home).join("Downloads").to_string_lossy().into_owned()
+}
+
+pub fn reveal(path: &str) -> Result<(), String> {
+    let (op, exe, args) = (wide("open"), wide("explorer.exe"), wide(&format!("/select,\"{path}\"")));
+    // SAFETY: three NUL-terminated strings; no window and no directory.
+    let r = unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), exe.as_ptr(), args.as_ptr(), std::ptr::null(), SW_SHOWNORMAL) };
+    if r > 32 { Ok(()) } else { Err(format!("ShellExecuteW 答 {r}")) }
 }
 
 static CONSOLE: OnceLock<bool> = OnceLock::new();

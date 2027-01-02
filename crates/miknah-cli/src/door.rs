@@ -41,6 +41,8 @@ mod member {
     pub const NETWORK: &str = "network";
     pub const ZH: &str = "zh";
     pub const EN: &str = "en";
+    pub const HELD: &str = "held";
+    pub const OWED: &str = "owed";
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +98,7 @@ pub enum Reply {
     OnDesktop,
     Refused { code: String, tail: String, network: bool, zh: String, en: String },
     Partial { code: String, tail: String, zh: String, en: String },
+    Beside { reply: Box<Reply>, held: Vec<String>, owed: Vec<String> },
     Closed,
 }
 
@@ -183,6 +186,16 @@ impl Reply {
                 put(member::ZH, s(zh));
                 put(member::EN, s(en));
             }
+            Reply::Beside { reply, held, owed } => {
+                if let Ok(Value::Obj(inner)) = json::parse(&reply.to_bytes()) {
+                    inner.into_iter().filter(|(k, _)| k != member::FORM).for_each(|(k, v)| put(&k, v));
+                }
+                for (k, ids) in [(member::HELD, held), (member::OWED, owed)] {
+                    if !ids.is_empty() {
+                        put(k, Value::Arr(ids.iter().map(|x| s(x)).collect()));
+                    }
+                }
+            }
             Reply::Closed => put(member::REPLY, s(kind::CLOSED)),
         }
         ms.sort_by(|a, b| a.0.cmp(&b.0));
@@ -191,6 +204,19 @@ impl Reply {
 
     pub fn of_bytes(b: &[u8]) -> Option<Reply> {
         let v = form_of(b)?;
+        let reply = Reply::of_form(&v)?;
+        let ids = |k: &str| match v.member(k) {
+            None => Some(Vec::new()),
+            Some(x) => x.as_arr()?.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>(),
+        };
+        let (held, owed) = (ids(member::HELD)?, ids(member::OWED)?);
+        Some(match held.is_empty() && owed.is_empty() {
+            true => reply,
+            false => Reply::Beside { reply: Box::new(reply), held, owed },
+        })
+    }
+
+    fn of_form(v: &Value) -> Option<Reply> {
         let s = |k: &str| v.member(k).and_then(|x| x.as_str()).map(str::to_string);
         let n = |k: &str| match v.member(k) {
             Some(Value::Int(x)) => Some(*x),
@@ -288,6 +314,8 @@ mod tests {
             Reply::Unheard { tx: "t".into(), detail: "no node".into() },
             Reply::Voided { tx: "t".into() },
             Reply::Kit { kit_id: "k".into(), path: "/o".into(), entries: 2, files: 0, dropped: vec![".DS_Store".into()] },
+            Reply::Beside { reply: Box::new(Reply::Anchored { tx: "t".into(), block: 7 }), held: vec!["h1".into()], owed: Vec::new() },
+            Reply::Beside { reply: Box::new(Reply::Queued { count: 1 }), held: Vec::new(), owed: vec!["h1".into(), "h2".into()] },
             Reply::Queued { count: 4 },
             Reply::OnDesktop,
             Reply::Refused { code: "LOCKED".into(), tail: "t".into(), network: true, zh: "锁".into(), en: "locked".into() },

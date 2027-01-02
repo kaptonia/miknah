@@ -136,6 +136,15 @@ fn answer_of(r: Reply) -> Answer {
             None => refused_there(&code, &tail, network).telling(out::pick(zh, en)),
         },
         Reply::Partial { code, tail, zh, en } => crate::deskwire::partial(answer_of(Reply::Refused { code, tail, network: false, zh, en })),
+        Reply::Beside { reply, held, owed } => beside(answer_of(*reply), &held, &owed),
         Reply::Closed => absent(Door::Closed, Said::DesktopClosed),
+    }
+}
+
+fn beside(a: Answer, held: &[String], owed: &[String]) -> Answer {
+    let more: Vec<(Key, miknah::json::Value)> = [(Key::Held, held), (Key::Owed, owed)].into_iter().filter(|(_, ids)| !ids.is_empty()).map(|(k, ids)| (k, miknah::json::Value::Arr(ids.iter().map(|x| s(x)).collect()))).collect();
+    match more.is_empty() {
+        true => a,
+        false => a.with(more),
     }
 }

@@ -1,7 +1,7 @@
 use miknah_chain::Net;
 use miknah_scan::panel::OnBook;
 use miknah_standard::chain::{Live, Status};
-use miknah_standard::gate::Act;
+use miknah_standard::gate::{Act, Name};
 use miknah_standard::order::{amount, b32_of, hex_of, who, Deal};
 use miknah_standard::run::Seen;
 use miknah_standard::state::{self, Due};
@@ -57,6 +57,17 @@ pub fn left_open(l: &Live) -> Vec<u64> {
     left.collect()
 }
 
+pub fn follows(d: &Deal, l: &Live, seat: u64) -> Option<(Name, usize)> {
+    if !matches!(state::seat_due(l, seat), Some(Due::Offer | Due::Ruling)) {
+        return None;
+    }
+    match state::judge_goes(d, l) {
+        state::Then::NoJudge => Some((Name::AdvanceClaim, left_open(l).len())),
+        state::Then::Redraw | state::Then::LastDrawVoids | state::Then::LastDrawLeavesNone => Some((Name::Redraw, 1)),
+        _ => None,
+    }
+}
+
 fn has(seen: &[Seen], name: &str) -> bool {
     seen.iter().any(|x| x.log.name == name)
 }
@@ -88,6 +99,15 @@ pub fn drew(seen: &[Seen]) -> Option<Drew> {
     }
     let word = [("Closed", Drew::Voided), ("NoJudge", Drew::NoJudge), ("DrawArmed", Drew::Armed)];
     word.into_iter().find(|(name, _)| has(seen, name)).map(|(_, d)| d)
+}
+
+pub fn drew_live(now: &Live) -> Option<Drew> {
+    match now.standing_seat() {
+        _ if now.status.phase == 3 => Some(Drew::Voided),
+        _ if now.status.no_judge => Some(Drew::NoJudge),
+        Some(x) => Some(Drew::Judge(x.judge.clone())),
+        None => now.status.pending_draw.then_some(Drew::Armed),
+    }
 }
 
 pub struct Roster {

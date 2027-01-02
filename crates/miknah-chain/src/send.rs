@@ -1,21 +1,23 @@
 use std::cell::RefCell;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use zikaron_anchor::node;
+use zikaron_anchor::nonce::{self, Own};
 use zikaron_anchor::send as plain;
 use zikaron_anchor::trouble::{Code, Trouble, Why};
 use zikaron_core::json::Value;
 use zikaron_send::one::{self, Call, Stopped, Through};
 use zikaron_send::sent;
 
-use miknah_literals::constants::{PUSH_ROOM_GAS, ROUTE_ROOM_GAS, TX_GAS_MAX};
+use miknah_literals::constants::{ether, PUSH_ROOM_GAS, ROUTE_ROOM_GAS, TX_GAS_MAX};
 
 use crate::act::Home;
 use crate::fate::{self, Fate};
 use crate::floor;
 use crate::form::{list, row, text, topic};
 use crate::nodes::Net;
-use crate::said::{of_trouble, Fault, R};
+use crate::said::{of_trouble, Fault, Revert, R};
 use crate::seam::{self, quantity};
 use crate::view::{ask_ahead, from_nodes, off_the_book, Reading};
 
@@ -49,7 +51,7 @@ pub fn limit_of(estimated: u64, pushes: u64, route: bool) -> Option<u64> {
         return None;
     }
     let room = pushes.saturating_mul(PUSH_ROOM_GAS).saturating_add(if route { ROUTE_ROOM_GAS } else { 0 });
-    Some(plain::plain_limit_for(estimated).saturating_add(room).min(TX_GAS_MAX))
+    Some(plain::limit_for(estimated).saturating_add(room).min(TX_GAS_MAX))
 }
 
 fn at_height(params: &Value, at: u64) -> Value {
@@ -76,7 +78,28 @@ fn data_fee_at(net: &Net, eps: &[node::Endpoint], fees: &Fees, a: &Deed, at: u64
     plain::data_fee(&draft, &mut ask, &shape).map_err(|t| of_trouble(&t))
 }
 
+fn over_cap(estimated: impl std::fmt::Display) -> Fault {
+    Fault::Execution(format!("gas-too-low 估算 {estimated} {} {TX_GAS_MAX}", crate::said::SAID_OVER_CAP))
+}
+
 pub fn price(net: &Net, from: &[u8; 20], a: &Deed, at: u64) -> R<Priced> {
+    match estimated(net, from, a, at)? {
+        Ok(p) => Ok(p),
+        Err(t) => Err(of_trouble(&t)),
+    }
+}
+
+pub fn price_or(net: &Net, from: &[u8; 20], a: &Deed, at: u64) -> R<Result<Priced, Revert>> {
+    match estimated(net, from, a, at)? {
+        Ok(p) => Ok(Ok(p)),
+        Err(t) => match crate::view::agreed_refusal(&t).filter(|r| !matches!(r, Revert::Silent)) {
+            Some(why) => Ok(Err(why)),
+            None => Err(of_trouble(&t)),
+        },
+    }
+}
+
+fn estimated(net: &Net, from: &[u8; 20], a: &Deed, at: u64) -> R<Result<Priced, Trouble>> {
     crate::seam();
     off_the_book(seam::M_ESTIMATE_GAS)?;
     let mut cells = vec![("data", text(topic(&a.data))), ("from", text(topic(from))), ("to", text(topic(&a.to)))];
@@ -93,17 +116,89 @@ pub fn price(net: &Net, from: &[u8; 20], a: &Deed, at: u64) -> R<Priced> {
         ],
     );
     let eps = net.serving()?;
-    let estimated = plain::estimate_plain_gas(|| Ok(at), |params| node::ask_call(&eps, seam::M_ESTIMATE_GAS, params).map(|r| r.value), call, |(_, about): &(Trouble, bool)| !about).map_err(|no| match no {
-        NoGas::Network((t, _)) | NoGas::Refused((t, _)) => of_trouble(&t),
-        NoGas::NotText(v) => Fault::Endpoint(format!("{} {v:?}", seam::M_ESTIMATE_GAS)),
-        NoGas::Unreadable(h) => Fault::Endpoint(format!("{} {h}", seam::M_ESTIMATE_GAS)),
-        NoGas::OverCap(n) => Fault::Execution(format!("gas-too-low 估算 {n} 超过单笔上限 {TX_GAS_MAX}")),
-    })?;
-    let limit = limit_of(estimated, a.pushes, a.route).ok_or_else(|| Fault::Execution(format!("gas-too-low 估算 {estimated} 超过单笔上限 {TX_GAS_MAX}")))?;
+    let estimated = match plain::estimate_gas(|| Ok(at), |params| node::ask_call(&eps, seam::M_ESTIMATE_GAS, params).map(|r| r.value), call, |(_, about): &(Trouble, bool)| !about) {
+        Ok(n) => n,
+        Err(NoGas::Refused((t, _))) => return Ok(Err(t)),
+        Err(NoGas::Network((t, _))) => return Err(of_trouble(&t)),
+        Err(NoGas::NotText(v)) => return Err(Fault::Endpoint(format!("{} {v:?}", seam::M_ESTIMATE_GAS))),
+        Err(NoGas::Unreadable(h)) => return Err(Fault::Endpoint(format!("{} {h}", seam::M_ESTIMATE_GAS))),
+        Err(NoGas::OverCap(n)) => return Err(over_cap(n)),
+    };
+    let limit = limit_of(estimated, a.pushes, a.route).ok_or_else(|| over_cap(estimated))?;
     let fees = Fees { gas_limit: limit, ..node::fees(&eps, net.chain()).0 };
     let data = data_fee_at(net, &eps, &fees, a, at)?;
     let fees = fees.with_data(data);
-    Ok(Priced { estimated, limit, fees, need_wei: fees.cap_wei().saturating_add(a.value) })
+    Ok(Ok(Priced { estimated, limit, fees, need_wei: fees.cap_wei().saturating_add(a.value) }))
+}
+
+const REST_ASKS: usize = 4;
+
+pub fn rest_of(net: &Net, from: &[u8; 20], a: &Deed, keep: u128, at: u64) -> R<(u128, Priced)> {
+    let have = wei_of(net, from, at)?.saturating_sub(keep);
+    settled(have, |value| price(net, from, &Deed { value, ..a.clone() }, at))
+}
+
+fn settled(have: u128, mut price: impl FnMut(u128) -> R<Priced>) -> R<(u128, Priced)> {
+    let mut p = price(have / 2)?;
+    for _ in 0..REST_ASKS {
+        let value = have.saturating_sub(p.fees.emptying().cap_wei());
+        if value == 0 {
+            return Ok((0, p));
+        }
+        let next = price(value)?;
+        if next.fees.emptying().cap_wei() <= p.fees.emptying().cap_wei() {
+            return Ok((value, next));
+        }
+        p = next;
+    }
+    Ok((have.saturating_sub(p.fees.emptying().cap_wei()), p))
+}
+
+static NEW_STATE: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
+
+const BURNT: [u8; 20] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0xad];
+
+fn never_used(from: &[u8; 20]) -> [u8; 20] {
+    from.map(|b| b ^ 0xa5)
+}
+
+pub fn new_state(net: &Net, from: &[u8; 20]) -> u64 {
+    let held = |all: &[(u64, u64)]| all.iter().find(|(c, _)| *c == net.chain()).map(|(_, gas)| *gas);
+    if let Some(gas) = held(&NEW_STATE.lock().unwrap_or_else(|e| e.into_inner())) {
+        return gas;
+    }
+    let first = Deed { to: never_used(from), value: 1, data: Vec::new(), again: Again::Another, pushes: 0, route: false };
+    let asked = |who: &[u8; 20]| crate::view::height(net).and_then(|(at, _)| price(net, who, &first, at));
+    let Ok(p) = asked(from).or_else(|_| asked(&BURNT)) else { return 0 };
+    let gas = p.estimated.saturating_sub(SEND_GAS);
+    NEW_STATE.lock().unwrap_or_else(|e| e.into_inner()).push((net.chain(), gas));
+    gas
+}
+
+pub const SEND_GAS: u64 = 21_000;
+
+fn wei_of(net: &Net, who: &[u8; 20], at: u64) -> R<u128> {
+    let raw = crate::view::balance(net, &topic(who), at)?.0;
+    raw.parse().map_err(|_| Fault::Endpoint(format!("eth_getBalance {raw}")))
+}
+
+fn rest_now(net: &Net, from: &[u8; 20], a: &Deed, fees: Fees) -> R<(Fees, u128)> {
+    let at = crate::view::height(net)?.0;
+    let data = data_fee_at(net, &net.serving()?, &fees, a, at)?;
+    let fees = fees.with_data(data);
+    let have = wei_of(net, from, at)?;
+    match have.checked_sub(fees.emptying().cap_wei()).filter(|v| *v > 0) {
+        Some(value) => Ok((fees, value.min(a.value))),
+        None => Err(Fault::Execution(format!("insufficient funds 余额 {} 不够加价后的手续费 {}", ether(&have.to_string()), ether(&fees.cap_wei().to_string())))),
+    }
+}
+
+pub fn sends_pending(net: &Net, who: &[u8; 20]) -> R<bool> {
+    let count = |tag: &str| -> R<u64> {
+        let r = from_nodes(net, seam::M_TX_COUNT, &list(vec![text(topic(who)), text(tag)]))?;
+        seam::read_quantity(&r.as_text()?)
+    };
+    Ok(count("pending")? > count("latest")?)
 }
 
 pub fn suggested_fees(net: &Net) -> R<Fees> {
@@ -175,20 +270,28 @@ fn in_doubt(told: &fate::Told, places: usize) -> bool {
 pub fn send(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, p: &Priced, wait: Duration, note: &dyn Fn(&str) -> R<()>, done: &dyn Fn(&Fell) -> R<()>) -> R<Outcome> {
     let desk = Desk::of(home, net, signer, a)?;
     let before = desk.sent()?;
+    let mut call = Call { chain: net.chain(), to: a.to, value: a.value, data: a.data.clone(), again: a.again };
+    let mut fees = p.fees;
     if !before.is_empty() {
         let told = fate::fate(net, &desk.from, &before)?;
         if in_doubt(&told, net.places()) {
             let said: Vec<String> = told.iter().map(|(n, f)| format!("{} {f:?}", n.said())).collect();
             return Err(Fault::Unread(format!("uncertain 先前一笔的去向未能确认:{}", said.join(";"))));
         }
+        if let (Again::Rest, Some(Fate::Unused { nonce })) = (a.again, fate::settle(&told, net.places())) {
+            if before.iter().filter(|(n, _)| *n == nonce).count() > 1 {
+                let raised = Fees { gas_limit: fees.gas_limit, ..raising(home, net, signer, a, nonce, &fees)? };
+                (fees, call.value) = rest_now(net, &desk.from, a, raised)?;
+                call.again = Again::Another;
+            }
+        }
     }
-    let call = Call { chain: net.chain(), to: a.to, value: a.value, data: a.data.clone(), again: a.again };
     let noted: RefCell<Option<String>> = RefCell::new(None);
     let keep = |tx: &str| {
         *noted.borrow_mut() = Some(tx.to_string());
         note(tx)
     };
-    match one::send_noted(Through::Folder, home.machine(), &net.urls(), &call, signer, p.fees, wait, &keep) {
+    match one::send_noted(Through::Folder, home.machine(), &net.urls(), &call, signer, fees, wait, &keep) {
         Ok(fell) => Ok(desk.landed(&fell, done)),
         Err(Stopped::Unnoted(why)) => {
             let tx = noted.borrow().clone().unwrap_or_default();
@@ -199,8 +302,12 @@ pub fn send(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, p: &Pric
     }
 }
 
-pub fn raising(net: &Net, old: &Fees) -> R<Fees> {
-    Ok(Fees::replacing(*old, node::fees(&net.serving()?, net.chain()).0))
+pub fn raising(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, nonce: u64, old: &Fees) -> R<Fees> {
+    let from = signer.from().ok_or_else(|| Fault::Usage("签名的一方给不出地址".into()))?;
+    let dir = sent::place(home.machine(), net.chain(), &from, &a.to, &a.data);
+    let seal = signer.seal_at(&dir).ok_or_else(|| Fault::Usage("已发笔的记录没有钥可封".into()))?;
+    let top = sent::highest_at(&dir, &seal, nonce).map_err(|e| Fault::Usage(format!("已发笔的记录:{e}")))?;
+    Ok(Fees::replacing(top.map_or(*old, |t| old.higher(t)), node::fees(&net.serving()?, net.chain()).0))
 }
 
 pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: &Fees, nonce: u64, note: &dyn Fn(&str) -> R<()>) -> R<String> {
@@ -209,14 +316,19 @@ pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: 
     if before.is_empty() {
         return Err(Fault::Usage(format!("本机没有序号 {nonce} 的这一笔")));
     }
-    if let Some(Fate::Included { tx, .. } | Fate::Reverted { tx, .. }) = fate::settle_fate(net, &desk.from, &before)? {
-        return Err(Fault::Execution(format!("nonce-used 这一笔已上链:{tx}")));
-    }
+    let in_the_way = match fate::settle_fate(net, &desk.from, &before)? {
+        Some(Fate::Included { tx, .. } | Fate::Reverted { tx, .. }) => return Err(Fault::Execution(format!("nonce-used 这一笔已上链:{tx}"))),
+        Some(Fate::Held { tx }) => tx,
+        _ => before.last().map(|(_, h)| topic(h)).unwrap_or_default(),
+    };
     let seal = desk.seal()?;
     let bad = |e: String| Fault::Usage(format!("已发笔的记录:{e}"));
     let held = sent::raw_at(&desk.dir, &seal, nonce).map_err(bad)?;
-    let value = held.as_deref().and_then(value_of_raw).unwrap_or(a.value);
-    let fees = raising(net, old)?;
+    let fees = raising(home, net, signer, a, nonce, old)?;
+    let (fees, value) = match a.again {
+        Again::Rest => rest_now(net, &desk.from, a, fees)?,
+        _ => (fees, held.as_deref().and_then(value_of_raw).unwrap_or(a.value)),
+    };
     let (raw, hash) = signer.sign_plain(net.chain(), a.to, value, &a.data, fees, nonce).map_err(|t| Fault::Usage(format!("没有签成:{t:?}")))?;
     sent::land(&desk.dir, &seal, nonce, &hash, Some(&raw)).map_err(bad)?;
     note(&topic(&hash))?;
@@ -226,48 +338,22 @@ pub fn replace(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, old: 
         match plain::submit(ep.as_mut(), &raw, &hash) {
             Ok(()) => return Ok(topic(&hash)),
             Err(e) if crate::said::already_held(&e) => return Ok(topic(&hash)),
-            Err(e) => last = Some(of_trouble(&node::said_trouble(u.for_transport(), &e))),
+            Err(e) => {
+                let t = node::said_trouble(u.for_transport(), &e);
+                last = Some(of_trouble(&if t.code == Code::Underpriced { Trouble { why: Why::InTheWay { tx: in_the_way.clone(), why: Box::new(t.why) }, ..t } } else { t }));
+            }
         }
     }
     Err(last.unwrap_or_else(|| Fault::Transport("没有节点收下这一笔".into())))
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Counted {
-    pub node: crate::seam::NodeAt,
-    pub used: u64,
-    pub pending: u64,
-}
-
-pub fn counted(net: &Net, from: &[u8; 20]) -> R<Vec<(crate::seam::NodeAt, R<Counted>)>> {
+pub fn gap(net: &Net, from: &[u8; 20], sent: &[(u64, [u8; 32])], nonce: u64) -> R<()> {
     crate::seam();
-    let who = text(topic(from));
-    let nodes = net.opened()?;
-    let names: Vec<crate::seam::NodeAt> = nodes.iter().map(|(url, _)| crate::seam::NodeAt::new(url.as_str())).collect();
-    let read = move |mut ep: Box<dyn zikaron_anchor::rpc::Endpoint + Send>| -> R<(u64, u64)> {
-        let mut one = |tag: &str| {
-            let v = zikaron_anchor::patience::ask(ep.as_mut(), seam::M_TX_COUNT, &list(vec![who.clone(), text(tag)])).map_err(|t| Fault::Unread(format!("{} {t:?}", seam::M_TX_COUNT)))?;
-            zikaron_anchor::tx::hex_qty(&v).ok_or_else(|| Fault::Unread(format!("{} {v:?}", seam::M_TX_COUNT)))
-        };
-        Ok((one("latest")?, one("pending")?))
-    };
-    let got = crate::act::side_by_side(nodes.into_iter().map(|(_, ep)| ep).collect(), read);
-    Ok(names.into_iter().zip(got).map(|(n, r)| (n.clone(), r.map(|(used, pending)| Counted { node: n, used, pending }))).collect())
-}
-
-pub fn over_told(rows: &[Counted], held: &[u64]) -> Vec<crate::seam::NodeAt> {
-    let mut left: Vec<&Counted> = rows.iter().collect();
-    let mut out = Vec::new();
-    while let Some(top) = left.iter().max_by_key(|c| c.pending).copied() {
-        let others: Vec<&Counted> = left.iter().filter(|c| c.node != top.node).copied().collect();
-        let Some(next) = others.iter().map(|c| c.pending).max() else { break };
-        if (next..top.pending).all(|n| held.contains(&n)) {
-            break;
-        }
-        out.push(top.node.clone());
-        left = others;
+    let own: Vec<Own> = sent.iter().map(|(nonce, tx)| Own { chain: Some(net.chain()), from: Some(*from), nonce: *nonce, tx: *tx }).collect();
+    match nonce::gap(&net.serving()?, net.chain(), from, &own, nonce) {
+        Some(g) => Err(of_trouble(&g.trouble())),
+        None => Ok(()),
     }
-    out
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,20 +378,49 @@ pub fn void(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, nonce: u
     sent::void(&desk.dir, &desk.seal()?, &before).map_err(|e| Fault::Usage(format!("已发笔的记录:{e}")))
 }
 
+pub fn took_back(home: &Home, net: &Net, signer: &dyn PlainSigner, a: &Deed, nonce: u64) -> R<()> {
+    let desk = Desk::of(home, net, signer, a)?;
+    let there: Vec<_> = desk.sent()?.into_iter().filter(|(n, _)| *n == nonce).collect();
+    if there.len() > 1 {
+        return Ok(());
+    }
+    sent::void(&desk.dir, &desk.seal()?, &there).map_err(|e| Fault::Usage(format!("已发笔的记录:{e}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn at(estimated: u64, max_fee: u64) -> Priced {
+        let limit = limit_of(estimated, 0, false).unwrap();
+        let fees = Fees { max_fee, priority: 1, gas_limit: limit, from_chain: true, data: 0 };
+        Priced { estimated, limit, fees, need_wei: 0 }
+    }
+
     #[test]
-    fn a_node_that_alone_tells_of_more_is_left_out_unless_this_machine_sent_them() {
-        let c = |node: &str, used: u64, pending: u64| Counted { node: node.into(), used, pending };
-        let rows = [c("http://127.0.0.1:1", 4, 4), c("http://127.0.0.1:2", 4, 6), c("http://127.0.0.1:3", 4, 4)];
-        assert_eq!(over_told(&rows, &[]), vec!["http://127.0.0.1:2".into()], "victim: one whose every later send waits behind a number nobody used");
-        assert_eq!(over_told(&rows, &[4]), vec!["http://127.0.0.1:2".into()], "one of the two is this machine's, the other is nobody's");
-        assert!(over_told(&rows, &[4, 5]).is_empty(), "both were sent from here and one node has them already");
-        let told_twice = [c("http://127.0.0.1:1", 4, 4), c("http://127.0.0.1:2", 4, 6), c("http://127.0.0.1:3", 4, 6)];
-        assert!(over_told(&told_twice, &[]).is_empty(), "a second place says the same");
-        assert!(over_told(&rows[..1], &[]).is_empty(), "one node in the list: its word stands");
+    fn the_rest_is_what_is_left_after_the_fee_of_that_very_sending() {
+        let dear_with_value = |v: u128| Ok(at(if v == 0 { 15_000 } else { 21_000 }, 10));
+        let (value, p) = settled(1_000_000, dear_with_value).unwrap();
+        assert_eq!((value, value + p.fees.cap_wei()), (1_000_000 - 315_000, 1_000_000), "victim: one whose last ETH never leaves because the fee was asked of a sending of nothing");
+        let mut asked = 0;
+        let jumps = |_: u128| {
+            asked += 1;
+            Ok(at(21_000, if asked < 2 { 1 } else { 25 }))
+        };
+        let (value, p) = settled(1_000_000, jumps).unwrap();
+        assert_eq!(value + p.fees.cap_wei(), 1_000_000, "the fee rose between two readings");
+        let mut n = 0;
+        let climbs = |_: u128| {
+            n += 1;
+            Ok(at(21_000, n))
+        };
+        let (value, p) = settled(1_000_000, climbs).unwrap();
+        assert!(value > 0 && value + p.fees.cap_wei() <= 1_000_000);
+        let charged = |_: u128| Ok(Priced { fees: at(21_000, 10).fees.with_data(7_000), ..at(21_000, 10) });
+        let (value, p) = settled(1_000_000, charged).unwrap();
+        assert_eq!(value + p.fees.cap_wei(), 1_000_000 - 7_000, "victim: one who empties a balance on Base and whose sending hangs as soon as the L1 data charge rises");
+        assert_eq!(settled(300_000, dear_with_value).unwrap().0, 0);
+        assert_eq!(settled(0, dear_with_value).unwrap().0, 0);
     }
 
     #[test]

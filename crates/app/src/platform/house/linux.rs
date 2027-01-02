@@ -1,5 +1,9 @@
-pub use super::unix::{alert, console};
-use super::unix::system_home;
+pub use super::unix::{alert, console, downloads_dir, system_home};
+
+pub fn reveal(path: &str) -> Result<(), String> {
+    let dir = std::path::Path::new(path).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
+    super::unix::launch("xdg-open", &[&dir])
+}
 
 pub fn open_url(url: &str) -> Result<(), String> {
     super::unix::launch("xdg-open", &[url])
@@ -18,5 +22,10 @@ pub fn arm_links() -> Result<(), String> {
     let name = format!("{scheme}-url.desktop");
     let entry = super::desktop_entry(&exe.display().to_string());
     std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(&name), entry)).map_err(|e| format!("登记不了 miknah:// 链接:写不进 {}:{e}", dir.display()))?;
-    super::unix::run("xdg-mime", &["default", &name, &format!("x-scheme-handler/{scheme}")]).map_err(|e| format!("登记不了 miknah:// 链接:{e}"))
+    let types = base.join("mime");
+    let packages = types.join("packages");
+    std::fs::create_dir_all(&packages).and_then(|()| std::fs::write(packages.join(format!("{scheme}.xml")), super::MIME_TYPES)).map_err(|e| format!("登记不了 .miknah 文件:写不进 {}:{e}", packages.display()))?;
+    super::unix::run("xdg-mime", &["default", &name, &format!("x-scheme-handler/{scheme}")]).map_err(|e| format!("登记不了 miknah:// 链接:{e}"))?;
+    super::unix::run("update-mime-database", &[&types.display().to_string()]).map_err(|e| format!("登记不了 .miknah 文件:{e}"))?;
+    super::unix::run("xdg-mime", &["default", &name, miknah_literals::literals::DOCUMENT_MIME]).map_err(|e| format!("登记不了 .miknah 文件:{e}"))
 }

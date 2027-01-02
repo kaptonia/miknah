@@ -144,6 +144,7 @@ mod register {
             &["E_APP_SCRIPT"],
             &[],
         ),
+        Verb::new(seam::V_BUNDLE, &[Arg::need("--at", T_PATH), Arg::opt("--from", T_PATH)], &["E_APP_IO"], &[]),
         Verb::window(seam::V_WINDOW, &[Arg::opt("--data", T_PATH), Arg::opt("--lang", T_STR), Arg::opt(seam::OPEN, T_STR)], &["E_APP_NO_DATA"], &[]),
     ];
 }
@@ -188,8 +189,21 @@ fn run(args: &[String]) -> Result<Out, Misuse> {
         seam::V_SKIN => Ok(skin_answer()),
         seam::V_I18N => i18n_answer(&f),
         seam::V_DRIVE => drive_answer(&f),
+        seam::V_BUNDLE => bundle_answer(&f),
         _ => Err(Misuse::verb(Some(verb))),
     }
+}
+
+fn bundle_answer(f: &Flags) -> Result<Out, Misuse> {
+    let at = f.need("--at")?;
+    let from = match f.one("--from") {
+        Some(p) => std::path::PathBuf::from(p),
+        None => std::env::current_exe().map_err(|_| Misuse::missing("--from"))?,
+    };
+    Ok(match app::house::bundle::lay_out(&at, &from) {
+        Err(e) => refuse("E_APP_IO", e),
+        Ok(l) => Out::O(vec![("app", Out::S(l.app)), ("bundleId", Out::S(miknah_literals::literals::BUNDLE_ID.to_string())), ("cli", Out::S(l.cli)), ("executable", Out::S(l.exe)), ("ok", Out::B(true)), ("plist", Out::S(l.plist)), ("scheme", Out::S(miknah_literals::literals::URL_SCHEME.to_string()))]),
+    })
 }
 
 fn watch(budget_ms: u64) -> Result<(), String> {

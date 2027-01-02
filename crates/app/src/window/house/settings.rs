@@ -8,6 +8,7 @@ use crate::window::own::{GasTail, OwnChainPress};
 impl Win {
     pub(in crate::window) fn house_section(&mut self, ui: &mut egui::Ui, sec: crate::nav::Own, _now: f64) {
         match sec {
+            crate::nav::Own::Company => self.set_company(ui),
             crate::nav::Own::Tokens => self.set_tokens(ui),
             crate::nav::Own::Zikaron => self.set_zikaron(ui),
         }
@@ -143,6 +144,7 @@ impl Win {
                 flip = f.switch(ui, t(Key::SetNotifyOthers), "", others, true);
             });
         });
+        self.post_rows(ui);
         if flip {
             self.step(Step::SetNotifyOthers, &[("v", if others { "off" } else { "on" })]);
         }
@@ -189,18 +191,51 @@ impl Win {
     }
 
     pub(in crate::window) fn house_chain_more(&self, ui: &mut egui::Ui, f: &mut card::Form, chain: u64) -> Option<OwnChainPress> {
+        use miknah_vault::chains::Kept;
+        let lines: Vec<crate::ethbridge::Line> = self.net_flows(chain).into_iter().map(|v| crate::ethbridge::Line { id: v.id, head: v.head, sub: v.sub, mark: v.mark, keys: v.keys.iter().rev().map(|k| crate::ethbridge::LineKey { word: k.word.clone(), primary: k.primary, why: k.why.clone() }).collect() }).collect();
+        let mut press = crate::window::ethbridge::flow_lines(ui, f, chain, &lines).map(|(row, k)| OwnChainPress::Flow(chain, row, lines[row].keys.len() - 1 - k));
         if let Err(k) = crate::action::chain::removable(&self.shell, chain)
-            && !matches!(k, miknah_vault::chains::Kept::Only | miknah_vault::chains::Kept::Unread | miknah_vault::chains::Kept::TestMode)
+            && !matches!(k, Kept::Only | Kept::Unread | Kept::TestMode)
             && let Some(w) = crate::action::chain::kept_word(k)
         {
-            f.note(ui, &w);
+            let there = self.shell.desk.held.purse.flows().iter().any(|r| !crate::house::purse::on_net(r) && [r.flow.from, r.flow.to].contains(&chain));
+            if (matches!(k, Kept::Former | Kept::Approved) || k == Kept::Flowing && there) {
+                if f.act(ui, &w, "", key::Key::new(t(Key::ZrWallet), Role::Secondary)).clicked() {
+                    press = Some(OwnChainPress::Wallet);
+                }
+            } else {
+                f.note(ui, &w);
+            }
         }
-        None
+        press
+    }
+
+    fn net_flows(&self, chain: u64) -> Vec<crate::house::purse::FlowView> {
+        self.shell.desk.held.purse.flows().iter().filter(|r| crate::house::purse::on_net(r) && r.flow.from == chain).map(|r| self.shell.flow_view(r)).collect()
+    }
+
+    pub(in crate::window) fn house_chain_pressed(&mut self, p: OwnChainPress) {
+        use super::card_sheets::Card;
+        match p {
+            OwnChainPress::Bridge(from, to) => self.card_open(Some(Card::EthBridge(Box::new(super::wallet_sheets::CrossForm::eth(from, to))))),
+            OwnChainPress::Wallet => self.house_go(Some(HPage::Wallet)),
+            OwnChainPress::Flow(chain, row, k) => {
+                let go = self.net_flows(chain).get(row).and_then(|v| v.keys.get(k)).map(|k| k.go.clone());
+                if let Some(go) = go {
+                    self.flow_pressed(go);
+                }
+            }
+        }
     }
 
     pub(in crate::window) fn house_gas_tail(&self, chain: u64) -> Option<GasTail> {
-        let _ = chain;
-        None
+        let home = self.home_chains();
+        if self.shell.settings.test_mode() {
+            return None;
+        }
+        let to = super::wallet_sheets::eth_targets(&home, chain).into_iter().find(|to| self.eth_why(chain, *to).is_none()).or_else(|| super::wallet_sheets::eth_to(&home, chain))?;
+        let why = self.eth_why(chain, to);
+        Some(GasTail { word: t(super::wallet_sheets::eth_word(&home, chain)).to_string(), lit: why.is_none(), why: why.unwrap_or_default(), press: OwnChainPress::Bridge(chain, to) })
     }
 
     pub(in crate::window) fn house_global_rows(&self, ui: &mut egui::Ui, f: &mut card::Form) -> Option<OwnChainPress> {

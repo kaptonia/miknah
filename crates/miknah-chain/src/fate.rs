@@ -86,5 +86,8 @@ mod tests {
         assert_eq!(settle(&told(&[held, landed.clone(), None]), 3), landed);
         assert_eq!(settle(&told(&[void, reverted.clone()]), 2), reverted);
         assert_eq!(settle(&told(&[None, None]), 2), None);
+        for f in [Fate::Void, Fate::Unused { nonce: 4 }] {
+            assert_eq!(settle(&told(&[Some(f.clone()), None, Some(f.clone()), None]), 4), Some(f), "two of four say so, and the silent two hold nothing up");
+        }
     }
 }

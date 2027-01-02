@@ -5,11 +5,11 @@
  "components": [
   {
    "id": "transport",
-   "familyVersion": 18,
+   "familyVersion": 19,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 17
+    "previous": 18
    },
    "vendored": {
     "path": "vendor/zikaron-crates"
@@ -44,11 +44,11 @@
   },
   {
    "id": "node-answer",
-   "familyVersion": 22,
+   "familyVersion": 23,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 21
+    "previous": 22
    },
    "vendored": {
     "path": "vendor/zikaron-crates"
@@ -66,11 +66,11 @@
   },
   {
    "id": "log-scan",
-   "familyVersion": 25,
+   "familyVersion": 26,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 24
+    "previous": 25
    },
    "vendored": {
     "path": "vendor/zikaron-crates"
@@ -81,11 +81,11 @@
   },
   {
    "id": "tx-send",
-   "familyVersion": 32,
+   "familyVersion": 33,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 31
+    "previous": 32
    },
    "vendored": {
     "path": "vendor/zikaron-crates"
@@ -116,11 +116,11 @@
   },
   {
    "id": "node-agreement",
-   "familyVersion": 27,
+   "familyVersion": 28,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 26
+    "previous": 27
    },
    "vendored": {
     "path": "vendor/zikaron-crates"
@@ -139,20 +139,22 @@
   },
   {
    "id": "os-platform",
-   "familyVersion": 13,
+   "familyVersion": 14,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 12
+    "previous": 13
    },
    "home": [
     "crates/miknah-os/Cargo.toml",
     "crates/miknah-os/src/lib.rs",
     "crates/miknah-os/src/msi.rs",
+    "crates/miknah-os/src/musl.rs",
     "crates/miknah-os/src/proxy.rs",
     "crates/miknah-os/src/unix.rs",
     "crates/miknah-os/src/windows.rs",
-    "crates/miknah-os/tests/entropy_said.rs"
+    "crates/miknah-os/tests/entropy_said.rs",
+    "crates/miknah-os/tests/no_exported_symbol.rs"
    ],
    "tests": [
     {
@@ -210,6 +212,10 @@
     {
      "path": "crates/miknah-os/src/lib.rs",
      "name": "the_home_is_the_systems_own_variable_first"
+    },
+    {
+     "path": "crates/miknah-os/src/musl.rs",
+     "name": "the_system_call_numbers_are_the_kernels"
     },
     {
      "path": "crates/miknah-os/src/proxy.rs",
@@ -334,17 +340,21 @@
     {
      "path": "crates/miknah-os/tests/entropy_said.rs",
      "name": "an_entropy_error_names_its_interface_and_source"
+    },
+    {
+     "path": "crates/miknah-os/tests/no_exported_symbol.rs",
+     "name": "nothing_here_is_given_the_whole_program_as_a_global_symbol"
     }
    ],
    "nameZh": "平台件"
   },
   {
    "id": "durable-write",
-   "familyVersion": 22,
+   "familyVersion": 23,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 21
+    "previous": 22
    },
    "home": [
     "crates/miknah-glue/Cargo.toml",
@@ -699,11 +709,11 @@
   },
   {
    "id": "single-writer",
-   "familyVersion": 24,
+   "familyVersion": 25,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 23
+    "previous": 24
    },
    "home": [
     "crates/app/src/action/home.rs",
@@ -882,11 +892,11 @@
   },
   {
    "id": "local-seal",
-   "familyVersion": 14,
+   "familyVersion": 15,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 13
+    "previous": 14
    },
    "home": [
     "crates/app/src/action/home.rs",
@@ -920,11 +930,11 @@
   },
   {
    "id": "passcode-gate",
-   "familyVersion": 18,
+   "familyVersion": 19,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 17
+    "previous": 18
    },
    "home": [
     "crates/app/src/action/mod.rs",
@@ -966,11 +976,11 @@
   },
   {
    "id": "key-file",
-   "familyVersion": 11,
+   "familyVersion": 12,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 10
+    "previous": 11
    },
    "home": [
     "crates/app/src/action/identity.rs",
@@ -1010,11 +1020,11 @@
   },
   {
    "id": "machine-backup",
-   "familyVersion": 19,
+   "familyVersion": 20,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 18
+    "previous": 19
    },
    "home": [
     "crates/app/src/action/identity.rs",
@@ -1122,11 +1132,11 @@
   },
   {
    "id": "ui-kit",
-   "familyVersion": 32,
+   "familyVersion": 33,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 30
+    "previous": 32
    },
    "home": [
     "crates/app/Cargo.toml",
@@ -1210,6 +1220,7 @@
     "crates/miknah-ui/src/tokens.rs",
     "crates/miknah-ui/src/toolbar.rs",
     "crates/miknah-ui/src/width.rs",
+    "crates/miknah-ui/tests/busy_marks.rs",
     "crates/miknah-ui/tests/compose.rs",
     "crates/miknah-ui/tests/controls.rs",
     "crates/miknah-ui/tests/covers_motion.rs",
@@ -1233,6 +1244,7 @@
     "crates/miknah-ui/tests/sheet_details.rs",
     "crates/miknah-ui/tests/size_with_content.rs",
     "crates/miknah-ui/tests/table_sight.rs",
+    "crates/miknah-ui/tests/tall_rows.rs",
     "crates/miknah-ui/tests/toast_wrap.rs",
     "crates/miknah-ui/tests/whole_rows.rs",
     "crates/miknah-vault/src/when.rs"
@@ -1385,6 +1397,50 @@
     {
      "path": "crates/miknah-ui/src/width.rs",
      "name": "eliding_by_characters_keeps_both_ends_and_never_splits_a_character"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "a_labelled_field_that_checks_is_drawn_at_the_marks_own_pace"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "a_mark_first_seen_ended_does_not_play"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "a_mark_shrinks_with_its_track"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "a_mark_that_stops_working_plays_its_end_once"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "nothing_turns_round_but_the_rail_s_sync_key"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "rows_that_move_or_give_way_to_others_do_not_play"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "the_four_that_work_make_room_for_their_track"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "the_light_goes_through_its_track_on_the_one_beat_and_never_leaves_it"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "the_words_drawn_with_a_mark_come_in_with_its_end"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "under_reduced_motion_nothing_moves_and_the_end_is_at_once"
+    },
+    {
+     "path": "crates/miknah-ui/tests/busy_marks.rs",
+     "name": "without_a_name_a_mark_changes_at_once"
     },
     {
      "path": "crates/miknah-ui/tests/compose.rs",
@@ -2123,6 +2179,62 @@
      "name": "the_rows_a_frame_asks_for_go_with_the_rows_in_sight_not_with_how_many_there_are"
     },
     {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_big_card_with_room_shows_its_title_and_state_whole"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_big_cards_title_stays_when_its_state_does_not_fit"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_line_that_rolls_to_its_next_words_leaves_the_row_as_it_is"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_marked_value_of_several_lines_keeps_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_row_gives_its_height_back_when_its_words_are_one_line_again"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_row_scrolled_out_of_sight_keeps_its_height"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_value_of_several_lines_in_a_sheet_keeps_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "a_value_of_several_lines_keeps_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "an_empty_states_words_of_several_lines_keep_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "info_words_of_several_lines_keep_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "line_breaks_at_the_ends_leave_no_blank"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "one_line_keeps_its_place_and_its_row_as_it_was"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "whatever_draws_several_lines_in_a_row_keeps_off_the_next_row"
+    },
+    {
+     "path": "crates/miknah-ui/tests/tall_rows.rs",
+     "name": "words_of_several_lines_with_no_title_keep_off_the_next_row"
+    },
+    {
      "path": "crates/miknah-ui/tests/toast_wrap.rs",
      "name": "an_english_toast_breaks_between_words_and_a_chinese_one_anywhere"
     },
@@ -2167,11 +2279,11 @@
   },
   {
    "id": "bilingual-table",
-   "familyVersion": 24,
+   "familyVersion": 25,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 23
+    "previous": 24
    },
    "home": [
     "crates/miknah-vault/src/lang.rs"
@@ -2181,11 +2293,11 @@
   },
   {
    "id": "app-skeleton",
-   "familyVersion": 26,
+   "familyVersion": 27,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 25
+    "previous": 26
    },
    "home": [
     ".cargo/config.toml",
@@ -2195,7 +2307,6 @@
     "crates/app/src/shell.rs",
     "crates/app/src/task.rs",
     "crates/app/src/window/landing.rs",
-    "crates/miknah-chain/tests/anchoring.rs",
     "crates/miknah-cli/src/lib.rs",
     "crates/miknah-glue/src/trace.rs",
     "crates/miknah-vault/src/fault.rs",
@@ -2221,30 +2332,6 @@
     {
      "path": "crates/app/src/landing.rs",
      "name": "what_goes_back_goes_back_both_ways"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "a_broadcast_transaction_keeps_its_hash_even_when_the_endpoint_goes_quiet"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "a_reading_stands_only_when_the_endpoints_agree"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "a_value_keeps_the_bytes_it_was_written_as"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "an_incomplete_receipt_is_an_answer_so_the_deadline_says_not_yet"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "one_endpoint_on_one_chain_is_a_single_source_however_many_rounds_ran"
-    },
-    {
-     "path": "crates/miknah-chain/tests/anchoring.rs",
-     "name": "the_transport_reader_takes_what_the_law_does_not"
     },
     {
      "path": "crates/miknah-vault/src/fault.rs",
@@ -2283,11 +2370,11 @@
   },
   {
    "id": "cli-skeleton",
-   "familyVersion": 26,
+   "familyVersion": 27,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 25
+    "previous": 26
    },
    "home": [
     "crates/app/src/bin/miknah.rs",
@@ -2307,6 +2394,18 @@
     },
     {
      "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "a_group_one_of_which_is_filled_in_asks_for_nothing_and_none_is_listed_twice"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "a_moment_left_out_is_the_machines_clock_where_the_host_says_so_and_one_given_is_taken_as_given"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "a_parameters_type_and_words_come_from_the_flags_kind"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
      "name": "a_refused_token_is_named_where_it_stands"
     },
     {
@@ -2316,17 +2415,21 @@
     {
      "path": "crates/miknah-cli/tests/mcp_engine.rs",
      "name": "the_tools_are_read_off_the_verb_table_and_the_table_handed_in"
+    },
+    {
+     "path": "crates/miknah-cli/tests/mcp_engine.rs",
+     "name": "what_an_entry_itself_must_have_is_required_beside_the_home"
     }
    ],
    "nameZh": "命令行骨架与契约自答"
   },
   {
    "id": "packaging-release",
-   "familyVersion": 10,
+   "familyVersion": 11,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 8
+    "previous": 10
    },
    "home": [
     "LICENSE",
@@ -2349,7 +2452,15 @@
     "crates/miknah-pack/src/udif.rs",
     "crates/miknah-pack/src/windows.rs",
     "crates/miknah-pack/tests/notices_generator.rs",
-    "crates/miknah-pack/tests/packaging.rs"
+    "crates/miknah-pack/tests/packaging.rs",
+    "packaging/linux/build.sh",
+    "packaging/linux/check-packages.sh",
+    "packaging/linux/control",
+    "packaging/linux/cross-build.sh",
+    "packaging/linux/make_deb.py",
+    "packaging/linux/miknah-app.desktop",
+    "packaging/macos/Info.plist",
+    "packaging/macos/build.sh"
    ],
    "tests": [
     {
@@ -2610,6 +2721,22 @@
     },
     {
      "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_app_laid_out_alone_is_left_before_anything_signs_and_an_app_given_is_not_built"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_appimage_is_made_of_the_pinned_runtime_only"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_deb_is_summed_before_the_appimage_is_tried"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_path_mappings_are_spelled_in_one_place"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
      "name": "the_preview_packaging_workflow_reads_only_and_starts_only_by_a_four_part_tag_or_by_hand"
     },
     {
@@ -2621,11 +2748,11 @@
   },
   {
    "id": "ci-toolchain",
-   "familyVersion": 9,
+   "familyVersion": 10,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 8
+    "previous": 9
    },
    "home": [
     ".github/workflows/test.yml",
@@ -2650,6 +2777,22 @@
     },
     {
      "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_app_laid_out_alone_is_left_before_anything_signs_and_an_app_given_is_not_built"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_appimage_is_made_of_the_pinned_runtime_only"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_deb_is_summed_before_the_appimage_is_tried"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
+     "name": "the_path_mappings_are_spelled_in_one_place"
+    },
+    {
+     "path": "crates/miknah-pack/tests/packaging.rs",
      "name": "the_preview_packaging_workflow_reads_only_and_starts_only_by_a_four_part_tag_or_by_hand"
     },
     {
@@ -2661,11 +2804,11 @@
   },
   {
    "id": "family-literals",
-   "familyVersion": 11,
+   "familyVersion": 12,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 10
+    "previous": 11
    },
    "home": [
     "crates/miknah-vault/src/keybox.rs"
@@ -2675,11 +2818,11 @@
   },
   {
    "id": "structure-pins",
-   "familyVersion": 21,
+   "familyVersion": 22,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 20
+    "previous": 21
    },
    "home": [],
    "tests": [],
@@ -2687,11 +2830,11 @@
   },
   {
    "id": "cli-desktop",
-   "familyVersion": 31,
+   "familyVersion": 32,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 30
+    "previous": 31
    },
    "home": [
     "crates/app/src/action/mod.rs",
@@ -3118,11 +3261,11 @@
   },
   {
    "id": "sealed-layer",
-   "familyVersion": 15,
+   "familyVersion": 16,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 14
+    "previous": 15
    },
    "home": [
     "crates/miknah-cli/src/sealed.rs",
@@ -3236,11 +3379,11 @@
   },
   {
    "id": "md-editor",
-   "familyVersion": 6,
+   "familyVersion": 7,
    "origin": {
     "by": "GALEED",
     "from": "ERAVON",
-    "previous": 5
+    "previous": 6
    },
    "home": [
     "crates/miknah-ui/src/mdedit.rs",
@@ -3435,49 +3578,20 @@
     "from": "ERAVON",
     "previous": 1
    },
-   "home": [
-    "crates/miknah-send/src/behind.rs",
-    "crates/miknah-send/tests/behind.rs"
-   ],
-   "tests": [
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "a_part_stands_only_while_auditing_and_the_whole_replaces_it"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "a_result_is_kept_by_its_key_and_read_back_after_a_restart"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "a_step_before_the_result_runs_first_and_its_error_is_the_audits"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "an_audit_gives_way_to_a_read_in_front"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "an_audit_is_not_audited_then_auditing_then_its_result"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "audits_asked_wait_in_one_queue_and_run_in_turn"
-    },
-    {
-     "path": "crates/miknah-send/tests/behind.rs",
-     "name": "the_steps_state_is_read_while_it_runs"
-    }
-   ],
+   "vendored": {
+    "path": "vendor/zikaron-crates"
+   },
+   "home": [],
+   "tests": [],
    "nameZh": "后台审计"
   },
   {
    "id": "page-reads",
-   "familyVersion": 1,
+   "familyVersion": 2,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": null
+    "previous": 1
    },
    "home": [
     "crates/miknah-vault/src/reads.rs"
@@ -3514,11 +3628,11 @@
   },
   {
    "id": "identity-page",
-   "familyVersion": 6,
+   "familyVersion": 7,
    "origin": {
-    "by": "ERAVON",
+    "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 5
+    "previous": 6
    },
    "home": [
     "crates/app/src/window/identity.rs"
@@ -3537,11 +3651,11 @@
   },
   {
    "id": "first-run",
-   "familyVersion": 4,
+   "familyVersion": 5,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 3
+    "previous": 4
    },
    "home": [
     "crates/app/src/steps.rs",
@@ -3552,11 +3666,11 @@
   },
   {
    "id": "deploy-table",
-   "familyVersion": 4,
+   "familyVersion": 5,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 3
+    "previous": 4
    },
    "home": [
     "crates/miknah-vault/src/deploy.rs"
@@ -3595,24 +3709,17 @@
   },
   {
    "id": "chain-pages",
-   "familyVersion": 8,
+   "familyVersion": 9,
    "origin": {
-    "by": "ERAVON",
+    "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 7
+    "previous": 8
    },
    "home": [
     "crates/app/src/chainpages.rs",
-    "crates/app/src/window/chainpages.rs",
-    "crates/miknah-literals/src/factory.rs",
-    "crates/miknah-send/src/fingerprint.rs"
+    "crates/app/src/window/chainpages.rs"
    ],
-   "tests": [
-    {
-     "path": "crates/miknah-literals/src/factory.rs",
-     "name": "each_factory_row_names_its_chain_once_with_three_nodes_of_three_hosts"
-    }
-   ],
+   "tests": [],
    "nameZh": "网络页、添加网络与向导选网络"
   },
   {
@@ -3632,11 +3739,11 @@
   },
   {
    "id": "amount-units",
-   "familyVersion": 1,
+   "familyVersion": 2,
    "origin": {
     "by": "GALEED",
     "from": "ERAVON",
-    "previous": null
+    "previous": 1
    },
    "home": [
     "crates/miknah-literals/src/units.rs"
@@ -3683,11 +3790,11 @@
   },
   {
    "id": "address-book",
-   "familyVersion": 1,
+   "familyVersion": 2,
    "origin": {
     "by": "ERAVON",
     "from": "ERAVON",
-    "previous": null
+    "previous": 1
    },
    "home": [
     "crates/app/src/window/house/addrbook.rs",
@@ -3745,14 +3852,13 @@
   },
   {
    "id": "record-anchor",
-   "familyVersion": 2,
+   "familyVersion": 3,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 1
+    "previous": 2
    },
    "home": [
-    "crates/miknah-chain/src/input.rs",
     "crates/miknah-record/src/book.rs",
     "crates/miknah-record/src/recordanchor.rs",
     "crates/miknah-record/src/recordcheck.rs",
@@ -3992,11 +4098,11 @@
   },
   {
    "id": "update-check",
-   "familyVersion": 2,
+   "familyVersion": 3,
    "origin": {
     "by": "ZIKARON",
     "from": "ERAVON",
-    "previous": 1
+    "previous": 2
    },
    "home": [
     "crates/app/src/update.rs",
@@ -4016,12 +4122,117 @@
    "home": [
     "crates/app/src/ethbridge.rs",
     "crates/app/src/window/ethbridge.rs",
+    "crates/miknah-ethbridge/Cargo.toml",
+    "crates/miknah-ethbridge/src/abi.rs",
+    "crates/miknah-ethbridge/src/deposit.rs",
+    "crates/miknah-ethbridge/src/find.rs",
+    "crates/miknah-ethbridge/src/host.rs",
+    "crates/miknah-ethbridge/src/judge.rs",
+    "crates/miknah-ethbridge/src/lib.rs",
+    "crates/miknah-ethbridge/src/steps.rs",
+    "crates/miknah-ethbridge/src/withdraw.rs",
+    "crates/miknah-ethbridge/tests/ethbridge.rs",
+    "crates/miknah-ethbridge/tests/samples/base-withdraw.json",
+    "crates/miknah-ethbridge/tests/samples/op-withdraw.json",
+    "crates/miknah-ethbridge/tests/withdraw_sample.rs",
     "crates/miknah-literals/src/ethbridge.rs"
    ],
    "tests": [
     {
      "path": "crates/app/src/ethbridge.rs",
      "name": "the_entry_points_at_a_chain_in_the_home_first_and_lists_only_chains_in_the_home"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/abi.rs",
+     "name": "a_log_that_is_not_a_deposit_or_is_cut_short_is_refused_by_name"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/abi.rs",
+     "name": "the_arrival_hash_of_a_real_arbitrum_deposit_is_the_one_arbitrum_holds"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/abi.rs",
+     "name": "the_arrival_hash_of_a_real_deposit_is_the_one_the_target_chain_holds"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/abi.rs",
+     "name": "the_protocol_selectors_and_topics_are_the_ones_the_chain_answers_to"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/withdraw.rs",
+     "name": "a_proof_that_does_not_hash_to_its_root_is_refused"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/withdraw.rs",
+     "name": "the_prove_call_carries_the_tuple_the_index_and_each_proof_node"
+    },
+    {
+     "path": "crates/miknah-ethbridge/src/withdraw.rs",
+     "name": "the_withdrawal_hash_and_its_slot_follow_the_portal_encoding"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_deposit_is_judged_from_signing_through_sent_to_gone_once_the_l2_finalizes_it"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_deposit_is_taken_back_from_the_chain_by_scan_and_by_hash_into_the_same_record"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_record_left_without_its_transaction_waits_is_numbered_from_the_chain_or_is_dropped"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_reverted_deposit_leaves_the_book_and_a_lane_not_in_the_table_is_said_as_such"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_send_answered_with_a_hash_another_record_holds_leaves_one_record_for_it"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_send_keeps_the_record_with_its_hash_and_an_unsent_failure_leaves_no_record"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "a_withdrawal_is_judged_from_its_start_to_claimable_and_taken_back_when_its_start_lost_its_hash"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "an_op_withdrawal_left_without_its_transaction_is_looked_for_since_its_birth_and_numbered_however_late_the_program_reopens"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/ethbridge.rs",
+     "name": "the_eth_bridge_files_name_no_wallet_standard_or_cli_crate_no_cctp_or_swap_and_no_network_page_hook"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_game_of_a_type_this_version_does_not_read_is_no_game_to_prove_against"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_game_whose_claim_does_not_match_is_passed_over"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_node_whose_proof_does_not_check_is_passed_over_for_the_next_and_all_bad_names_each"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_real_base_proof_is_rebuilt_byte_for_byte_from_a_game_that_counts_blocks_by_its_sequence_number"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_real_mainnet_proof_is_rebuilt_byte_for_byte_from_the_chain"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "a_withdrawal_starts_only_when_a_game_can_prove_it_and_says_the_wait_before_the_claim"
+    },
+    {
+     "path": "crates/miknah-ethbridge/tests/withdraw_sample.rs",
+     "name": "real_claims_are_rebuilt_and_their_hashes_are_the_portals"
     },
     {
      "path": "crates/miknah-literals/src/ethbridge.rs",
@@ -4040,13 +4251,21 @@
   },
   {
    "id": "case-post",
-   "familyVersion": 2,
+   "familyVersion": 3,
    "origin": {
     "by": "ERAVON",
     "from": "ERAVON",
-    "previous": 1
+    "previous": 2
    },
    "home": [
+    "crates/miknah-casepost-stand/Cargo.toml",
+    "crates/miknah-casepost-stand/src/main.rs",
+    "crates/miknah-casepost-stand/src/stand/files.rs",
+    "crates/miknah-casepost-stand/src/stand/judge.rs",
+    "crates/miknah-casepost-stand/src/stand/keys.rs",
+    "crates/miknah-casepost-stand/src/stand/mod.rs",
+    "crates/miknah-casepost-stand/src/stand/relay.rs",
+    "crates/miknah-casepost-stand/src/tls.rs",
     "crates/miknah-casepost/Cargo.toml",
     "crates/miknah-casepost/src/b64.rs",
     "crates/miknah-casepost/src/blossom.rs",
@@ -4055,6 +4274,7 @@
     "crates/miknah-casepost/src/file.rs",
     "crates/miknah-casepost/src/halt.rs",
     "crates/miknah-casepost/src/hexs.rs",
+    "crates/miknah-casepost/src/hidden.rs",
     "crates/miknah-casepost/src/host.rs",
     "crates/miknah-casepost/src/http.rs",
     "crates/miknah-casepost/src/json.rs",
@@ -4079,6 +4299,138 @@
     "crates/miknah-casepost/src/ws.rs"
    ],
    "tests": [
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_enters_the_book_at_once_with_every_station_down_and_goes_out_later"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_kept_unsent_before_a_key_was_handed_over_is_never_sent_after_it_under_the_new_key"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_put_while_a_live_line_is_open_is_heard_without_asking_again"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_sealed_to_the_key_before_and_never_fetched_is_read_after_the_key_was_changed"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_taken_while_another_is_being_sent_is_kept"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_that_arrives_while_the_chain_cannot_be_read_is_kept_and_taken_once_it_is_read"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_letter_waits_for_facts_read_after_it_was_pressed_and_a_handed_over_key_sends_nothing"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_resend_reaches_one_who_set_up_later_one_whose_station_came_back_and_one_who_changed_keys"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "a_silent_file_server_costs_its_floor_and_every_refusal_is_named"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "each_send_reads_the_switch_from_the_directory_and_none_from_a_kept_card"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "one_who_no_longer_holds_a_seat_is_refused_and_leaves_no_letter"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/flow.rs",
+     "name": "receiving_is_switched_only_by_the_key_in_office_and_a_notice_no_station_took_is_said"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/halt.rs",
+     "name": "a_relay_that_never_answers_lets_go_within_a_slice_once_halted"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "a_hidden_file_reaches_only_the_other_party_and_its_receipt_names_nothing_to_the_judge"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "a_key_handed_over_sends_neither_half"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "either_party_hands_the_judge_the_very_letter_and_he_ties_it_to_the_stand_in_he_got"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "no_wrap_of_a_hidden_letter_goes_to_a_judge_on_the_first_try_the_later_one_the_resend_or_after_the_seat_changed"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "the_judge_learns_nothing_until_the_other_party_has_it"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "three_seats_with_the_judge_run_as_a_program_of_its_own"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/hidden.rs",
+     "name": "with_no_judge_who_accepted_a_hidden_message_is_refused_and_nothing_enters_the_book"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/host.rs",
+     "name": "the_case_post_component_names_no_store_session_or_vault_of_this_product"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/host.rs",
+     "name": "two_members_of_a_case_exchange_a_letter_with_a_file_through_a_host_that_only_answers_its_ports"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/moving.rs",
+     "name": "a_file_sent_and_fetched_on_a_slow_https_server_shows_its_share_climb_with_the_bytes_and_turn_once_every_byte_is_through"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/observe.rs",
+     "name": "each_request_to_a_station_is_told_once_and_nothing_is_told_with_no_watcher"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_file_goes_up_and_comes_back_only_with_both_hashes_right"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_message_reaches_each_member_once_and_only_on_its_line"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_relay_that_asks_for_auth_is_answered_with_each_key"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_relay_that_did_not_answer_keeps_its_mark_and_a_letter_backdated_to_the_edge_still_arrives_later"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_relay_without_a_user_agent_line_would_refuse_and_ours_carries_one"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "a_strangers_letter_fails_the_line_check_and_a_wrong_file_key_drops_the_whole_wrap"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "each_refusing_file_server_has_its_name_and_the_probe_reads_media_only"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "the_four_answers_for_an_address"
+    },
+    {
+     "path": "crates/miknah-casepost-stand/tests/post.rs",
+     "name": "the_judge_actor_reads_its_line_fetches_with_both_checks_and_answers_with_a_receipt"
+    },
     {
      "path": "crates/miknah-casepost/src/b64.rs",
      "name": "a_non_canonical_tail_and_a_wrong_pad_do_not_read"
@@ -4132,6 +4484,22 @@
      "name": "only_lowercase_hex_reads"
     },
     {
+     "path": "crates/miknah-casepost/src/hidden.rs",
+     "name": "a_judge_matches_only_the_very_letter_sent_in_that_case_by_that_sender"
+    },
+    {
+     "path": "crates/miknah-casepost/src/hidden.rs",
+     "name": "a_stand_in_reads_back_whole_and_one_broken_rule_makes_it_plain_words"
+    },
+    {
+     "path": "crates/miknah-casepost/src/hidden.rs",
+     "name": "content_and_stand_in_are_one_only_when_key_print_and_kind_agree"
+    },
+    {
+     "path": "crates/miknah-casepost/src/hidden.rs",
+     "name": "the_fingerprint_is_the_sha256_of_the_salt_the_id_and_the_signature"
+    },
+    {
      "path": "crates/miknah-casepost/src/http.rs",
      "name": "a_length_and_a_chunked_body_both_read"
     },
@@ -4177,6 +4545,10 @@
     },
     {
      "path": "crates/miknah-casepost/src/member.rs",
+     "name": "a_message_is_hidden_only_by_a_party_on_the_group_once_a_judge_in_it_has_accepted"
+    },
+    {
+     "path": "crates/miknah-casepost/src/member.rs",
      "name": "the_members_are_the_current_keys_of_the_parties_and_the_live_and_last_judges"
     },
     {
@@ -4209,6 +4581,10 @@
     },
     {
      "path": "crates/miknah-casepost/src/post.rs",
+     "name": "one_who_has_the_letter_is_not_taken_for_one_still_owed_by_a_try_that_ran_beside"
+    },
+    {
+     "path": "crates/miknah-casepost/src/post.rs",
      "name": "two_letters_sent_in_one_second_carry_increasing_times_so_readers_keep_their_order"
     },
     {
@@ -4238,6 +4614,10 @@
     {
      "path": "crates/miknah-casepost/src/table.rs",
      "name": "in_a_test_build_the_stations_unset_are_never_the_shipped_public_ones"
+    },
+    {
+     "path": "crates/miknah-casepost/src/transcript.rs",
+     "name": "a_record_whose_senders_key_is_bound_nowhere_is_told_apart_from_one_that_was_changed"
     },
     {
      "path": "crates/miknah-casepost/src/transcript.rs",
@@ -4282,8 +4662,35 @@
     "from": "ERAVON",
     "previous": 1
    },
-   "home": [],
-   "tests": [],
+   "home": [
+    "crates/app/src/window/house/chatcard.rs"
+   ],
+   "tests": [
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "letters_from_others_sit_left_after_the_avatar_mine_sit_right_and_the_input_row_holds_the_card_bottom"
+    },
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "the_key_by_the_clip_answers_only_when_ready"
+    },
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "the_letter_just_sent_springs_from_its_corner_only_while_its_entry_is_new_and_fades_alone_when_motion_is_reduced"
+    },
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "the_stream_has_a_day_pill_per_day_and_the_new_line_before_the_first_unread_letter_from_others"
+    },
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "the_unread_count_sits_after_the_right_edge_the_kit_draws_for_the_last_tab"
+    },
+    {
+     "path": "crates/app/src/window/house/chatcard.rs",
+     "name": "what_is_on_its_way_shows_the_small_track_and_a_letter_that_lands_does_not_move_its_row"
+    }
+   ],
    "nameZh": "案内消息的对话卡"
   }
  ]

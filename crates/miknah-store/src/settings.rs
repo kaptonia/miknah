@@ -274,6 +274,7 @@ pub mod hand_on {
     pub const REGISTER: &str = "register";
     pub const EXPIRE: &str = "expire";
     pub const REVOKE: &str = "revoke";
+    pub const RESIGN: &str = "resign";
 }
 
 impl HandOn {
@@ -313,7 +314,7 @@ impl HandOn {
             other => return Err(bad(format!("的 landed 要是真假,档上是 {other:?}"))),
         };
         let h = HandOn { chain, from: text("from", true)?, kind: text("kind", true)?, id: text("id", true)?, digest: text("digest", true)?, logic: text("logic", false)?, how: text("how", true)?, landed };
-        if ![hand_on::CONTRACT, hand_on::OFFER, hand_on::TERMS].contains(&h.kind.as_str()) || ![hand_on::REGISTER, hand_on::EXPIRE, hand_on::REVOKE].contains(&h.how.as_str()) {
+        if ![hand_on::CONTRACT, hand_on::OFFER, hand_on::TERMS].contains(&h.kind.as_str()) || ![hand_on::REGISTER, hand_on::EXPIRE, hand_on::REVOKE, hand_on::RESIGN].contains(&h.how.as_str()) {
             return Err(bad(format!("的 kind 或 how 不认得:{} {}", h.kind, h.how)));
         }
         Ok(h)

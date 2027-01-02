@@ -18,3 +18,9 @@ miknah-galeed = { path = "../miknah-galeed" }
 miknah-terms = { path = "../miknah-terms" }
 miknah-link = { path = "../miknah-link" }
 miknah-literals = { path = "../miknah-literals" }
+
+miknah-vault = { path = "../miknah-vault" }
+miknah-contracts = { path = "../miknah-contracts" }
+
+[dev-dependencies]
+miknah-ui = { path = "../miknah-ui" }

@@ -100,7 +100,7 @@ impl NodeAt {
     }
 
     pub fn said(&self) -> String {
-        miknah_net::sayable(&rooted(&self.0))
+        if crate::deploy::in_the_table(&self.0) { self.0.clone() } else { miknah_net::sayable(&rooted(&self.0)) }
     }
 
     pub(crate) fn written(&self) -> &str {
@@ -331,6 +331,22 @@ mod tests {
         parse_url("http://127.0.0.1:8545").expect("reads");
         let out = miknah_literals::echo::scrub(br#"{"a":"https://rpc.example/v3/PATHKEY?q=QUERYKEY","b":"http://127.0.0.1:8545"}"#);
         assert_eq!(String::from_utf8(out).expect("utf-8"), r#"{"a":"https://rpc.example","b":"http://127.0.0.1:8545"}"#);
+    }
+
+    #[test]
+    fn an_address_of_the_built_in_table_is_said_whole_and_a_longer_one_at_its_host_is_not() {
+        for (written, said) in [
+            ("https://logs.galeed.xyz/op-sepolia", "https://logs.galeed.xyz/op-sepolia"),
+            ("https://logs.galeed.xyz/op-sepolia/S3CRETk3y", "https://logs.galeed.xyz"),
+            ("https://1rpc.io/eth", "https://1rpc.io/eth"),
+            ("https://1rpc.io/op", "https://1rpc.io/op"),
+            ("https://1rpc.io/base", "https://1rpc.io/base"),
+            ("https://1rpc.io/S3CRETk3y/eth", "https://1rpc.io"),
+        ] {
+            parse_url(written).expect("reads");
+            let out = miknah_literals::echo::scrub(written.as_bytes());
+            assert_eq!(String::from_utf8(out).expect("text"), said, "victim: one who cannot tell which index his chain is read from, and one whose key in the path is shown");
+        }
     }
 
     #[test]

@@ -2,8 +2,10 @@ use super::*;
 
 impl Win {
     pub(super) fn rail_count(&self, item: Place) -> usize {
-        let _ = item;
-        0
+        match item {
+            Place::View(crate::nav::View::Alerts, _) => self.shell.notes_open() + self.shell.desk.held.post.mail().filter(|m| m.set.as_ref().is_some_and(|s| s.on)).map_or(0, crate::house::post::Mail::new_ones),
+            _ => 0,
+        }
     }
 
     pub(super) fn detail_route(&self, route: &Route) -> bool {
@@ -78,6 +80,10 @@ impl Win {
     }
 
     pub(super) fn title_of(&self, route: &Route) -> String {
+        self.title_said(route)
+    }
+
+    fn title_said(&self, route: &Route) -> String {
         match route {
             Route::Root(Place::SettingsHome) | Route::Root(Place::Settings(_)) => t(Key::NavSettings).to_string(),
             Route::Section(s) => t(s.key()).to_string(),

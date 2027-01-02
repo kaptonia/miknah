@@ -1,6 +1,9 @@
-#[cfg(target_os = "linux")]
 pub fn system_home() -> String {
     miknah_os::user_home().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+pub fn downloads_dir(home: &str) -> String {
+    std::path::Path::new(home).join("Downloads").to_string_lossy().into_owned()
 }
 
 pub fn console() -> bool {

@@ -29,7 +29,7 @@ interface IMiknahPanelBook {
 
 /// The logic's registries as an instance, the term module and the verifier read them (standard s1, s2a).
 interface IMiknahLogic {
-    function take(bytes32 offerHash) external;
+    function take(bytes32 salt, bytes32 offerHash) external;
 
     function consented(address who, bytes32 digest) external view returns (bool);
     function funds(address key, address fund) external view returns (bool);

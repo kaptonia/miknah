@@ -159,7 +159,7 @@ mod tests {
         for d in KNOWN {
             let _ = d.registry_address();
             assert!(d.nodes.iter().all(|u| u.starts_with("https://")), "公共节点须 TLS");
-            assert!(d.nodes.len() >= 2, "至少两家");
+            assert_eq!(d.nodes.len(), 4, "{}: 四处", d.name);
             assert!(d.nodes.iter().enumerate().all(|(i, u)| !d.nodes[..i].contains(u)), "各处互不相同");
             assert_ne!(d.name, CUSTOM);
         }
@@ -223,12 +223,12 @@ mod tests {
         assert_eq!(
             indexed,
             [
-                ("mainnet", vec![]),
-                ("sepolia", vec![]),
-                ("op-sepolia", vec![]),
-                ("op-mainnet", vec![]),
-                ("base", vec![]),
-                ("base-sepolia", vec![]),
+                ("mainnet", vec!["https://logs.galeed.xyz/mainnet"]),
+                ("sepolia", vec!["https://logs.galeed.xyz/sepolia"]),
+                ("op-sepolia", vec!["https://logs.galeed.xyz/op-sepolia"]),
+                ("op-mainnet", vec!["https://logs.galeed.xyz/optimism"]),
+                ("base", vec!["https://logs.galeed.xyz/base"]),
+                ("base-sepolia", vec!["https://logs.galeed.xyz/base-sepolia"]),
             ],
             "the six chains the service keeps; Arbitrum One reads as today; victim: one whose wide log reads public nodes refuse"
         );
@@ -248,7 +248,7 @@ mod tests {
         let mut near = miknah_seal::ground::Chain { nodes: vec!["http://192.168.1.7:8545".into()], ..c.clone() };
         assert!(!crate::own::seed_log_indexes(&mut near) && near.log_indexes.is_empty(), "nor one read through a private network alone");
         let mut public = miknah_seal::ground::Chain { nodes: vec!["https://own.example".into()], ..c.clone() };
-        assert!(crate::own::seed_log_indexes(&mut public) && public.log_indexes == crate::own::given_indexes(d.chain_id), "one read through the owner's own public node takes it; victim: one whose node refuses a wide log read and who is never told of the index");
+        assert!(crate::own::seed_log_indexes(&mut public) && public.log_indexes == d.log_indexes, "one read through the owner's own public node takes it; victim: one whose node refuses a wide log read and who is never told of the index");
         assert!(crate::own::seed_log_indexes(&mut c), "an old home's chain takes the row's log index node");
         assert_eq!(c.log_indexes, ["https://logs.galeed.xyz/sepolia".to_string()]);
         assert!(!crate::own::seed_log_indexes(&mut c), "once");
@@ -257,8 +257,8 @@ mod tests {
         assert!(c.log_indexes.is_empty());
         let mut custom = miknah_seal::ground::Chain { nodes: vec![d.nodes[0].to_string()], ..miknah_seal::ground::Chain::new(d.chain_id, miknah_seal::ground::Standing::Write, [0x77; 20], 0) };
         assert!(!crate::own::seed_log_indexes(&mut custom) && custom.log_indexes.is_empty(), "a custom network's chain takes none");
-        let test = named("op-sepolia").expect("a row");
-        let mut a = miknah_seal::ground::Chain { nodes: vec![test.nodes[0].to_string()], ..miknah_seal::ground::Chain::new(test.chain_id, miknah_seal::ground::Standing::Watch, logic, test.from_block) };
+        let arb = miknah_literals::constants::NETWORK_ARBITRUM;
+        let mut a = miknah_seal::ground::Chain { nodes: vec![arb.factory[0].to_string()], ..miknah_seal::ground::Chain::new(arb.chain_id, miknah_seal::ground::Standing::Watch, logic, 0) };
         assert!(!crate::own::seed_log_indexes(&mut a) && a.log_indexes.is_empty(), "a row with none gives none");
         let base = named("base").expect("a row");
         let mut b = miknah_seal::ground::Chain { nodes: vec![base.nodes[0].to_string()], ..miknah_seal::ground::Chain::new(base.chain_id, miknah_seal::ground::Standing::Write, logic, base.from_block) };

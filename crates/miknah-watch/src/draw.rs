@@ -3,7 +3,9 @@ use std::time::Duration;
 use miknah_standard::chain::{Live, Status};
 use miknah_standard::order::Deal;
 use miknah_standard::state::{self, SEED_BLOCKS};
+use miknah_terms::derive::Party;
 
+use crate::clock;
 use crate::mark::{mark, FEATURE};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,10 +29,10 @@ impl Auto {
     }
 }
 
-pub fn by_itself(d: &Deal, l: &Live) -> Option<Auto> {
+pub fn by_itself(d: &Deal, l: &Live, me: Party, block_ms: u64) -> Option<Auto> {
     mark(FEATURE);
     let s = &l.status;
-    let due = watched(d.by_guild(), s) && s.pending_draw && !state::draw_lapsed(l) && l.now.block > s.draw_block;
+    let due = watched(d.by_guild(), s) && s.pending_draw && !state::draw_lapsed(l) && l.now.block > s.draw_block && !yields(l, me, block_ms);
     due.then(|| Auto { chain: d.chain, instance: d.instance.clone(), draw_block: s.draw_block })
 }
 
@@ -40,6 +42,24 @@ pub fn watched(by_guild: bool, s: &Status) -> bool {
 
 const LOOKS: u64 = 8;
 const MOST_MS: u64 = 60_000;
+const PAYER_MS: u64 = 30_000;
+const MOST_BEHIND: u64 = SEED_BLOCKS / 4;
+
+pub fn behind(block_ms: u64) -> u64 {
+    let looked = u64::try_from(pace(false, block_ms).as_millis()).unwrap_or(MOST_MS);
+    (looked + PAYER_MS).div_ceil(block_ms.max(1)).min(MOST_BEHIND)
+}
+
+fn places(s: &Status, me: Party) -> u64 {
+    u64::from(s.seats == 0) + u64::from(me == Party::Serving)
+}
+
+pub fn yields(l: &Live, me: Party, block_ms: u64) -> bool {
+    let (s, each) = (&l.status, behind(block_ms));
+    let first = s.draw_block.saturating_add(each.saturating_mul(places(s, me)));
+    let short = clock::draw_by(l, block_ms).is_some_and(|by| by < clock::block_time(&l.now, l.now.block.saturating_add(each), block_ms));
+    first > s.draw_block && l.now.block <= first && !short
+}
 
 pub fn pace(pending: bool, block_ms: u64) -> Duration {
     let each = block_ms.max(1);

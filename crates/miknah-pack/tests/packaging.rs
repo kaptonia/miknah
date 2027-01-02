@@ -8,6 +8,39 @@ fn read(rel: &str) -> String {
     std::fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
 
+const SCRIPTS: [&str; 4] = ["packaging/linux/build.sh", "packaging/linux/cross-build.sh", "packaging/linux/build-server.sh", "packaging/macos/build.sh"];
+
+#[test]
+fn the_path_mappings_are_spelled_in_one_place() {
+    let mut spelled = Vec::new();
+    for dir in ["packaging/linux", "packaging/macos", ".github/workflows"] {
+        for e in std::fs::read_dir(root().join(dir)).expect("folder").flatten() {
+            let text = std::fs::read_to_string(e.path()).unwrap_or_default();
+            if text.contains("--remap-path-prefix") {
+                spelled.push(e.path().display().to_string());
+            }
+        }
+    }
+    assert!(spelled.is_empty(), "path mappings spelled outside the one table: {spelled:?}");
+    for s in SCRIPTS {
+        assert!(read(s).contains("rustflags --target-dir"), "{s} takes the flags from the one table");
+    }
+    assert!(read(".github/workflows/test.yml").contains("miknah-pack rustflags --target-dir"), "the CI step too");
+}
+
+#[test]
+fn the_appimage_is_made_of_the_pinned_runtime_only() {
+    for s in ["packaging/linux/build.sh", "packaging/linux/cross-build.sh"] {
+        let text = read(s);
+        let code: String = text.lines().filter(|l| !l.trim_start().starts_with('#')).collect::<Vec<_>>().join("\n");
+        assert!(!code.contains("appimagetool"), "{s} runs no appimagetool");
+        assert!(code.contains("appimage-runtime \"$RUNTIME\" --arch"), "{s} checks the runtime against its architecture's pin");
+        assert!(code.contains("appimage-runtime --url --arch") && !text.contains("releases/download"), "{s} fetches it from where the pin says, spelling no address of its own");
+        assert!(code.contains("appimage-runtime --cut \"$WORK/released.AppImage\" --arch") && code.matches("released.AppImage").count() == 2, "{s} cuts the runtime off the fetched AppImage, and does nothing else with it");
+        assert!(code.contains("mksquashfs") && code.contains("cat \"$RUNTIME\" \"$WORK/image.squashfs\""), "{s} lays the image after the runtime");
+    }
+}
+
 #[test]
 fn every_package_is_named_by_the_version_the_packaging_tool_says() {
     let manifest = read("Cargo.toml");
@@ -17,6 +50,15 @@ fn every_package_is_named_by_the_version_the_packaging_tool_says() {
     assert_eq!(miknah_pack::windows::version(&root()), Ok(whole.clone()));
     let said = std::process::Command::new(env!("CARGO_BIN_EXE_miknah-pack")).arg("version").output().expect("the packaging tool starts");
     assert_eq!((said.status.code(), String::from_utf8_lossy(&said.stdout).into_owned()), (Some(0), format!("{whole}\n")));
+    for s in SCRIPTS.iter().chain(&["packaging/linux/build-server.sh"]) {
+        let text = read(s);
+        let code: Vec<&str> = text.lines().filter(|l| !l.trim_start().starts_with('#')).collect();
+        let at = |w: &str| code.iter().position(|l| l.contains(w));
+        let said = at("VERSION=\"$(\"$PACK\" version)\"").unwrap_or_else(|| panic!("{s} asks the packaging tool for the version"));
+        assert!(at("cargo build --release --locked -p miknah-pack").is_some_and(|b| b < said), "{s} builds the tool before it asks");
+        assert_eq!(code.iter().position(|l| l.contains("$VERSION") || l.contains("${VERSION}")).filter(|u| *u < said), None, "{s} uses the version only once it is said");
+        assert_eq!(code.iter().filter(|l| l.contains("VERSION=")).count(), 1, "{s} takes the version from nowhere else");
+    }
 }
 
 fn sources(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
@@ -49,6 +91,30 @@ fn no_program_says_its_manifests_three_numbers_for_its_version() {
         assert_eq!(shipped.matches("CARGO_PKG_VERSION").count(), shipped.matches("version::of(env!(\"CARGO_PKG_VERSION\"))").count(), "{}: the small number is left out", f.display());
     }
     assert!(asked >= 2, "the window's and the command line's version are read");
+}
+
+#[test]
+fn the_app_laid_out_alone_is_left_before_anything_signs_and_an_app_given_is_not_built() {
+    let text = read("packaging/macos/build.sh");
+    let code: String = text.lines().filter(|l| !l.trim_start().starts_with('#')).collect::<Vec<_>>().join("\n");
+    let at = |what: &str| code.find(what).unwrap_or_else(|| panic!("{what}"));
+    let last = at("  echo \"laid out, not signed: $DIST/Miknah.app\"\n  exit 0\nfi\n");
+    assert!(at("if [ \"$APP_ONLY\" = yes ]; then\n  rm -rf") < last && last < at("codesign "), "--app-only ends before the first signature");
+    assert!(at("if [ -z \"$FROM\" ]; then") < at("cargo build --release --locked --features \"$FEATURES\" -p app") && at("cargo build --release --locked --features \"$FEATURES\" -p app") < at("\nelse\n") && at("\nelse\n") < at("ditto --noextattr --noqtn \"$FROM\" \"$APP\""), "--from-app builds none of the app");
+    assert!(at("[ \"$SAID\" = \"$VERSION\" ] || stop") < at("codesign "), "victim: one whose package of this version holds another version's app");
+    for of in ["\"$FROM", "\"$APP"] {
+        assert!(!code.lines().any(|l| l.trim_start().starts_with(of)) && !code.contains(&format!("$({of}")), "an app fetched from another machine is read, copied and signed, never run: {of}");
+    }
+}
+
+#[test]
+fn the_deb_is_summed_before_the_appimage_is_tried() {
+    let text = read("packaging/linux/build.sh");
+    let deb_sum = text.find("sha256sum \"$(basename \"$DEB\")\" >").expect("the .deb summed on its own");
+    let deb = text.find("dpkg-deb --root-owner-group --build").expect("the .deb is built");
+    let runtime = text.find("appimage-runtime \"$RUNTIME\" --arch").expect("the runtime is checked");
+    assert!(deb < deb_sum && deb_sum < runtime, "summed after it is built and before the AppImage step");
+    assert!(text.contains("set -euo pipefail"), "a refused step stops the build non-zero");
 }
 
 fn jobs(workflow: &str) -> Vec<(String, String)> {
@@ -91,3 +157,4 @@ fn the_workflow_tests_a_named_test_by_hand_and_whole_cells_otherwise() {
     assert_eq!(only, ["          ONLY: ${{ inputs.only }}"], "the arguments reach the shell only through the environment");
     assert!(one.contains("cargo test --locked --release \"${only[@]}\""), "one tests as the cells test, with the arguments as given");
 }
+

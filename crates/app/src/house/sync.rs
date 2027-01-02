@@ -67,6 +67,8 @@ pub fn task_key(k: Kind) -> Key {
         Kind::QueueAct => Key::TaskQueueAct,
         Kind::Settings => Key::NavSettings,
         Kind::Funds => Key::TaskWallet,
+        Kind::Others => Key::TaskHome,
+        Kind::Remind => Key::TaskRemind,
         Kind::First => Key::TaskFirst,
         Kind::Door => Key::TaskDoor,
         Kind::Card => Key::TaskCard,
@@ -89,6 +91,18 @@ pub fn task_key(k: Kind) -> Key {
         Kind::Contracts => Key::TaskContracts,
         Kind::Draw => Key::TaskDraw,
         Kind::Addrbook => Key::NavAddrbook,
+        Kind::Post => Key::MsgNet,
+        Kind::PostRead => Key::TaskPostRead,
+        Kind::PostLook => Key::TaskPostLook,
+        Kind::PostFetch => Key::TaskPostFetch,
+        Kind::Watch => Key::CgTitle,
+        Kind::Keys => Key::IdRotate,
+        Kind::Renew => Key::TpAutoResign,
+        Kind::Wallet => Key::TaskBalances,
+        Kind::Flows => Key::TaskFlows,
+        Kind::Quote => Key::TaskQuote,
+        Kind::Export => Key::TaskExport,
+        Kind::Company => Key::TaskCompany,
     }
 }
 

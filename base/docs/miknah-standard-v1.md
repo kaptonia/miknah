@@ -8,7 +8,10 @@ What a MIKNAH contract does on chain. The four document laws
 nothing of the chain; this text says everything of the chain and travels
 with the contracts' bytes. A MIKNAH contract is a venue of
 [`galeed.venue/1`](galeed-venue-v1.md): a judge's desk reads it through the
-twenty members of that interface and through nothing else.
+twenty members of that interface, plus the parameterless read-only views the
+judge's own covenant declares for this standard (the desk executes those
+generically, as the judge's data, and learns no name from the venue:
+`galeed.venue/1` §1 and §6 stand).
 
 **Status.** The standard is the five contracts §1 names, compiled under the
 settings of §14, and this text is their description. Where the two differ
@@ -16,7 +19,8 @@ the bytes decide, and the difference is a defect of this text. The contracts
 passed the gate of `law-revision-standard.md` §5.2 on the bytes §14
 identifies: audit rounds by four seats, closed by two consecutive rounds
 with no finding of high, medium or low severity on identical compiled bytes,
-every contract §1 names within them.
+every contract §1 names within them. The rounds, their findings and the
+grade each was given are in `miknah-standard-v1-audit.md`.
 
 **Scope of the mechanism.** The mechanism defends against outside attackers
 and no one else. The other party and every third party are outside. A side
@@ -66,25 +70,68 @@ instance has no owner, no upgrade path and no pause. The identity a judge
 declares is the instance's code hash, `proxyCodeHash(logic)`
 (`miknah.terms/1` §1); §14 lists every hash.
 
+What makes an account an instance is `init`. The code hash says which code
+an account runs and nothing of how the account came to be: an account
+created by other creation code can carry the same runtime code over storage
+of its creator's writing. The address the deployer gives the proxy's
+creation code under a contract's `contractId` says more, for the account
+there was created by that code, which writes no storage; taken under a salt
+of the caller's choosing it says so only as far as two addresses do not
+collide. So the logic records an instance where `init` passes its gate, on
+an account that runs the proxy's code, stands at the address of the
+`contractId` of the terms it was handed, and holds both sides' consent to
+them (§5), and it serves the accounts it has recorded (`opened(account)`
+reads the record); and an instance answers a judge for a seat only at its
+own address (§3). An account of the same code hash that is no instance moves
+nobody's money and seats no judge. It can still emit any log an instance
+emits as it is created, and most of them at any time after through this
+standard's own code on its own storage (`Anchored` and the logs of `init`
+excepted): a reader takes a log for an instance's where its emitter is one
+(§11). What a collision of addresses still reaches is one contract. An
+instance's address follows from terms a side drafts (`miknah.terms/1`
+§4.3). Whoever finds terms whose instance address is also an address its own
+creation code reaches, a collision of 160-bit addresses at some 2^80 hashes
+where a second preimage would cost 2^160 (the audit of these bytes put such
+a search on purpose-built chips at ten to a hundred million dollars, an
+order of magnitude either way), holds that address before the instance does.
+It can leave there what the address carries into the contract: words in the
+storage `init` does not write, or an allowance on the token granted from
+that address before the proxy stood there, after which the proxy's code, its
+storage and its creation are all genuine. It then takes what the contract's
+two sides bring into that instance and what its judges are owed there, and a
+seat among the words it left can name any judge. No money outside that one
+contract is within its reach, the logic pulling for an instance from the
+funds its own terms name; and this standard sets no mechanism against it.
+
 The logic keeps three registries and the one path by which money comes in,
 each written on the logic alone and never on an instance (an instance's own
-`consented`, `funds` and `taken` read its empty storage and answer false):
+`consented`, `funds`, `taken` and `opened` read its empty storage and answer
+false):
 
 - **consent**: `consent(party, digest)` records `digest` under `party`,
   accepted from `party`'s current key only (§2a); `consented(party, digest)`
   reads it. A recorded digest is never removed.
 - **fund binding**: `acceptFunding(key)` binds the sender as a fund of
   `key`; `funds(key, fund)` reads it. A binding is never cleared; a fund
-  withdraws by setting its allowance to zero.
-- **`pull(key, fund, token, amount)`**, the one path by which money enters
-  an instance: accepted only from a caller whose code hash is this
-  standard's `proxyCodeHash`, it moves `amount` of `token` from `fund` to
-  that caller by `transferFrom` under `fund`'s allowance to the logic, and
-  to no other address.
-- **offers taken**: `take(offerHash)`, accepted from an instance alone as
-  `pull` is, marks the offer an instance opens under and refuses an offer
-  marked already; `taken(offerHash)` reads it. One offer opens one contract
-  (§5).
+  withdraws by setting its allowance to zero, and an address reads the
+  bindings it carries (`FundBound`) before it grants the logic an allowance,
+  those made by whoever held it before among them.
+- **`pull(key, fund, token, amount)`**, the one path by which the standard
+  moves money into an instance: accepted only from an instance the logic has
+  recorded (`NotInstance` from any other caller), it moves `amount` of
+  `token` from `fund` to that caller by `transferFrom` under `fund`'s
+  allowance to the logic, and to no other address. The keys, the funds and
+  the token an instance pulls with are the ones `init` wrote from the terms,
+  a fund written as the side's own key being read at that key's current key
+  (§2a).
+- **offers taken and instances opened**: `take(salt, offerHash)` is `init`'s
+  one call to the logic before any money moves. It is accepted from a caller
+  whose code hash is `proxyCodeHash` and whose address is the one the
+  deployer gives the proxy's creation code under `salt` (`NotInstance` from
+  any other); it marks the offer the instance opens under, refusing an offer
+  marked already, and records the caller as an instance. `taken(offerHash)`
+  and `opened(account)` read the two records. One offer opens one contract
+  (§5); a `take` undone with a failed `init` leaves neither record.
 
 The logic itself receives, holds and pays no money.
 
@@ -105,8 +152,12 @@ recorded (§2a). Where this text names a transfer, `servingPayout`,
 they name the address the terms write. A fund's allowance and its balance
 are one pool for every contract its key consents to, and an outside fund's
 allowance is open to every such contract; a client says so before a fund
-binds. A token that takes a fee on transfer is refused at every pull, the
-instance measuring what arrived.
+binds. A token that delivers less than the sum is refused at every pull, the
+instance measuring what arrived; a token that charges its sender beyond the
+sum, or whose balances move without a transfer, passes the pulls and leaves
+the instance holding less than its ledger: a push moves its whole sum or
+nothing, so the last address paid has nothing until what is missing is sent
+in.
 
 **A pull needs that side's consent to that act.** An instance pulls from a
 side's fund only where that side's consent to the act at hand holds, in one
@@ -147,8 +198,16 @@ the contract's token beyond the ledger, `sweep` sends to `payingFund`. A
 credit to a judge lands in the economic face (§9). Every pull is measured by
 what arrived and every push by what left, as the token's `balanceOf` reports
 them: a token whose `balanceOf` fails is read as holding nothing, so that a
-push made while it fails counts as not made and is made again. The token is
-the two sides' own choice.
+push made while it fails counts as not made and is made again, and one whose
+`balanceOf` answers before the transfer and fails after it counts as made in
+full. What arrives at the instance inside a push counts against what left: a
+token that calls its receiver lets the receiver bring money in just then,
+the push counts short by that much, and the receiver is credited it again
+out of what came in, every part of the ledger staying whole. On such a token
+nothing that anyone can make pay is pointed at an instance (another
+contract's payout address, a stream's beneficiary), and money sent in for
+dues is credited in the transaction that sends it. The token is the two
+sides' own choice.
 
 **Dues are paid by the paying side itself.** `pay(n)` is accepted from the
 paying side's current key alone and pulls period `n`'s dues with the standby
@@ -176,9 +235,10 @@ serving side and a named judge who declines cannot earn a row by each offer
 signed.
 
 **Solvency** (`galeed.venue/1` §3). After every accepted act the instance
-holds at least the sum of its ledger's parts in the settlement token, and
-every amount claimable through the economic face or owed to a party is
-inside `unpaid`.
+holds at least the sum of its ledger's parts in the settlement token, for a
+token whose transfer debits its sender by the sum transferred, and every
+amount claimable through the economic face or owed to a party is inside
+`unpaid`.
 
 ---
 
@@ -213,11 +273,11 @@ is refused, since a signature carries no time. Every record emits
 be withdrawn. Of the seven action messages and the amendment, `Settle` alone
 carries an expiry (the offer's own `expiry` bounds `init`): a consent to any
 other, signed or recorded, holds in every later state that admits it, and
-`RespondPay`, `Contest` and `FollowUp` name a claim by its number alone, so
-that one given before the claim exists holds for whatever claim takes the
-number. A client reads the succession book before it relies on a signature
-made off line, and a side treats every signature it gave out and every
-digest it recorded as given for good.
+`RespondPay`, `Contest`, `FollowUp` and `Settle` name a claim by its number
+alone, so that one given before the claim exists holds for whatever claim
+takes the number. A client reads the succession book before it relies on a
+signature made off line, and a side treats every signature it gave out and
+every digest it recorded as given for good.
 
 **Which key signs.** The standard and the document laws read one key at each
 signature. At `init` a slot takes a signature from the key the terms record,
@@ -372,7 +432,14 @@ the contract's chain alone.
 
 **One contract is one case.** `caseId` = `contractId` = `hashStruct` of the
 contract's terms (`miknah.terms/1` §4.3). The instance of a contract is the
-venue of its case and of no other.
+venue of its case and of no other. Every member that names a seat by
+`caseId` and seat number (`seatOf`, `outcomeOf`, `advanceOf`, `accept`,
+`rule`, `resign`, `advance`) first proves the account's own address: the one
+the deployer gives, under that `caseId`, the proxy creation code made of the
+account's own runtime code. At any other account the seat is one never
+opened, whatever the account's storage says (`UnknownSeat`; `advance`
+changes nothing), so that a judge's desk, which knows a venue by its code
+hash, is answered by the case's instance alone.
 
 **Seat 0 is a standing seat.** Where the picked candidate is a named judge,
 `init` opens it for that judge. Where it is a guild, `init` freezes the
@@ -474,10 +541,11 @@ resignation is a decline, after it a departure (§5, §6).
 book under its root on the succession book and under the terms hash
 `proxyCodeHash(logic)`: the members, each member's covenant word, a roster
 digest, an expiry, and a router or none. The book keeps the members as
-handed in, repeats included, and compares them by address; it emits
-`Engaged`, and a desk reads its record by `count(root, termsHash)` and
-`panelAt(root, termsHash, index)`. An instance's own `engage` reverts. The
-book's `successionBook()` and `routeGas()` are the instance's.
+handed in, repeats, a zero address and a party's key included, and compares
+none of them (the pool compares them by address, below); it emits `Engaged`,
+and a desk reads its record by `count(root, termsHash)` and `panelAt(root,
+termsHash, index)`. An instance's own `engage` reverts. The book's
+`successionBook()` and `routeGas()` are the instance's.
 
 **Freezing.** `init` of a contract whose picked candidate is a guild freezes
 the latest record under the guild's root that was recorded in an earlier
@@ -489,7 +557,12 @@ member's word differs from the `amanahHash` the terms carry for the
 candidate (`PanelWord`), so that every seat's word is the one both sides
 signed, and where the record names no router and its pool is empty
 (`NoMembers`). The frozen panel serves the contract until it ends, whatever
-the guild records afterwards.
+the guild records afterwards. A record the guild makes after the two sides
+signed is the latest like any other: a guild that records another word, or a
+panel with no member the contract can seat, has declined the contract, at
+the cost of one transaction, for as long as that record is unexpired: a
+record retires none before it, so that where the later one runs out first
+the earlier is the latest again.
 
 **The pool** of a frozen panel is its members that are nonzero and stand
 under neither side's record, each at its first place in the panel: a member
@@ -586,8 +659,9 @@ which the caller of `redraw` and the block's builder choose, and whatever
 else it reads of the chain (the block, the transaction's origin and gas
 price, a slot some earlier call of the same transaction warmed, state anyone
 can write) is the caller's or the builder's to arrange in the same way. What
-any of them reaches is a member of the frozen pool and nothing else. A
-router is the guild's own choice of how its members are drawn.
+any of them reaches is a member of the frozen pool or, where it has the
+router fail, a draw that seats nobody. A router is the guild's own choice of
+how its members are drawn.
 
 **Redraw.** Where a standing judge resigns, declines, lets an offer run out,
 or lets a ruling window run out with a claim open, the next draw is armed in
@@ -633,7 +707,10 @@ price does not answer, or a priced amount past 2^256 − 1, is reported
 so that such a call answers one of those two, or `OfferTaken`, where the
 order would have said `FundUnbound`. `PartyJudge` knows one record: a named
 judge who is a side's person under a record of its own is the two sides' own
-choice in the offer and the receipt.
+choice in the offer and the receipt. No rule tests a candidate guild against
+the sides: a guild that stands under a side's record is taken like any
+other, and its panel is that side's to write, the pool leaving out the
+members under either side's record (§4).
 
 **One offer opens one contract.** The serving side's consent to an offer is
 spent by the first contract opened under it, whatever its pick and whoever
@@ -652,12 +729,23 @@ least 1 and `servingRowBy` at most 1; the deposit rule; the bond under
 payment in advance; the counts and forms of claim types, ladders, rungs and
 candidates, the side rule, the empty-rung rules, repeated class digests and
 candidates; the pick; `termsHash` nonzero, which no document's digest
-breaks; and the two integers at most 2^53 − 1. A candidate the pick does not
-name is known to the contract by its `quoteHash` alone, and its quote's
-bytes are tested by the document law and by no contract. Terms the guards
-take may still cost more to open than a transaction holds (sixteen claim
-types of sixteen rungs with thirty-two candidates do); a client simulates
-`init` before either side signs.
+breaks; and the two integers at most 2^53 − 1. `BadTerms` carries the number
+of the first rule broken, counted in this order: 1 the two keys nonzero and
+distinct; 2 the offer's paying key and paying fund named together or
+neither, and where named the contract's own; 3 the payout address and the
+two funds nonzero; 4 `token`; 5 `fee`, `period`, `notice` and
+`servingRowBy`; 6 the deposit rule; 7 the bond under payment in advance; 8
+the count of claim types; 9 a claim type's form (claimant, class digest,
+count of rungs, default rung); 10 a rung's shares and fee bearer; 11 the
+side rule; 12 the empty-rung rules; 13 a repeated class digest; 14 the count
+of candidates; 15 a candidate's form; 16 a candidate judge that is a side's
+key; 17 a repeated candidate; 18 the pick; 19 `termsHash`; 20 the two
+integers; and 21, after the guards, a panel handed in where the pick is a
+named judge. A candidate the pick does not name is known to the contract by
+its `quoteHash` alone, and its quote's bytes are tested by the document law
+and by no contract. Terms the guards take may still cost more to open than a
+transaction holds (sixteen claim types of sixteen rungs with thirty-two
+candidates do); a client simulates `init` before either side signs.
 
 **Pricing.** Where the picked quote is direct its `feeFixed`, `feeMin`,
 `feeMax` and `amountCap` are amounts of the settlement token. Where it is by
@@ -672,10 +760,11 @@ given 200,000 gas. `init` reverts (`RateStale`) where a feed or a
 form, where a price is not positive or is 2^128 or more, where its
 `updatedAt` lies after the block's second or more than the quote's
 `maxStale` before it, and where a `decimals()` is above 36; and
-(`FeeOverflow`) where a price times the power of ten left after the
-cancelling, or a converted amount, passes 2^256 − 1. The four converted
-amounts are frozen: the contract prices its escrow and every claim's fee
-from them for its whole life and reads no feed again.
+(`FeeOverflow`) where any of the four amounts is to be converted and a price
+times the power of ten left after the cancelling, or a converted amount,
+passes 2^256 − 1. The four converted amounts are frozen: the contract prices
+its escrow and every claim's fee from them for its whole life and reads no
+feed again.
 
 **A contract that never began is void.** While the standing seat has never
 been accepted the contract is **activating**. It is void, every sum
@@ -698,15 +787,18 @@ due and no claim is filed.
 
 Once a standing seat has been accepted the contract is **live**. A live
 contract has **no judge** from the moment a named judge leaves it (a
-resignation, or a ruling window that runs out), or its guild's frozen pool
-yields nobody more (§4), or, where the panel names a router, a judge leaves
-it after the seat budget is spent (§4). The contract records it for good: no
-seat is opened afterwards.
+resignation, or a ruling window that runs out), or a draw from its guild's
+frozen panel seats nobody (§4: the pool exhausted, or a router that fails or
+names no member of the pool not yet drawn), or, where the panel names a
+router, a judge leaves it after the seat budget is spent (§4). The contract
+records it for good: no seat is opened afterwards.
 
 **A judge's leaving changes what neither side may do, nor when; it replaces
 the judge's ruling by the claim type's default rung.** No rule reads the
 step a claim had reached when the judge left, and none reads whether a claim
-was filed before or after.
+was filed before or after. Step 3 reads no claim window either: dues left
+unpaid and unclaimed when their window closed are paid like any others where
+the judge leaves before the release.
 
 The transaction in which the judge leaves (the judge's `resign`; anyone's
 `advance` on a seat whose ruling window ran out; on the guild track the
@@ -732,7 +824,10 @@ parties' side and is open to anyone:
    the deposit and as far as it reaches, the dues of every period whose due
    second has passed and that stands unsettled, and marks those periods
    settled. The contract fixes the order, so nobody ends a period that has
-   fallen due at a default rung before it is paid.
+   fallen due at a default rung before it is paid. A period whose due second
+   has yet to pass waits for it: the serving side secures such a period by a
+   claim filed inside its window, and a release made before that second
+   returns the deposit with the period unpaid.
 4. **A claim's own clocks come first, then the default rung.** A response
    window or a follow-up window that has run out decides its claim as §8
    says, judge or no judge. A contested claim whose follow-up window has not
@@ -791,7 +886,19 @@ past the term's last is payable.
 own-period item that fall due in it. A unit of an own-period item is its
 `amount`; under payment in arrears a unit falls due at the end of each of
 the item's own periods, counted from the start of the first period after its
-registration, and under payment in advance at their start.
+registration, and under payment in advance at their start. The term's last
+period counting whole (§8), every unit that falls due inside it is owed,
+though the term stopped before that; the unit of an own period still running
+when the last period ends stays unowed under payment in arrears. Under
+payment in advance the unit paid at its start stays with the serving side,
+except as a claim with a prepaid part counts it back among the last period's
+dues. A client says so where such an item is added. The base dues of a run
+of periods are read from the sums the instance keeps with each period from
+which the base dues change, in a number of reads that grows with the
+logarithm of their count alone: a claim's filing, a judge's ruling and every
+act that first settles overdue dues cost on a chain of thousands of links
+little more than on a short one, so that two sides who lengthen their chain
+put no ruling and no payment past one transaction.
 
 **The standby fee** over a period is ⌊dues × `premiumBps` / 10000⌋ of the
 picked quote. It is pulled with the period's dues where a judge stands by at
@@ -809,7 +916,10 @@ on it moves nothing and `advanceOf` reports nothing (`galeed.venue/1`
 §2.12). A fee that goes back to the paying side's fund is credited to it
 there and leaves the instance with the next push to that fund or the `sweep`
 that names it. No fee is pulled while nobody stands by, though `dueOf(n)`
-reports the fee a period would carry.
+reports the fee a period would carry. A period whose dues are never paid
+through the instance, by `pay`, by `credit` or by a claim's end, earns the
+judge nothing: `status().settled` tells a judge the periods settled, and a
+standing seat can be resigned at every moment (§9).
 
 **The term stops** in one of three ways. By notice: `terminate(by, sig)`,
 sent by either side's current key under the consent to `Terminate()` of the
@@ -834,14 +944,22 @@ the link by the same rules, in the same order, as steps 4, 5 and 7 to 12 of
 that law's §5.2 (`seq`, `prev`, at most sixteen own-period items over the
 chain, the dues not negative, the deposit rule, the bond under payment in
 advance, the cap, the overflow set), every figure the exact integer that law
-computes, the fee priced by §5. Where the picked quote is direct, a link
-`chain` binds is a link `register` takes, and a link `chain` refuses at one
-of those steps `register` refuses. Where it is by reference, `chain` leaves
-the cap and the priced figures untested and `register` tests them at the
-amounts §5 froze. The references of a link (step 6) are the documents' and
-reach no contract; of the document's own form the contract tests what a
+computes, the fee priced by §5. A link refused reverts `BadAmendment` with
+the number of its rule: 1 `seq`; 2 `prev`; 3 the link's form (`notice` and
+`amendmentHash` nonzero, each item's shape); 4 the sixteen own-period items;
+5 the dues not negative; 6 the deposit rule; 7 the bond under payment in
+advance; 8 the cap; 9 the overflow set. Where the picked quote is direct, a
+link `chain` binds is a link `register` takes, and a link `chain` refuses at
+one of those steps `register` refuses. Where it is by reference, `chain`
+leaves the cap and the priced figures untested and `register` tests them at
+the amounts §5 froze. The references of a link (step 6) are the documents'
+and reach no contract; of the document's own form the contract tests what a
 value of the typed data can break, which no document the law accepts breaks.
-What `register` signs for is `amendmentHash`.
+The cap bounds the base dues alone, the `dues_k` of that law's step 11: the
+units of own-period items lie outside it, so that a period's dues may pass
+the quote's `amountCap`: `dueOf(n)` answers what a period costs, and
+`head()` the base dues beside the dues counted (§12). What `register` signs
+for is `amendmentHash`.
 
 In the one transaction the contract pulls each side's net from its fund
 where it is owed and credits it to that fund where it is due back, restates
@@ -851,7 +969,7 @@ period of their own count from the period after the one running. The link's
 one-time items are netted into one sum, paid in with the link: a positive
 net is the serving side's, credited to `servingPayout`, and a negative one
 the paying side's, credited to `payingFund`; it is credited at once where
-the latest `at` among the items has passed, and held by the instance until
+the latest `at` among the items has come, and held by the instance until
 that second otherwise, when anyone's `claimOnce` credits it, before the
 contract ends or after. An amendment touches no candidate, no claim type and
 no window.
@@ -930,8 +1048,18 @@ holds at that moment.
 **Settlement.** `settle(claim, amount, expiry, sigServing, sigPaying)`,
 under both sides' consent to `Settle(claim, amount, expiry)`, ends an open
 claim at any step up to the second `expiry`: `amount`, no more than the
-demand, is executed against the respondent's part of the escrow as far as it
-reaches, both locked fees return, and the claim ends `settled`.
+demand and no more than the rung filed comes to on the state the call finds,
+is executed against the respondent's part of the escrow as far as it
+reaches, both locked fees return, and the claim ends `settled`. A signed
+settlement can be landed by the other side at any second up to its expiry,
+and it is executed on the state that call finds: what came in since the
+signing counts against `amount` only where the rung filed has come down
+below it, so that on a rung that carries more than the dues, dues collected
+in between are paid besides `amount`, as are the dues §6's step 3 pays first
+in the same call. Dues another claim's end marked settled bring the rung
+down too, collected or written off, so that of two settlements over one run
+of dues the one landed first lessens what the other can move. The expiry of
+a settlement is kept short.
 
 **The fee of a claim** is the picked quote's litigation fee on the claim's
 demand (`miknah.terms/1` §6.1 on the amounts §5 froze; where that law's raw
@@ -940,7 +1068,10 @@ it). It is locked from the side's fee row; what the row lacks is pulled from
 the side's fund under the consent of the act that locks it, and stays in the
 row afterwards. The fee follows the demand and the demand is bounded by
 nothing at the filing, so a fee can pass what the respondent's part of the
-escrow holds.
+escrow holds. Each claim locks fees of its own: a respondent sued under
+several types at once locks a fee for each claim it contests, while the
+claimant, whose fee is locked at the follow-up, has locked none, and what a
+row lacks for them is pulled from the side's fund.
 
 **The same money is collected once.** When a claim ends, by any of the six
 ends, whose filed rung or whose executed rung carries `unpaidBps`, the
@@ -956,10 +1087,13 @@ rung. Where the dues are paid in advance and the paying side holds a claim
 type with a prepaid component, a client that answers a claim on unpaid dues
 whose rung carries less than the whole of them first pays the unsettled
 periods through the last by `pay`, in order and in full, since such a
-claim's payment counts no period as paid. A period a claim marked settled
-and did not so collect was never paid. A later claim's amount sees what is
-left. Claims against one part of the escrow are executed in the order they
-end, until the part is empty; each side's part is one pool.
+claim's payment counts no period as paid. On such a contract the paying side
+pays the term's last period before it files for the dues paid ahead: a claim
+filed on a period not yet paid demands nothing for it, and its window may
+close before the period is paid out of the deposit. A period a claim marked
+settled and did not so collect was never paid. A later claim's amount sees
+what is left. Claims against one part of the escrow are executed in the
+order they end, until the part is empty; each side's part is one pool.
 
 **The standby fee over periods a claim writes off.** Where a claim ends
 whose filed rung carries `unpaidBps` and whose seat is in flight, the
@@ -1110,8 +1244,13 @@ balance `sweep` credits after it are counted in `paidOut()` and in no
 A reader who holds a dossier that `miknah.dossier/1` accepts checks it
 against the chain item by item:
 
-- the instance's code hash is `proxyCodeHash` and its `caseId` the dossier's
-  `contractId`;
+- the dossier's `instance` is the address `miknah.terms/1` §4.3 gives the
+  contract, which the dossier law has tested; the account there carries code
+  whose hash is `proxyCodeHash`, the logic's `opened(instance)` is true, and
+  `seatOf(contractId, 0)` answers there once a seat is open; every log the
+  reader takes for the contract's was emitted by that address, an account
+  elsewhere being no instance of the contract whatever its code hash and
+  whatever it emits (§1);
 - each transaction row's block and second, and the event or call its `kind`
   names (the table below);
 - wherever a consent is by call, the sender, compared with the party's
@@ -1229,13 +1368,13 @@ each claim and `terminate` one beside the side it speaks for; `init` and
 nothing is due on the claim, as `advance` does not.
 
 **On the logic.** `consent`, `consented`, `acceptFunding`, `funds`, `pull`,
-`take`, `taken`, `panelBook`, `modules`, and the two constants `LOGIC` and
-`PROXY_CODEHASH`. A call to the logic itself that belongs to an instance is
-refused or finds nothing: `init` and every act of the parties and of a judge
-revert there, `advance` returns having changed nothing, and the views answer
-on its empty storage. An instance whose logic is not deployed on the chain
-does nothing and holds nothing: nobody pays into it, every sum entering by
-`pull`.
+`take`, `taken`, `opened`, `panelBook`, `modules`, and the two constants
+`LOGIC` and `PROXY_CODEHASH`. A call to the logic itself that belongs to an
+instance is refused or finds nothing: `init` and every act of the parties
+and of a judge revert there, `advance` returns having changed nothing, and
+the views answer on its empty storage. An instance whose logic is not
+deployed on the chain does nothing and holds nothing: the standard moves no
+sum into it, every such sum entering by `pull`.
 
 **Views of an instance** beyond the interface: `status()` (the phase, the
 terminal, whether the contract has lost its judge, `t0`, the term's last
@@ -1251,8 +1390,11 @@ dues by the period each starts in, and the one-time sums held); `dueOf(n)`
 (a period's dues, the standby fee it would carry, and its due second);
 `claimOf(claim)`; `typeOf(i)` (a claim type with whether it has been filed);
 `panel()`; `paidOut()`; and `owed(address, token)`, a member of the logic's
-own code on the instance, the others being the bench module's. A judge's
-desk reads the contract through `galeed.venue/1` alone.
+own code on the instance, the others being the bench module's. The answer of
+`items()` grows with the chain; a reader on chain takes a period's dues from
+`dueOf(n)`, whose cost the chain's length barely moves. A judge's desk reads
+the contract through `galeed.venue/1`; of the views here it calls those the
+judge's own covenant declares, as the preamble says, and no other.
 
 ---
 
@@ -1273,7 +1415,7 @@ desk reads the contract through `galeed.venue/1` alone.
 | 11 | `rule` refuses a rung past the rung filed and a non-empty `extra` (§9). |
 | 12 | `rule` and `resign` emit `Anchored(msg.sender, entryId, entry)` with `sha256(entry)` equal to `entryId` (§9). |
 | 13 | `advance` is open to anyone, moves a seat by its own clock, and changes nothing where nothing is due, the accepted standing seat, which runs no clock, among them; `advanceOf` reports the same (§9). |
-| 14 | `setPayout` and `withdraw` take the judge's current key alone; the instance holds at least what is claimable and owed (§2, §9). |
+| 14 | `setPayout` and `withdraw` take the judge's current key alone; the instance holds at least what is claimable and owed, for a token whose transfer debits its sender by the sum transferred (§2, §9). |
 | 15 | The panel face lives on the panel book this standard designates by code; the instance's `engage` reverts; a draw seats a member of the frozen pool not yet drawn, with its frozen word, or nobody (§4). |
 | 16 | Every address is recorded at `init` and stays bound to the contract for its life, `seatOf` reporting the five as recorded; the key that acts for a party, a judge or a guild is its current key in the succession book, read at the act, and a side's money at an end written as its own key moves at that current key (§2a), on a chain where the family's declaration names the book's address (§9, §2b). |
 | 17 | This document states the `caseId`, the moments of seating and consent, the terms bytes' delivery, the dispute `outcomeOf` takes as made, the roles' addresses and their path, the seed and the draw, and what becomes of a case with no usable panel (§3 to §9). |

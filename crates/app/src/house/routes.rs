@@ -10,11 +10,13 @@ pub enum View {
     Cands,
     Wallet,
     Book,
+    Export,
     Queue,
+    Alerts,
 }
 
 impl View {
-    pub const ALL: [View; 7] = [View::Contracts, View::Papers, View::Dues, View::Cands, View::Wallet, View::Book, View::Queue];
+    pub const ALL: [View; 9] = [View::Contracts, View::Papers, View::Dues, View::Cands, View::Wallet, View::Book, View::Export, View::Queue, View::Alerts];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -24,7 +26,9 @@ impl View {
             View::Cands => "Judges",
             View::Wallet => "Wallet",
             View::Book => "AddressBook",
+            View::Export => "Export",
             View::Queue => "Queue",
+            View::Alerts => "Notifications",
         }
     }
 }
@@ -35,20 +39,28 @@ const PAPERS: super::Item = it(Place::View(View::Papers, 0), Key::NavOffers, Gly
 const DUES: super::Item = it(Place::View(View::Dues, 0), Key::NavDues, Glyph::House(miknah_ui::page_marks::PageMark::Money));
 const CANDS: super::Item = it(Place::View(View::Cands, 0), Key::NavCands, Glyph::House(miknah_ui::page_marks::PageMark::Scale));
 const WALLET: super::Item = it(Place::View(View::Wallet, 0), Key::TaskWallet, Glyph::Vault);
+const EXPORT: super::Item = it(Place::View(View::Export, 0), Key::IdExportGroup, Glyph::House(miknah_ui::page_marks::PageMark::Upload));
 const QUEUE: super::Item = it(Place::View(View::Queue, 0), Key::NavQueue, Glyph::Queue);
+const ALERTS: super::Item = it(Place::View(View::Alerts, 0), Key::NavAlerts, Glyph::Watch);
 
-pub const AUTHOR: [Group; 1] = [Group { title: None, items: &[HOME, CONTRACTS, PAPERS, CANDS, WALLET, BOOK, QUEUE] }];
-pub const GRANTEE: [Group; 1] = [Group { title: None, items: &[HOME, CONTRACTS, PAPERS, DUES, WALLET, BOOK, QUEUE] }];
+pub const AUTHOR: [Group; 1] = [Group { title: None, items: &[HOME, CONTRACTS, PAPERS, CANDS, WALLET, BOOK, EXPORT, QUEUE, ALERTS] }];
+pub const GRANTEE: [Group; 1] = [Group { title: None, items: &[HOME, CONTRACTS, PAPERS, DUES, WALLET, BOOK, EXPORT, QUEUE, ALERTS] }];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Own {
+    Company,
     Tokens,
     Zikaron,
 }
 
 impl Own {
+    pub const ALL: [Own; 3] = [Own::Company, Own::Tokens, Own::Zikaron];
+
+    pub const SHOWN: [Own; 2] = [Own::Tokens, Own::Zikaron];
+
     pub fn key(self) -> Key {
         match self {
+            Own::Company => Key::SetCompanyMode,
             Own::Tokens => Key::SetSecTokens,
             Own::Zikaron => Key::SetSecZikaron,
         }
@@ -56,6 +68,7 @@ impl Own {
 
     pub fn glyph(self) -> Glyph {
         match self {
+            Own::Company => Glyph::House(miknah_ui::page_marks::PageMark::Building),
             Own::Tokens => Glyph::House(miknah_ui::page_marks::PageMark::Coin),
             Own::Zikaron => Glyph::House(miknah_ui::page_marks::PageMark::Stones),
         }
@@ -67,6 +80,7 @@ impl Own {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Own::Company => "company",
             Own::Tokens => "tokens",
             Own::Zikaron => "zikaron",
         }
@@ -75,7 +89,7 @@ impl Own {
 
 pub fn sections(all: &[Section], role: Role) -> Vec<Section> {
     let _ = role;
-    let own = [Section::House(Own::Tokens), Section::House(Own::Zikaron)];
+    let own = Own::SHOWN.map(Section::House);
     all.iter().copied().flat_map(|s| if s == Section::About { [&own[..], &[s]].concat() } else { vec![s] }).collect()
 }
 
@@ -89,6 +103,7 @@ pub enum Detail {
     Claim(String, String),
     Doc(&'static str, String),
     Term(&'static str, String),
+    Talks,
 }
 
 impl Detail {
@@ -111,6 +126,7 @@ impl Detail {
             Detail::Lapse(..) => "WithoutJudge".to_string(),
             Detail::Paper(_) => "Template".to_string(),
             Detail::Claim(..) => "ClaimType".to_string(),
+            Detail::Talks => "Messages".to_string(),
             Detail::Doc(kind, _) => match *kind {
                 "draft" => "Draft",
                 "offer" => "Offer",
@@ -125,6 +141,7 @@ impl Detail {
                 "terms" => "Terms",
                 "period" => "Period",
                 "amend" => "Amendment",
+                "file" => "FileClaim",
                 _ => "DraftAmendment",
             }
             .to_string(),

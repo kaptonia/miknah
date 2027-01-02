@@ -3,7 +3,7 @@ use std::path::Path;
 use miknah_file::read::{Document, Kind};
 use miknah_file::refusal::Refusal;
 use miknah_file::texts::Text;
-use miknah_link::action::Release;
+use miknah_link::action::{Release, Settle};
 use miknah_link::receipt::Receipt;
 use miknah_literals::literals as lit;
 use miknah_terms::derive::Party;
@@ -49,7 +49,6 @@ pub enum No {
     OtherSeat(Kind, Party),
     Names(Kind, String),
     NotParty(String),
-    ByCommandLine(&'static str),
     ContractLink,
     Stranger,
 }
@@ -113,6 +112,7 @@ pub fn route(d: &Document, here: &Here<'_>) -> Result<To, No> {
 pub enum Came {
     Receipt(Receipt),
     Release(Release),
+    Settle(Settle),
 }
 
 pub fn text(said: &str) -> Result<Came, No> {
@@ -121,7 +121,7 @@ pub fn text(said: &str) -> Result<Came, No> {
     match miknah_file::texts::read(said) {
         Ok(Text::Receipt(r)) => Ok(Came::Receipt(r)),
         Ok(Text::Release(r)) => Ok(Came::Release(r)),
-        Ok(Text::Settle(_)) => Err(No::ByCommandLine("settle")),
+        Ok(Text::Settle(x)) => Ok(Came::Settle(x)),
         Err(Refusal::IsContract) => Err(No::ContractLink),
         Err(_) if !ours(said) => Err(No::Stranger),
         Err(r) => Err(No::Refused(r)),

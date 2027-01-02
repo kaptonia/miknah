@@ -11,6 +11,7 @@ use miknah_terms::doc::{Terms, Who};
 use miknah_terms::u256::U256;
 
 const BODY_H: f32 = 420.0;
+const PICK_SIDE: f32 = 150.0;
 
 pub(in crate::window) struct Read<'a> {
     pub(in crate::window) terms: Terms,
@@ -91,6 +92,10 @@ pub(in crate::window) fn anyone() -> String {
     t(Key::PpAnyone).to_string()
 }
 
+pub(super) fn longest(q: &miknah_terms::quote::Quote, members: usize) -> u64 {
+    q.ruling_window.saturating_add(if q.auto_accept { 0 } else { q.offer_window }).saturating_mul(members as u64)
+}
+
 impl Win {
     pub(super) fn cand_label(&self, address: &str) -> String {
         self.cand_name(address)
@@ -104,6 +109,7 @@ impl Win {
         let h = &self.shell.desk.held.docs;
         match h.at.last() {
             Some(At::Imports) => t(Key::ImTitle).to_string(),
+            Some(At::Updates(_)) => t(Key::UpTitle).to_string(),
             Some(At::Batch) => h.batch.title.clone(),
             _ => h.doc.as_ref().map(|d| d.title.clone()).unwrap_or_else(|| t(Key::NavOffers).to_string()),
         }
@@ -118,8 +124,8 @@ impl Win {
                 self.step(Step::OfferSave, &[("id", &id), ("out", &dir)]);
             }
         }
-        let blocked = if matches!(d.at, At::Offer(_)) { Some(self.offer_blocked(d)) } else { None };
-        let label = t(if self.receipt_approves() { Key::RcApproveSign } else { Key::RcSignRow });
+        let blocked = if matches!(d.at, At::Offer(_)) && !self.co(d.payload.chain_id) { Some(self.offer_blocked(d)) } else { None };
+        let label = t(if self.receipt_approves(d) { Key::RcApproveSign } else { Key::RcSignRow });
         let mut items = Vec::new();
         if let Some(b) = &blocked {
             items.push(menu::Item::Row(menu::Row { label, disabled: b.is_some(), ..Default::default() }));
@@ -132,7 +138,7 @@ impl Win {
             self.step(Step::TermsSave, &[("out", &dir)]);
         }
         match hit {
-            Some(0) if blocked == Some(None) => self.receipt_make(d),
+            Some(0) if blocked == Some(None) => self.card_open(Some(Card::Activate { offer: id, title: d.title.clone(), receipt: true })),
             Some(2) => self.step(Step::DocTemplate, &[("id", &id)]),
             _ => {}
         }
@@ -143,6 +149,10 @@ impl Win {
         match h.at.last() {
             Some(At::Batch) => return self.batch_page(ui),
             Some(At::Imports) => return self.imports_page(ui),
+            Some(At::Updates(id)) => {
+                let id = id.clone();
+                return self.updates_page(ui, &id);
+            }
             _ => {}
         }
         if let Some(s) = h.lost.clone() {
@@ -272,34 +282,40 @@ impl Win {
         });
         if let Some(kind) = hit.and_then(|i| t0.claim_types.get(i)) {
             let at = hit.unwrap_or_default();
-            self.card_open(Some(Card::Ladder(Box::new(super::contracts::Rungs { hash: kind.class_hash.clone(), kind: kind.clone(), at, coin: coin.clone(), text: enclosures.get(at).cloned() }))));
+            self.card_open(Some(Card::Ladder(Box::new(super::contracts::Rungs { hash: kind.class_hash.clone(), kind: kind.clone(), at, coin: coin.clone(), text: enclosures.get(at).cloned(), brief: false }))));
         }
         card::group_foot(ui, t(Key::TvNoJudge));
     }
 
-    fn quote_line(&self, q: &miknah_terms::quote::Quote, coin: &(String, Option<u8>)) -> String {
+    fn quote_line(&self, q: &miknah_terms::quote::Quote, chain: u64) -> Vec<String> {
         let takes = if q.auto_accept { t(Key::TpAutoAccept).to_string() } else { fill1(Key::OfByHand, &lasts(q.offer_window)) };
-        [fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, coin), fill1(Key::TpRulingN, &lasts(q.ruling_window)), takes].join(" \u{b7} ")
+        [fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, chain, &self.shell.desk.data), fill1(Key::TpRulingN, &lasts(q.ruling_window)), takes].to_vec()
     }
 
     pub(super) fn fee_table(&self, ui: &mut egui::Ui, salt: &str, fees: &[In], old: &[In], coin: &(String, Option<u8>), fee: &U256, none: &str) {
         let figure = |v: &In, k: &str| v.get(k).and_then(In::as_str).unwrap_or_default().to_string();
         let standby = |v: &In| U256::from_dec(&figure(v, "dueOf")).and_then(|d| less(&d, fee)).unwrap_or_default();
         let was = |v: &In| old.iter().find(|o| figure(o, "address") == figure(v, "address") && figure(o, "quoteHash") != figure(v, "quoteHash"));
+        let shown = |v: &In, k: &str| match (figure(v, k), v.get("now")) {
+            (x, _) if !x.is_empty() => amount(&x, coin),
+            (_, Some(n)) if !figure(n, k).is_empty() => fill1(Key::HnAboutNow, &amount(&figure(n, k), coin)),
+            _ => t(Key::SetNotRead).to_string(),
+        };
+        let spare = |v: &In| Some(standby(v)).filter(|x| !x.is_empty()).map_or_else(|| t(Key::SetNotRead).to_string(), |x| amount(&x, coin));
         let cell = |now: String, then: Option<String>| match then.filter(|x| *x != now) {
-            Some(x) => table::Cell::Two(whole(&now, coin), fill1(Key::OsWas, &whole(&x, coin))),
-            None => table::Cell::Mono(whole(&now, coin)),
+            Some(x) => table::Cell::Two(now, fill1(Key::OsWas, &x)),
+            None => table::Cell::Mono(now),
         };
         let make = |i: usize| {
             let v = &fees[i];
             let o = was(v);
-            let of = |k: &str| cell(figure(v, k), o.map(|x| figure(x, k)));
-            let cells = vec![table::Cell::Text(self.cand_name(&figure(v, "address"))), cell(standby(v), o.map(standby)), of("lf"), of("paying"), of("serving")];
+            let of = |k: &str| cell(shown(v, k), o.map(|x| shown(x, k)));
+            let cells = vec![table::Cell::Text(self.cand_name(&figure(v, "address"))), cell(spare(v), o.map(spare)), of("lf"), of("paying"), of("serving")];
             table::Row { cells, click: false, gone: false, on: o.is_some() }
         };
         let money = table::Col::Auto { min: 84.0, max: 200.0 };
         let cols = [table::col(t(Key::PpCands), table::Col::Fr(1.0)), table::col_r(t(Key::OsStandby), money), table::col_r(t(Key::OrdersKvLf), money), table::col_r(t(Key::CardPayingEscrow), money), table::col_r(t(Key::CardServingEscrow), money)];
-        let generation = listed_gen(self.shell.desk.rows_gen, &format!("{salt}{none}{}{}", fees.iter().map(|f| figure(f, "quoteHash")).collect::<String>(), old.len()));
+        let generation = listed_gen(self.shell.desk.rows_gen, &format!("{salt}{none}{}{}", fees.iter().map(|f| format!("{}{}", figure(f, "quoteHash"), shown(f, "lf"))).collect::<String>(), old.len()));
         table::table_with(ui, salt, table::Spec::new(&cols, generation).head(true).empty(none), fees.len(), make);
     }
 
@@ -325,18 +341,16 @@ impl Win {
         self.shell.planned_for("contract-activate", &args).cloned()
     }
 
-    fn receipt_approves(&self) -> bool {
-        let plan = self.shell.desk.held.docs.plan.as_ref().and_then(|p| p.got.as_ref().ok());
-        plan.is_some_and(|v| rows(v, "steps").iter().any(|s| text(s, "step") == "approve" && s.get("done") == Some(&In::Bool(false))))
+    pub(super) fn fund_at(&mut self, chain: u64) -> String {
+        let ours = self.shell.ours();
+        let company = ours.as_ref().and_then(|o| o.company.party(chain).map(miknah_standard::company::wallet_of));
+        company.or_else(|| ours.and_then(|o| o.ways.ok()).map(|w| w.fund.at)).unwrap_or_default()
     }
 
-    fn receipt_make(&mut self, d: &Doc) {
-        let Some(mut args) = self.activate_args(d) else { return };
-        let Some(seen) = self.shell.planned_for("contract-activate", &args).and_then(|p| p.got.as_ref().ok()).map(|v| text(v, "feesDigest")) else { return };
-        args.push(("fees-seen", seen));
-        args.push(("on-chain", d.payload.chain_id.to_string()));
-        let given: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        self.step(Step::ReceiptSign, &given);
+    fn receipt_approves(&self, d: &Doc) -> bool {
+        let args = self.activate_args(d);
+        let plan = args.and_then(|a| self.shell.planned_for("contract-activate", &a)).and_then(|p| p.got.as_ref().ok());
+        plan.is_some_and(|v| rows(v, "steps").iter().any(|s| text(s, "step") == "approve" && s.get("done") == Some(&In::Bool(false))))
     }
 
     fn offer_failed(&self, d: &Doc) -> Option<Check> {
@@ -427,7 +441,7 @@ impl Win {
         tell_copied(ui.ctx(), copied);
         self.checks_card(ui, d);
         self.terms_view(ui, &Read::of(d));
-        if let Some(step) = self.pick_card(ui, d, &coin) {
+        if let Some(step) = self.pick_card(ui, d) {
             goes = Some(step);
         }
         let plan = self.activate_plan(d);
@@ -447,7 +461,7 @@ impl Win {
             hit
         });
         if go {
-            self.card_open(Some(Card::Activate { offer: id, title: d.title.clone() }));
+            self.card_open(Some(Card::Activate { offer: id, title: d.title.clone(), receipt: false }));
         }
         if let Some((step, args)) = goes {
             let given: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
@@ -473,11 +487,12 @@ impl Win {
         });
     }
 
-    fn pick_card(&mut self, ui: &mut egui::Ui, d: &Doc, coin: &(String, Option<u8>)) -> Option<(Step, Vec<(&'static str, String)>)> {
+    fn pick_card(&mut self, ui: &mut egui::Ui, d: &Doc) -> Option<(Step, Vec<(&'static str, String)>)> {
         let t0 = &d.payload.terms;
         let picked = self.picked(d);
         let mut out = None;
         let mut guild = false;
+        let room = ui.available_width() - PICK_SIDE;
         card::section(ui, t(Key::OfPick), "", |ui| {
             card::form(ui, |ui, f| {
                 for (i, x) in t0.candidates.iter().enumerate() {
@@ -489,7 +504,7 @@ impl Win {
                     let kind = t(if is_guild { Key::CandsGuild } else { Key::PlCands });
                     let sub = match fit {
                         None => t(Key::OfReading).to_string(),
-                        Some(_) if ok => self.quote_line(&x.quote, coin),
+                        Some(_) if ok => in_lines(ui, &self.quote_line(&x.quote, t0.chain_id), " \u{b7} ", room),
                         Some(x) => cand_why(x.why().unwrap_or_default()),
                     };
                     f.key(("pick", i));
@@ -509,6 +524,10 @@ impl Win {
         if guild && t0.chain_id != 1 {
             card::group_foot(ui, t(Key::OfSeedNote));
         }
+        let chosen = picked.filter(|_| guild).and_then(|i| Some((t0.candidates.get(i as usize)?, *d.seen.as_ref()?.members.get(i as usize)?)));
+        if let Some((x, n)) = chosen.filter(|(_, n)| *n > 0) {
+            card::group_foot(ui, &fill1(Key::HnLongest, &lasts(longest(&x.quote, n))));
+        }
         out
     }
 
@@ -519,8 +538,10 @@ impl Win {
         let parts = miknah_terms::fee::escrow(t0, pick).ok();
         let due = row.as_ref().and_then(|r| r.due_of);
         let standby = due.and_then(|x| less(&x, &t0.fee)).unwrap_or_default();
-        let fund = self.shell.ours().and_then(|o| o.ways.ok()).map(|w| w.fund.at).unwrap_or_default();
+        let fund = self.fund_at(t0.chain_id);
         let share = if t0.serving_row_by == 0 { 2 } else { 1 };
+        let moves = t0.candidates.get(pick as usize).is_some_and(|x| !x.quote.direct());
+        let drawn = self.activate_args(d).and_then(|a| self.shell.planned_for("contract-activate", &a).and_then(|p| p.got.as_ref().ok()).and_then(|v| v.get("escrow").cloned())).unwrap_or(In::Null);
         let mut copied = None;
         card::section(ui, t(Key::OfDrawn), "", |ui| {
             card::form(ui, |ui, f| {
@@ -535,8 +556,13 @@ impl Win {
                         let _ = f.info(ui, &fill1(Key::OfLitigationN, &share.to_string()), card::Show::Mono(&dec(&all, coin)));
                     }
                 }
-                let _ = f.info(ui, t(Key::OfPayerAll), card::Show::Mono(&whole(&told(row.as_ref().and_then(|r| r.paying)), coin)));
-                let _ = f.info(ui, t(Key::OfProviderAll), card::Show::Mono(&whole(&told(row.as_ref().and_then(|r| r.serving)), coin)));
+                let side = |k: &str, known: Option<U256>| match drawn.get(k).and_then(In::as_str).filter(|_| moves) {
+                    Some(x) if k == "paying" => fill1(Key::WlAbout, &amount(x, coin)),
+                    Some(x) => amount(x, coin),
+                    None => whole(&told(known), coin),
+                };
+                let _ = f.info(ui, t(Key::OfPayerAll), card::Show::Mono(&side("paying", row.as_ref().and_then(|r| r.paying))));
+                let _ = f.info(ui, t(Key::OfProviderAll), card::Show::Mono(&side("serving", row.as_ref().and_then(|r| r.serving))));
                 if let Some(ok) = theirs.filter(|_| row.as_ref().and_then(|r| r.serving).is_some_and(|x| !x.is_zero())) {
                     let _ = f.info(ui, t(Key::TvServingFund), if ok { card::Show::Mark(Mark::Ok, t(Key::OfEnough)) } else { card::Show::Mark(Mark::Bad, t(Key::OfShort)) });
                 }
@@ -573,7 +599,7 @@ impl Win {
         tell_copied(ui.ctx(), copied);
         self.terms_view(ui, &Read::of(d));
         let picked = self.shell.desk.held.docs.cands.get(&id).cloned().unwrap_or_default();
-        let step = self.draft_cands(ui, d, &picked, signed.is_some(), &coin);
+        let step = self.draft_cands(ui, d, &picked, signed.is_some());
         if signed.is_some() {
             miknah_ui::formparts::page_bar(ui, |ui| self.doc_more(ui, d));
             return;
@@ -607,7 +633,7 @@ impl Win {
         }
     }
 
-    fn draft_cands(&mut self, ui: &mut egui::Ui, d: &Doc, picked: &[String], signed: bool, coin: &(String, Option<u8>)) -> Option<(String, bool)> {
+    fn draft_cands(&mut self, ui: &mut egui::Ui, d: &Doc, picked: &[String], signed: bool) -> Option<(String, bool)> {
         let t0 = &d.payload.terms;
         let h = self.shell.desk.held.cands.clone();
         if h.book.is_none() && !self.shell.tasks.in_flight(crate::task::Kind::Cands) {
@@ -630,7 +656,7 @@ impl Win {
                 };
                 let mut cells = vec![table::Cell::Switch(on, (can || on) && !signed), table::Cell::Two(label.clone(), kind)];
                 match detail.and_then(|x| x.quote_in(&t0.token)).and_then(|q| q.quote.as_ref().ok()).filter(|_| can) {
-                    Some(q) => cells.extend([table::Cell::Two(fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, coin)), table::Cell::Two(fill1(Key::TpRulingN, &lasts(q.ruling_window)), if q.auto_accept { t(Key::TpAutoAccept).to_string() } else { fill1(Key::TpAcceptN, &lasts(q.offer_window)) })]),
+                    Some(q) => cells.extend([table::Cell::Two(fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, t0.chain_id, &self.shell.desk.data)), table::Cell::Two(fill1(Key::TpRulingN, &lasts(q.ruling_window)), if q.auto_accept { t(Key::TpAutoAccept).to_string() } else { fill1(Key::TpAcceptN, &lasts(q.offer_window)) })]),
                     None => cells.extend([table::Cell::Text(cand_why(fit.why().unwrap_or_default())), table::Cell::Empty]),
                 }
                 (table::Row { cells, click: (can || on) && !signed, gone: false, on: false }, on, can || on)
@@ -651,10 +677,18 @@ impl Win {
 
     fn sent_page(&mut self, ui: &mut egui::Ui, d: &Doc) {
         let t0 = d.payload.terms.clone();
-        let coin = self.coin(t0.chain_id, &t0.token);
         let word = self.stands_as(d);
         let live = self.sent_live(d);
         let payer = if t0.names_paying() { self.party(&t0.paying_key) } else { t(Key::DcAnyPayer).to_string() };
+        if let Some(new) = d.field("resigned").map(str::to_string) {
+            if states::banner(ui, states::Banner::Note, t(Key::UpNewer), |ui| key::key(ui, t(Key::OfSeeNewer), Role::Secondary, true).clicked()) {
+                self.step(Step::DocOpen, &[("kind", "sent"), ("id", &new)]);
+            }
+        } else if let Some(w) = d.seen.as_ref().and_then(|s| s.wants.iter().find(|w| w.why != miknah_cli::renew::Why::Expiry).cloned()) {
+            if states::banner(ui, states::Banner::Warn, &self.cause_word(&w), |ui| key::key(ui, t(Key::UpTitle), Role::Secondary, true).clicked()) {
+                self.step(Step::DocOpen, &[("kind", "updates"), ("id", &w.kept())]);
+            }
+        }
         self.doc_hero(ui, d, &payer);
         let until = at_word(t0.expiry);
         let why = d.seen.as_ref().and_then(|s| s.got.as_ref().err()).map(|e| refused_line(&crate::house::parts::Said::bad(e.token(), e.detail()))).unwrap_or_default();
@@ -666,6 +700,7 @@ impl Win {
                 Some(Word::Taken | Word::Activated) => (Mark::Ok, t(Key::SnTaken).to_string(), d.kin.contract.as_ref().map(|(_, i)| short(i)).unwrap_or_default()),
                 Some(Word::Expired) => (Mark::Todo, t(Key::OrdersStateExpired).to_string(), until.clone()),
                 Some(Word::Voided) => (Mark::Todo, t(Key::QueueVoided).to_string(), t(Key::SnKeyGone).to_string()),
+                Some(Word::Unregistered) => (Mark::Busy, t(Key::PpUnregistered).to_string(), fill1(Key::SnUntil, &until)),
                 None if d.seen.is_some() => (Mark::Warn, t(Key::SetNotRead).to_string(), why.clone()),
                 None => (Mark::Work, t(Key::OfReading).to_string(), String::new()),
                 _ => (Mark::Busy, t(Key::SnWaiting).to_string(), fill1(Key::SnUntil, &until)),
@@ -684,7 +719,7 @@ impl Win {
             card::form(ui, |ui, f| {
                 for (i, x) in t0.candidates.iter().enumerate() {
                     let fit = d.seen.as_ref().and_then(|s| s.fits.get(i));
-                    let sub = format!("{} \u{b7} {}", fill1(Key::TpStandbyN, &percent(x.quote.premium_bps)), fee_formula(&x.quote, &coin));
+                    let sub = in_lines(ui, &[fill1(Key::TpStandbyN, &percent(x.quote.premium_bps)), fee_formula(&x.quote, t0.chain_id, &self.shell.desk.data)], " \u{b7} ", ui.available_width() - PICK_SIDE);
                     let _ = f.line(ui, None, &self.cand_name(x.who.address()), &sub, false, false, c(C::Ink), |ui| match fit {
                         None => drop(mark::mark(ui, Mark::Work)),
                         Some(Fit::Choosable) => drop(mark::mark_line(ui, Mark::Ok, t(Key::HomeChoosable), Type::Note, c(C::Ink2))),

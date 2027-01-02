@@ -271,6 +271,8 @@ pub fn rows(d: &Driven) -> Out {
     let (status, _) = crate::house::sync::say_words_by(crate::lang::lang(), &say, &|k| sh.doing_word(crate::lang::lang(), k));
     let mut shell = sh.desk.sh.rows();
     shell.extend(sh.desk.held.term.rows());
+    shell.extend(crate::house::export::rows_of(&sh.desk.held.export));
+    shell.extend(crate::house::company::rows_of(&sh.desk.held.company));
     shell.sort_by(|a, b| a.0.cmp(b.0));
     let mut m = vec![
         ("address", s(&sh.desk.addr)),

@@ -299,6 +299,26 @@ fn in_office(key: &str) -> R<(crate::identity::Row, Seat)> {
     Ok((row, crate::vault::seat_of(role)))
 }
 
+pub fn next_ready(s: &Session, key: &str) -> R<Option<String>> {
+    crate::session::need_open(s)?;
+    records::bind(s.data())?;
+    let (row, seat) = in_office(key)?;
+    let words = row.kind() == crate::identity::Kind::Existing || crate::keybox::present(&crate::places::seed_next_slot(&row.id))?;
+    Ok(row.office(role_of(seat)).and_then(|o| o.next).filter(|_| words).map(|n| crate::key::Address(n).hex()))
+}
+
+pub fn next_from(s: &Session, key: &str, f: &crate::identity::Fresh) -> R<String> {
+    crate::session::need_open(s)?;
+    records::bind(s.data())?;
+    let _turn = crate::turn::take();
+    crate::store::write_gate(s.data())?;
+    let (row, seat) = in_office(key)?;
+    if row.kind() == crate::identity::Kind::Existing {
+        return next_key(s.data(), &row, seat);
+    }
+    lay_next(s.data(), &row, seat, f)
+}
+
 pub fn next_words(s: &Session, key: &str, out: &Paper) -> R<(String, Option<String>)> {
     crate::session::need_open(s)?;
     records::bind(s.data())?;
@@ -327,6 +347,12 @@ pub fn next_words(s: &Session, key: &str, out: &Paper) -> R<(String, Option<Stri
     }
     let f = crate::identity::fresh()?;
     let file = write_words(&f, out)?;
+    Ok((lay_next(s.data(), &row, seat, &f)?, Some(file)))
+}
+
+fn lay_next(data: &str, row: &crate::identity::Row, seat: Seat, f: &crate::identity::Fresh) -> R<String> {
+    let id = row.id.clone();
+    let pending = crate::places::seed_next_slot(&id);
     let mut nexts: Vec<(crate::roles::Role, crate::key::Address)> = Vec::new();
     for r in row.seats() {
         let k = crate::key::derived(f.entropy(), r).ok_or_else(|| Fault::Vault("新助记词派生不出这一席的钥".into()))?;
@@ -336,14 +362,13 @@ pub fn next_words(s: &Session, key: &str, out: &Paper) -> R<(String, Option<Stri
     }
     crate::keybox::drop_item(&pending)?;
     crate::keybox::put(&pending, f.entropy())?;
-    crate::store::change_register(s.data(), |reg| {
+    crate::store::change_register(data, |reg| {
         for (r, a) in &nexts {
             crate::identity::set_next(reg, &id, *r, Some(*a))?;
         }
         Ok(())
     })?;
-    let next = nexts.iter().find(|(r, _)| *r == role_of(seat)).map(|(_, a)| a.hex()).ok_or_else(|| Fault::Vault("新助记词派生不出这一席的钥".into()))?;
-    Ok((next, Some(file)))
+    nexts.iter().find(|(r, _)| *r == role_of(seat)).map(|(_, a)| a.hex()).ok_or_else(|| Fault::Vault("新助记词派生不出这一席的钥".into()))
 }
 
 fn next_key(data: &str, row: &crate::identity::Row, seat: Seat) -> R<String> {
@@ -470,6 +495,66 @@ pub fn waiting_other(data: &str, key: &str) -> Option<String> {
     }
     let before = if mine.generation == 1 { row.address(role)?.0 } else { *mine.former.last()? };
     Some(crate::key::Address(before).hex())
+}
+
+fn before_office(row: &crate::identity::Row, role: crate::roles::Role) -> Option<crate::key::Address> {
+    let o = row.office(role).filter(|o| o.generation > 0)?;
+    o.former.last().copied().map(crate::key::Address).or_else(|| row.address(role))
+}
+
+pub fn office_on(data: &str, key: &str, chain: u64) -> R<String> {
+    records::bind(data)?;
+    let (row, role) = records::seat_of(key)?;
+    let Some(now) = row.current(role) else { return Err(Fault::NoIdentity(format!("{key} 这一席没有在任钥"))) };
+    let held = match crate::store::read_identity(data, &now.hex()) {
+        Ok(t) => t.rotation,
+        Err(miknah_store::fault::Fault::Missing(_)) => Vec::new(),
+        Err(e) => return Err(Fault::Vault(e.detail())),
+    };
+    let pass = |from: crate::key::Address| held.iter().find(|p| p.chain == chain && p.from.eq_ignore_ascii_case(&from.hex()));
+    if let Some(next) = row.office(role).and_then(|o| o.next).filter(|_| pass(now).is_some_and(|p| p.done)) {
+        return Ok(crate::key::Address(next).hex());
+    }
+    let before = before_office(&row, role).filter(|b| pass(*b).is_some_and(|p| !p.done));
+    Ok(before.unwrap_or(now).hex())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handing {
+    pub seat: Seat,
+    pub old: String,
+    pub new: String,
+    pub waits: bool,
+}
+
+pub const PASS_LOCAL: &str = "local";
+
+pub fn pass_ends(p: &miknah_store::settings::Passed) -> bool {
+    p.done && (p.step.is_empty() || p.step == PASS_LOCAL)
+}
+
+pub fn handing(data: &str, key: &str) -> R<Vec<Handing>> {
+    records::bind(data)?;
+    let (row, _) = records::seat_of(key)?;
+    let mut out = Vec::new();
+    for role in row.seats() {
+        let Some(now) = row.current(role) else { continue };
+        let seat = crate::vault::seat_of(role);
+        if let Some(next) = row.office(role).and_then(|o| o.next) {
+            out.push(Handing { seat, old: now.hex(), new: crate::key::Address(next).hex(), waits: true });
+            continue;
+        }
+        let Some(before) = before_office(&row, role).map(|b| b.hex()) else { continue };
+        let left = match crate::store::read_identity(data, &now.hex()) {
+            Ok(t) => t.rotation.iter().any(|p| p.from.eq_ignore_ascii_case(&before) && !pass_ends(p)),
+            Err(miknah_store::fault::Fault::Missing(_)) => false,
+            Err(e) => return Err(Fault::Vault(e.detail())),
+        };
+        if left {
+            out.push(Handing { seat, old: before, new: now.hex(), waits: false });
+        }
+    }
+    Ok(out)
 }
 
 pub fn settle_words(data: &str, key: &str) -> R<bool> {

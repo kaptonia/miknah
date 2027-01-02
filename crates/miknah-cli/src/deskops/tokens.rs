@@ -7,6 +7,20 @@ use crate::fault::{Fault, R};
 
 pub const R_FIXED: &str = "token-decimals-fixed";
 pub const R_MANUAL: &str = "token-decimals-manual";
+pub const R_NOTIFIES: &str = "token-notifies";
+
+const INTERFACE_BOOK: &str = "0x1820a4B7618BdE71Dce8cdc73aAB6C95905faD24";
+
+fn notifies(net: &Net, token: &str, at: u64) -> R<bool> {
+    if miknah_chain::view::code(net, INTERFACE_BOOK, at)?.0.is_empty() {
+        return Ok(false);
+    }
+    let hash = |x: &str| miknah::cryptox::keccak256(x.as_bytes());
+    let who = miknah_standard::order::addr_of("币", token)?;
+    let data = [&hash("getInterfaceImplementer(address,bytes32)")[..4], &[0u8; 12], &who, &hash("ERC777Token")].concat();
+    let got = miknah_chain::view::call(net, INTERFACE_BOOK, &miknah_standard::order::hex_of(&data), at)?.0;
+    Ok(got.trim_start_matches("0x").bytes().any(|b| b != b'0'))
+}
 
 fn no(name: &str, why: impl Into<String>) -> Fault {
     Fault::down("desk", name, why)
@@ -50,13 +64,19 @@ fn typed(d: &str) -> R<u8> {
     tokens::manual_decimals(d).map_err(|name| no(name, d))
 }
 
-pub fn add(data: &str, chain: u64, address: &str, label: &str, decimals: Option<&str>, net: R<Net>) -> R<TokenRow> {
+pub fn add(data: &str, chain: u64, address: &str, label: &str, decimals: Option<&str>, anyway: bool, net: R<Net>) -> R<TokenRow> {
     let (address, label) = tokens::admit(&tokens::list(data), chain, address, label).map_err(|name| no(name, address.trim()))?;
     let row = |d: Option<u8>, source: &str| TokenRow { chain, address: address.clone(), label: label.clone(), decimals: d, source: source.to_string() };
     let read = net.and_then(|net| {
         let (at, r) = miknah_chain::view::height(&net)?;
-        Ok((present::token_stands(&net, &address, true, at)?, r.single()))
+        let stands = present::token_stands(&net, &address, true, at)?;
+        let told = !anyway && matches!(stands.0, Stands::Yes) && notifies(&net, &address, at)?;
+        Ok((stands, r.single(), told))
     });
+    if let Ok((_, _, true)) = &read {
+        return Err(no(R_NOTIFIES, address));
+    }
+    let read = read.map(|(stands, single, _)| (stands, single));
     let made = match (read, decimals) {
         (Ok(((Stands::Yes, Some(d)), single)), _) => row(Some(d), if single { tokens::FROM_CHAIN_SINGLE } else { tokens::FROM_CHAIN }),
         (Ok(((Stands::Absent, _), _)), _) => return Err(no(tokens::R_NO_CODE, address)),

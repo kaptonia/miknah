@@ -157,7 +157,6 @@ pub struct Shell {
     pub home_fresh: bool,
     pub seat_wish: Option<crate::roles::Role>,
     pub identity_wish: Option<String>,
-    pub lock_pending: bool,
     pub backup_made: Option<(String, crate::backup::Summary)>,
     pub backup_peek: Option<(String, crate::backup::Summary)>,
     pub items_now: Option<u64>,
@@ -252,7 +251,6 @@ impl Shell {
             home_fresh: false,
             seat_wish: None,
             identity_wish: None,
-            lock_pending: false,
             backup_made: None,
             backup_peek: None,
             items_now: None,
@@ -325,8 +323,10 @@ impl Shell {
     }
 
     pub fn after_unlock(&mut self) {
-        self.lock_pending = false;
         self.reread_vault();
+        if !self.unlocked() {
+            return;
+        }
         if let Some(o) = crate::local::take_opened() {
             self.faults.extend(o.troubles);
         }
@@ -361,8 +361,11 @@ impl Shell {
         self.unlock_house();
     }
 
+    pub fn lock_waits(&self) -> bool {
+        crate::keybox::lock_waits()
+    }
+
     pub fn begin_lock(&mut self) {
-        self.lock_pending = true;
         crate::keybox::begin_lock();
         self.reread_vault();
         self.lock_house();
@@ -445,6 +448,7 @@ impl Shell {
 
     pub fn close_home(&mut self) {
         self.source_changed(Source::Home);
+        self.post_stop();
         self.home = None;
         self.lock = None;
         self.door_sync();
@@ -605,7 +609,6 @@ impl Shell {
             home_fresh: _,
             seat_wish: _,
             identity_wish: _,
-            lock_pending: _,
             backup_made: _,
             backup_peek: _,
             items_now: _,
@@ -836,9 +839,7 @@ impl Shell {
                 Err(f) => self.faults.push(f.clone()),
             }
         }
-        if self.lock_pending && !self.tasks.flying().into_iter().any(|k| k.writes_local()) {
-            self.lock_pending = false;
-            crate::keybox::lock();
+        if !self.tasks.flying().into_iter().any(|k| k.writes_local()) && crate::keybox::finish_lock() {
             self.after_lock();
         }
         self.keep_turn();
@@ -857,7 +858,7 @@ impl Shell {
     }
 
     pub fn idle_tick(&mut self, last: f64, now: f64) -> bool {
-        if self.rekeying || self.lock_pending || !self.unlocked() || !crate::machine::idle_locks(&self.machine, last, now) {
+        if self.rekeying || self.lock_waits() || !self.unlocked() || !crate::machine::idle_locks(&self.machine, last, now) {
             return false;
         }
         matches!(crate::action::apply(self, crate::action::Action::Lock), crate::action::Applied::LockedUp)

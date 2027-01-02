@@ -24,3 +24,10 @@ miknah-amend = { path = "../miknah-amend" }
 miknah-evidence = { path = "../miknah-evidence" }
 miknah-file = { path = "../miknah-file" }
 miknah-literals = { path = "../miknah-literals" }
+pdf-writer = "0.15"
+subsetter = { version = "0.2.6", default-features = false }
+skrifa = { version = "0.40", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = "1"
+miknah-ui = { path = "../miknah-ui" }

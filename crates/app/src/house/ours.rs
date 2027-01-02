@@ -19,13 +19,14 @@ pub struct Ours {
     pub ways: Result<Ways, Said>,
     pub zk_link: bool,
     pub zk_dir: String,
+    pub company: crate::house::company::Mode,
 }
 
 impl Ours {
     fn read(data: &str, seat: Seat, me: &str) -> Ours {
         let held = miknah_vault::store::read_identity(data, me).unwrap_or_default();
         let ways = ways::read(data, seat.store(), me).map_err(|f| Said::bad(f.name(), f.detail()));
-        Ours { me: me.to_string(), ways, zk_link: held.zikaron_on(), zk_dir: held.zikaron_dir }
+        Ours { me: me.to_string(), ways, zk_link: held.zikaron_on(), company: crate::house::company::Mode::read(&held), zk_dir: held.zikaron_dir }
     }
 }
 
@@ -55,6 +56,11 @@ pub struct Call {
 
 const APPROVE_GAS: u64 = 60_000;
 
+fn fee_on(net: &miknah_chain::Net, me: &str, gas: u64) -> Option<u128> {
+    let more = miknah_standard::order::addr_of("发送者", me).map_or(0, |from| miknah_chain::send::new_state(net, &from));
+    Some(miknah_chain::send::suggested_fees(net).ok()?.at_gas(gas.saturating_add(more)))
+}
+
 fn calls_in(v: &In, binds: bool) -> Vec<Call> {
     let text = |x: &In, k: &str| x.get(k).and_then(In::as_str).unwrap_or_default().to_string();
     let one = |c: &In, uri: &str| Call { to: text(c, "to"), data: text(c, "data"), uri: uri.to_string(), binds };
@@ -72,7 +78,7 @@ pub struct Checked {
     pub rows: Option<In>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Held {
     pub ours: Option<Ours>,
     pub funds: Option<Vec<Fund>>,
@@ -91,6 +97,12 @@ pub struct Held {
     pub deals: crate::house::deals::Held,
     pub book: Option<crate::house::addrbook::Book>,
     pub leaves: crate::house::leaves::Held,
+    pub post: crate::house::post::Held,
+    pub keys: crate::house::keys::Held,
+    pub purse: crate::house::purse::Held,
+    pub company: crate::house::company::Held,
+    pub export: crate::house::export::Held,
+    pub home: crate::house::home::Held,
 }
 
 pub fn args_of(cells: &[String]) -> Vec<(&'static str, String)> {
@@ -122,6 +134,8 @@ pub fn verb_of(step: Step) -> Option<&'static str> {
         Step::TokenAdd => "settings-token-add",
         Step::TokenRemove => "settings-token-remove",
         Step::TokenDecimals => "settings-token-decimals",
+        Step::CoMode => "settings-company",
+        Step::CoTime => "settings-time-check",
         Step::ZkLink => "settings-zikaron-link",
         Step::ZkDir => "settings-zikaron",
         Step::ZkRead => "zikaron-status",
@@ -131,6 +145,7 @@ pub fn verb_of(step: Step) -> Option<&'static str> {
         Step::CandAdd => "candidate-add",
         Step::CandRename => "candidate-rename",
         Step::CandRemove => "candidate-remove",
+        Step::NoteHandle => "note-handle",
         _ => return None,
     })
 }
@@ -143,7 +158,7 @@ const fn kind_of(step: Step) -> Kind {
     match step {
         Step::FundAllow => Kind::QueueAct,
         Step::ZkRead | Step::ChainsRead => Kind::Funds,
-        Step::ChainRemove => Kind::ChainCheck,
+        Step::ChainRemove | Step::CoMode => Kind::ChainCheck,
         _ => Kind::Settings,
     }
 }
@@ -266,6 +281,10 @@ impl Shell {
             self.desk.sh.toast(Toast { tone: Tone::Bad, head: why.clone(), next: String::new(), detail: None });
             return Err(why);
         }
+        if step == Step::FundAllow && self.acts_for(chain) {
+            let given: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            return self.propose(crate::house::act::Act::with(step, &given), verb, args, Some(SHEET), chain, false);
+        }
         let session = self.desk.session.fork().map_err(|e| crate::house::said_of(&e).detail)?;
         let req = self.asks(verb, &args);
         self.desk.held.said = None;
@@ -295,7 +314,7 @@ impl Shell {
         let (token, key) = (token.to_string(), token.to_string());
         let started = self.house_spawn(Kind::Funds, Site::Page, false, move || {
             let body = miknah_cli::deskwire::run_for_desktop(&req, miknah_cli::deskwire::Lent { session }).unwrap_or_default();
-            let fee = crate::house::refresh::ctx_of(again, &data, &me, seat, now).ok().and_then(|c| c.net(chain).ok()).and_then(|n| miknah_chain::send::suggested_fees(&n).ok()).map(|f| f.at_gas(APPROVE_GAS).to_string());
+            let fee = crate::house::refresh::ctx_of(again, &data, &me, seat, now).ok().and_then(|c| c.net(chain).ok()).and_then(|n| fee_on(&n, &me, APPROVE_GAS)).map(|w| w.to_string());
             Landed::Allow(chain, token, body, fee)
         });
         if let Some(a) = self.desk.held.allow.as_mut().filter(|_| started) {
@@ -335,6 +354,7 @@ impl Shell {
 
     pub(crate) fn funds_forget(&mut self, gone: bool) {
         self.desk.held.funds_due = true;
+        self.purse_forget();
         if gone {
             (self.desk.held.funds, self.desk.held.zikaron, self.desk.held.chains) = (None, None, None);
         }
@@ -342,7 +362,7 @@ impl Shell {
 
     pub(crate) fn funds_want(&mut self) -> bool {
         let Some(ours) = self.ours() else { return false };
-        let set = ours.ways.as_ref().is_ok_and(|w| w.fund.set().is_some());
+        let set = ours.company.on && !ours.company.at.is_empty() || ours.ways.as_ref().is_ok_and(|w| w.fund.set().is_some());
         let read = |c: &u64| self.desk.held.funds.as_ref().is_some_and(|all| all.iter().any(|f| f.chain == *c));
         self.desk.held.funds.is_none() || self.desk.held.funds_due || set && !self.traded().iter().all(read)
     }
@@ -353,7 +373,7 @@ impl Shell {
 
     pub(crate) fn funds_read(&mut self) {
         let Some(ours) = self.ours() else { return };
-        let set = ours.ways.as_ref().is_ok_and(|w| w.fund.set().is_some());
+        let set = ours.company.on && !ours.company.at.is_empty() || ours.ways.as_ref().is_ok_and(|w| w.fund.set().is_some());
         let chains = self.traded();
         self.desk.held.funds_due = false;
         if !set || chains.is_empty() {
@@ -449,6 +469,7 @@ fn told(sh: &Shell, step: Step, args: &[(&'static str, String)], v: &In) -> Opti
         Step::TokenRemove => note(crate::fill!(Key::SetTokenRemoved; text("label"))),
         Step::TokenDecimals => note(i18n::t(Key::SetTokenDecimalsSet)),
         Step::ZkDir => note(i18n::t(Key::ZkDirSaid)),
+        Step::CoMode => note(i18n::t(if on("on") { Key::CompanyOnSaid } else { Key::CompanyOffSaid })),
         Step::CandAdd => note(i18n::t(if arg("kind") == "guild" { Key::CandsAddedGuild } else { Key::CandsAddedJudge })),
         Step::CandRename => note(i18n::t(Key::CandsRenamed)),
         Step::CandRemove => note(i18n::t(Key::CandsRemoved)),
@@ -472,6 +493,7 @@ fn on_sheet(step: Step, args: &[(&'static str, String)]) -> bool {
         Step::FundSet => args.iter().any(|(k, _)| *k == "fund"),
         Step::PayoutSet => args.iter().any(|(k, _)| *k == "payout"),
         Step::CandAdd | Step::CandRename | Step::CandRemove | Step::FundAllow | Step::TokenAdd | Step::TokenRemove | Step::TokenDecimals | Step::ZkDir => true,
+        Step::CoMode => args.iter().any(|(k, _)| *k == "company"),
         _ => false,
     }
 }
@@ -486,6 +508,14 @@ pub(crate) fn landed(sh: &mut Shell, step: Step, args: Vec<(&'static str, String
     let got = read(body.as_bytes()).ok();
     let answer = || refused.clone().map_or_else(|| got.clone().ok_or_else(|| Said::bad("E_OUTCOME_LOST", "")), Err);
     match step {
+        Step::NoteHandle => match answer() {
+            Ok(_) => {
+                let key = args.iter().find(|(k, _)| *k == "reminder").map(|(_, v)| v.clone()).unwrap_or_default();
+                sh.note_handled(&key);
+                sh.desk.tr.push(step, miknah_home::mark::FEATURE, "ok".into());
+            }
+            Err(s) => sh.desk.sh.toast(Toast { head: worded(&s), ..Toast::refused(&s) }),
+        },
         Step::ZkRead => sh.desk.held.zikaron = Some(answer()),
         Step::ChainsRead => sh.desk.held.chains = Some(got.as_ref().filter(|_| refused.is_none()).map(left_rows).unwrap_or_default()),
         _ => {
@@ -514,6 +544,7 @@ pub(crate) fn landed(sh: &mut Shell, step: Step, args: Vec<(&'static str, String
             }
             match step {
                 Step::ZkLink | Step::ZkDir => sh.desk.held.zikaron = None,
+                Step::CoMode if now.is_ok() => crate::house::company::moved(sh),
                 Step::FundSet | Step::PayoutSet | Step::FundAllow | Step::TokenAdd | Step::TokenRemove => sh.desk.held.funds = None,
                 Step::SetChainHome | Step::ChainRemove => {
                     sh.desk.held.chains = None;
@@ -523,6 +554,9 @@ pub(crate) fn landed(sh: &mut Shell, step: Step, args: Vec<(&'static str, String
             }
             if step == Step::FundAllow {
                 sh.queue_read();
+            }
+            if let (Step::FundSet | Step::PayoutSet, Ok(v)) = (step, &now) {
+                sh.resign_after(step == Step::PayoutSet, crate::house::papers::number(v, "resignsPending"));
             }
             sh.desk.tr.push(step, miknah_fundset::mark::FEATURE, now.map_or_else(|s| format!("{} · {}", s.name, s.detail), |_| "ok".into()));
         }

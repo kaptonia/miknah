@@ -180,10 +180,10 @@ pub fn verify(html: &str, members: Option<&[String]>) -> R<(Paper, Members)> {
     }
     let bindings: Vec<key::Binding> = p.bindings.iter().filter_map(key::read).collect();
     if bindings.len() != p.bindings.len() {
-        return Err(Refusal::new(refuse::TRANSCRIPT_SIGNED, "a binding does not stand"));
+        return Err(Refusal::new(refuse::TRANSCRIPT_UNBOUND, "a binding does not stand"));
     }
     for e in &p.letters {
-        let Some(b) = bindings.iter().find(|b| b.key == e.pubkey) else { return Err(Refusal::new(refuse::TRANSCRIPT_SIGNED, format!("no binding for the key of {}", e.id_hex()))) };
+        let Some(b) = bindings.iter().find(|b| b.key == e.pubkey) else { return Err(Refusal::new(refuse::TRANSCRIPT_UNBOUND, format!("no binding for the key of {}", e.id_hex()))) };
         if let Some(m) = members
             && !m.iter().any(|x| x.eq_ignore_ascii_case(&b.address))
         {
@@ -194,6 +194,18 @@ pub fn verify(html: &str, members: Option<&[String]>) -> R<(Paper, Members)> {
         return Err(Refusal::new(refuse::TRANSCRIPT_CHANGED, "the file is not the one its embedded originals make"));
     }
     Ok((p, if members.is_some() { Members::Checked } else { Members::Unchecked }))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Original {
+    pub letter: Event,
+    pub from: String,
+    pub print: [u8; 32],
+}
+
+pub fn originals(p: &Paper) -> Vec<Original> {
+    let bindings: Vec<key::Binding> = p.bindings.iter().filter_map(key::read).collect();
+    p.letters.iter().filter_map(|e| Some(Original { letter: e.clone(), from: bindings.iter().find(|b| b.key == e.pubkey)?.address.clone(), print: crate::hidden::print_of(e) })).collect()
 }
 
 #[cfg(test)]
@@ -225,11 +237,26 @@ mod tests {
     #[test]
     fn a_transcript_verifies_and_one_changed_character_is_refused() {
         let html = render(&paper("请看合同第 3 条")).unwrap();
-        let (_, m) = verify(&html, None).unwrap();
+        let (p, m) = verify(&html, None).unwrap();
         assert_eq!(m, Members::Unchecked, "no members given: the member test is not reported as passed");
+        let of = originals(&p);
+        assert_eq!(of.iter().map(|o| (o.from.clone(), o.print)).collect::<Vec<_>>(), vec![(p.params.by.clone(), crate::hidden::print_of(&p.letters[0]))], "each original comes out with its signer's address and its fingerprint");
         let changed = html.replacen("第 3 条", "第 4 条", 1);
         assert_eq!(verify(&changed, None).unwrap_err().name, refuse::TRANSCRIPT_CHANGED, "victim: a judge shown edited words");
         assert_eq!(verify(&html, Some(&["0x00000000000000000000000000000000000000ff".to_string()])).unwrap_err().name, refuse::TRANSCRIPT_MEMBER);
+    }
+
+    #[test]
+    fn a_record_whose_senders_key_is_bound_nowhere_is_told_apart_from_one_that_was_changed() {
+        let told = |p: &Paper| verify(&render(p).unwrap(), None).unwrap_err().name;
+        let whole = paper("请看合同第 3 条");
+        assert_eq!(told(&Paper { bindings: Vec::new(), ..whole.clone() }), refuse::TRANSCRIPT_UNBOUND, "victim: a judge told the words were changed when only the sender's binding is missing");
+        let mut unread = whole.clone();
+        unread.bindings[0].tags.clear();
+        assert_eq!(told(&unread), refuse::TRANSCRIPT_UNBOUND, "a binding that does not read ties the key to no one");
+        let mut forged = whole;
+        forged.letters[0].content.push('改');
+        assert_eq!(told(&forged), refuse::TRANSCRIPT_SIGNED, "victim: a judge told only that a binding is missing when a letter is not the one its sender signed");
     }
 
     #[test]

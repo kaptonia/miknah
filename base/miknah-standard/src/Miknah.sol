@@ -15,8 +15,10 @@ import {MiknahStore} from "./MiknahStore.sol";
 /// selfdestruct, no privileged address anywhere. The logic holds no money:
 /// each side's escrow is an allowance its fund grants on the token, pulled
 /// into the instance at the act the side consented to (s2); the logic's own
-/// storage holds the registry of consent (s2a) and the registry of funding
-/// bonds (s2), nothing else. This contract carries the gate (`init`), the
+/// storage holds the registry of consent (s2a), the registry of funding
+/// bonds (s2), the offers taken and the instances opened (s1, s5) and its
+/// reentry guard, nothing else.
+/// This contract carries the gate (`init`), the
 /// seats' reading and acceptance, the draw, the economic face and the logic's
 /// registries; rulings, resignations and the seats' clocks run in the bench
 /// module `MiknahBench`, and the parties' acts (dues, amendments, claims,
@@ -29,16 +31,15 @@ contract Miknah is MiknahStore, IGaleedVenue {
     string internal constant QUOTE_TYPE =
         "(address token,uint16 premiumBps,address feeUnit,address feedToken,address feedUnit,uint32 maxStale,uint256 feeFixed,uint16 feeBps,uint256 feeMin,uint256 feeMax,uint256 amountCap,uint32 rulingWindow,uint32 offerWindow,bool autoAccept)";
 
-    bytes10 internal constant INIT_PREFIX = 0x3d602d80600a3d3981f3;
     bytes10 internal constant RUNTIME_PREFIX = 0x363d3d373d3d3d363d73;
     bytes15 internal constant RUNTIME_SUFFIX = 0x5af43d82803e903d91602b57fd5bf3;
 
     /// The two modules' initcode and runtime code hashes (s1), pinned as the panel book's and the verifier's are.
     // pinned module hashes: begin
-    bytes32 internal constant TERM_INITCODE_HASH = 0xf1d3153beaa0b1ff7b4781aa9905b1465fa51baf69ba5ad6b6874379d74430cf;
-    bytes32 internal constant TERM_CODEHASH = 0x1980acecd07c0e7d6fc4fb16cb7b66a999f92c9d91eba8e7081a2d34cb0ac06e;
-    bytes32 internal constant BENCH_INITCODE_HASH = 0x216143e454b117f31d014bae627d199e8bb9f87e0d26d8df8b3e2b44459ec730;
-    bytes32 internal constant BENCH_CODEHASH = 0x2aac677c6c2e5ca779f25c969e0175cd0e2639afe67c5f2ef638a1c265f39fc3;
+    bytes32 internal constant TERM_INITCODE_HASH = 0x1e2ac5ba063b6427126d0e30644882139c565083a880e3dcf2eee195c3cfd3b0;
+    bytes32 internal constant TERM_CODEHASH = 0x807702636c077129384b36b842565d6d52cc631785347e04df051b9f614f0067;
+    bytes32 internal constant BENCH_INITCODE_HASH = 0x9f9132a5040e44b0920ac04a0be533d134a853883bd46d83a4672556c2e6bb57;
+    bytes32 internal constant BENCH_CODEHASH = 0x6ecf712851dde0e8e0123dccb8d94e46905c226839b5099140c89d426776180e;
     // pinned module hashes: end
     /// The four bytes a view of the bench module is sent to this instance under (no member's selector).
     bytes4 internal constant VIEW_TAG = 0xffffffff;
@@ -47,6 +48,8 @@ contract Miknah is MiknahStore, IGaleedVenue {
     address public immutable LOGIC;
     /// keccak256 of the proxy runtime code: the standard's identity, the judge's declared codeHash.
     bytes32 public immutable PROXY_CODEHASH;
+    /// keccak256 of the proxy creation code: with a contract's salt it gives the one address its instance has.
+    bytes32 internal immutable PROXY_INITCODE_HASH;
     /// The term module and the bench module, designated by code at the addresses the deployer yields.
     address internal immutable TERM;
     address internal immutable BENCH;
@@ -54,6 +57,7 @@ contract Miknah is MiknahStore, IGaleedVenue {
     constructor() {
         LOGIC = address(this);
         PROXY_CODEHASH = keccak256(abi.encodePacked(RUNTIME_PREFIX, address(this), RUNTIME_SUFFIX));
+        PROXY_INITCODE_HASH = keccak256(abi.encodePacked(INIT_PREFIX, RUNTIME_PREFIX, address(this), RUNTIME_SUFFIX));
         TERM = _create2(keccak256("miknah/1/term"), TERM_INITCODE_HASH);
         BENCH = _create2(keccak256("miknah/1/bench"), BENCH_INITCODE_HASH);
     }
@@ -101,7 +105,7 @@ contract Miknah is MiknahStore, IGaleedVenue {
         );
         if (c.servingUnbound || c.payingUnbound) revert FundUnbound();
         // one offer opens one contract: the serving side's consent is spent here
-        Miknah(LOGIC).take(c.offerHash);
+        Miknah(LOGIC).take(c.id, c.offerHash);
         if (c.stale) revert RateStale();
         if (c.overflow) revert FeeOverflow();
         if (c.cap != 0 && o.fee > c.cap) revert OverCap();
@@ -156,14 +160,16 @@ contract Miknah is MiknahStore, IGaleedVenue {
     // s1, s2, s2a: the logic's registries and the one path money comes in by (on the logic alone)
     // ------------------------------------------------------------------
 
-    /// s2: the one path by which a side's money moves into an instance. Accepted on the logic alone, only from an
-    /// instance of this standard (the caller's code is the proxy that embeds this logic), and the receiver is
-    /// that caller and never another address: `transferFrom(fund, instance, amount)` under `fund`'s allowance to
-    /// the logic. The instance tested the fund as the side's key or an address bound to it here, and pulls only
-    /// under that side's consent to the act (s2).
+    /// s2: the one path by which the standard moves a side's money into an instance. Accepted on the logic
+    /// alone, only from an account whose `init` passed the gate (`take` recorded it, s1), and the receiver is
+    /// that caller and never another address: `transferFrom(fund, instance, amount)` under `fund`'s allowance
+    /// to the logic. `init` wrote the keys, the funds and the token that instance pulls with from terms both
+    /// sides consented to, each fund tested as the side's key or an address bound to it here, and a fund
+    /// written as the side's own key is read at that key's current key (s2a); the instance pulls only under
+    /// that side's consent to the act (s2).
     function pull(address key, address fund, address token_, uint256 amount) external nonReentrant {
         _onLogic();
-        if (msg.sender.codehash != PROXY_CODEHASH) revert NotInstance();
+        if (!_opened[msg.sender]) revert NotInstance();
         (bool ok, bytes memory ret) = token_.call(abi.encodeWithSelector(IERC20.transferFrom.selector, fund, msg.sender, amount));
         if (!ok || !(ret.length == 0 || (ret.length == 32 && abi.decode(ret, (uint256)) == 1))) revert TransferFailed();
         emit Pulled(key, fund, token_, msg.sender, amount);
@@ -181,13 +187,27 @@ contract Miknah is MiknahStore, IGaleedVenue {
         return _funds[key][fund];
     }
 
-    /// s5: an instance of this standard marks the offer it opens under; a second contract under one offer is
-    /// refused, whatever its pick and whoever its paying side. On the logic alone.
-    function take(bytes32 offerHash) external {
+    /// s1, s5: an instance passing `init`'s gate marks the offer it opens under, and the logic records the
+    /// instance; a second contract under one offer is refused, whatever its pick and whoever its paying side.
+    /// On the logic alone. The caller runs this standard's proxy code, so that it calls here from `init` alone,
+    /// after the verifier's proof of its address under the terms it was handed and after both consents; and it
+    /// stands at the address the public deployer gives the proxy's creation code under `salt`, its
+    /// `contractId`. A code hash alone would not tell an instance (other creation code leaves the same runtime
+    /// code over storage of its own writing), and an address under a salt of the caller's choosing alone would
+    /// hold only as far as addresses do not collide. What a collision still reaches is one contract: whoever
+    /// held the address of terms both sides consented to before the instance did can have left there what the
+    /// address carries into that contract, against its two sides and its judges and nobody else (standard s1).
+    function take(bytes32 salt, bytes32 offerHash) external {
         _onLogic();
-        if (msg.sender.codehash != PROXY_CODEHASH) revert NotInstance();
+        if (msg.sender.codehash != PROXY_CODEHASH || msg.sender != _create2(salt, PROXY_INITCODE_HASH)) revert NotInstance();
         if (_taken[offerHash]) revert OfferTaken();
         _taken[offerHash] = true;
+        _opened[msg.sender] = true;
+    }
+
+    /// s1: whether `account` is an instance whose `init` has passed the gate.
+    function opened(address account) external view returns (bool) {
+        return _opened[account];
     }
 
     function taken(bytes32 offerHash) external view returns (bool) {

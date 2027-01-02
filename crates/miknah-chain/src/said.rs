@@ -16,6 +16,8 @@ pub enum Fault {
     Echo(String),
     OverAsks(String),
     LogIndex(String),
+    NonceGap(String),
+    InTheWay { tx: String, said: String },
 }
 
 impl Fault {
@@ -31,6 +33,8 @@ impl Fault {
             Fault::Echo(_) => "E_CHAIN_ECHO",
             Fault::OverAsks(_) => "E_CHAIN_OVER_ASKS",
             Fault::LogIndex(_) => "E_CHAIN_LOG_INDEX",
+            Fault::NonceGap(_) => "E_NONCE_GAP",
+            Fault::InTheWay { .. } => "E_SEND_IN_THE_WAY",
         }
     }
 
@@ -54,7 +58,9 @@ impl Fault {
             | Fault::Unread(s)
             | Fault::Echo(s)
             | Fault::OverAsks(s)
-            | Fault::LogIndex(s) => s.clone(),
+            | Fault::LogIndex(s)
+            | Fault::NonceGap(s) => s.clone(),
+            Fault::InTheWay { tx, said } => format!("{tx} 还占着位置:{said}"),
         }
     }
 }
@@ -218,6 +224,12 @@ pub fn reverted(f: &Fault) -> bool {
     refusal(f) == Some(Refusal::Reverted)
 }
 
+pub const SAID_OVER_CAP: &str = "超过单笔上限";
+
+pub fn over_cap_word(name: &str, detail: &str) -> bool {
+    refusal_word(name, detail) == Some(Refusal::GasTooLow) && detail.contains(SAID_OVER_CAP)
+}
+
 pub fn reverted_word(name: &str, detail: &str) -> bool {
     refusal_word(name, detail) == Some(Refusal::Reverted)
 }
@@ -245,7 +257,17 @@ fn here(e: &str) -> Refusal {
     refusal_here(e, crate::wire::parse(e.as_bytes()).as_ref())
 }
 
+fn gapped(w: &Why) -> Fault {
+    match w {
+        Why::NonceGap { next, nonce } => Fault::NonceGap(format!("账户下一个序号是 {next},这一笔的序号是 {nonce},中间空着;这个账户在这条链上再发任何一笔即补上")),
+        other => Fault::NonceGap(trouble::said(other)),
+    }
+}
+
 pub fn of_trouble(t: &Trouble) -> Fault {
+    if let (Code::Underpriced, Why::InTheWay { tx, why }) = (t.code, &t.why) {
+        return Fault::InTheWay { tx: tx.clone(), said: of_trouble(&Trouble { why: (**why).clone(), ..t.clone() }).detail() };
+    }
     let raws = raws(&t.why);
     if let Some((_, e)) = raws.iter().find(|(_, e)| here(e) == Refusal::Reverted) {
         return node_refusal(e);
@@ -268,6 +290,7 @@ pub fn of_trouble(t: &Trouble) -> Fault {
         Code::MethodMissing => Fault::Endpoint(worded(Refusal::NoMethod)),
         Code::NodeAuth => Fault::Endpoint(worded(Refusal::Auth)),
         Code::ServiceUnserved | Code::ServiceKeyMissing | Code::ChainShape | Code::AnswerTooLong | Code::AnswerNotJson => Fault::Endpoint(said),
+        Code::NonceGap => gapped(&t.why),
         Code::Disagree => Fault::Disagree(behind(&t.why).unwrap_or(said)),
         Code::WrongChain => Fault::WrongChain(said),
         Code::Unreachable | Code::NodeTls | Code::NodeTimeout | Code::ProxyUnreachable | Code::ProxyCredentialsMissing | Code::ProxyCredentialsRefused => Fault::Transport(said),

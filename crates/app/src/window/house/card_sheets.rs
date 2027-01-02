@@ -22,7 +22,7 @@ pub(in crate::window) enum Card {
     DraftSend { id: String, title: String, rows: Vec<String> },
     OfferSend(Box<super::doc_sheets::SignForm>),
     OfferSigned { id: String },
-    Activate { offer: String, title: String },
+    Activate { offer: String, title: String, receipt: bool },
     Activated(Box<crate::house::docs::Activated>),
     PasteRcpt { text: String },
     Receipt { offer: String, title: String, by: crate::house::docs::Payer },
@@ -36,13 +36,47 @@ pub(in crate::window) enum Card {
     Seal { chain: u64, contract: String, manifest: String, dir: String },
     Pay { of: Of, watch: Watch },
     Notice { of: Of, watch: Watch },
-    Draw { of: Of, settle: bool },
+    Due { of: Of, due: crate::house::term::Due, watch: Watch },
+    Take { step: Step, args: Vec<(&'static str, String)>, on: (u64, String, String), watch: Watch },
     Release { of: Of, theirs: Option<String>, watch: Watch },
     ReleaseText { text: String, title: String },
     AmendSigned { of: Of, seq: u64, title: String },
     Register { of: Of, seq: u64, watch: Watch },
-    Event { of: Of, line: usize },
+    Event { of: Of, line: Box<miknah_contracts::record::Line> },
     Ladder(Box<super::contracts::Rungs>),
+    Respond { of: Of, claim: u64, how: super::claim_cards::How, proof: crate::house::term::Proof, watch: Watch },
+    Follow { of: Of, claim: u64, proof: crate::house::term::Proof, watch: Watch },
+    Settle { of: Of, claim: u64, form: super::claim_cards::SettleForm },
+    SettleText { text: String, title: String },
+    Accept { of: Of, text: String, watch: Watch },
+    TypeOf { of: Of, at: usize },
+    MsgClose { of: Of },
+    MsgDel { of: Of, line: String, id: String },
+    MsgEvidence { of: Of, ids: Vec<String>, claim: Option<usize> },
+    MsgOut(super::chat::OutForm),
+    Rotate(Box<super::keyring::RotForm>),
+    ZeroAllow,
+    Resign { days: String },
+    ResignAfter { payout: bool, n: u64 },
+    Receive,
+    Send(Box<super::wallet_sheets::SendForm>),
+    Swap(Box<super::wallet_sheets::SwapForm>),
+    Cross(Box<super::wallet_sheets::CrossForm>),
+    EthBridge(Box<super::wallet_sheets::CrossForm>),
+    Find { from: u64, tx: String },
+    FlowOne { id: String },
+    TxMore(Box<super::wallet_sheets::TxFilter>),
+    TxOne { hash: String },
+    ExPick(Box<super::export::Pick>),
+    ExPlace { dir: String },
+    TrView,
+    DocsOut { of: Of, on: [bool; 4], dir: String },
+    Complain(Box<super::complaint::Form>),
+    CoAddr { chain: u64, text: String },
+    CoTime { item: String, left: u64, bound: u64, was: Option<Box<Card>> },
+    CoDone(Box<crate::house::company::Done>),
+    CoHeir { chain: u64, new: bool, text: String },
+    Restored,
 }
 
 pub(super) fn of_term(s: crate::house::term::Sheet) -> Card {
@@ -51,12 +85,18 @@ pub(super) fn of_term(s: crate::house::term::Sheet) -> Card {
     match s {
         Sheet::Pay(of) => Card::Pay { of, watch },
         Sheet::Notice(of) => Card::Notice { of, watch },
-        Sheet::Draw { of, settle } => Card::Draw { of, settle },
+        Sheet::Due { of, due } => Card::Due { of, due, watch },
         Sheet::Release { of, theirs } => Card::Release { of, theirs, watch },
         Sheet::ReleaseText { text, title } => Card::ReleaseText { text, title },
         Sheet::AmendSigned { of, seq, title } => Card::AmendSigned { of, seq, title },
         Sheet::Register { of, seq } => Card::Register { of, seq, watch },
         Sheet::Event { of, line } => Card::Event { of, line },
+        Sheet::Respond { of, claim } => Card::Respond { of, claim, how: Default::default(), proof: Default::default(), watch },
+        Sheet::Follow { of, claim } => Card::Follow { of, claim, proof: Default::default(), watch },
+        Sheet::Settle { of, claim } => Card::Settle { of, claim, form: Default::default() },
+        Sheet::SettleText { text, title } => Card::SettleText { text, title },
+        Sheet::Accept { of, text } => Card::Accept { of, text, watch },
+        Sheet::Type { of, at } => Card::TypeOf { of, at },
     }
 }
 
@@ -82,7 +122,7 @@ pub(super) enum Go {
 const HEX_HINT: &str = "0x\u{2026}";
 const DECIMALS_HINT: &str = "0\u{2013}77";
 
-fn is_address(v: &str) -> bool {
+pub(super) fn is_address(v: &str) -> bool {
     miknah_galeed::hexform::is_hex20(&v.trim().to_ascii_lowercase())
 }
 
@@ -90,9 +130,7 @@ fn text(v: &In, k: &str) -> String {
     v.get(k).and_then(In::as_str).unwrap_or_default().to_string()
 }
 
-fn unlimited(raw: &str) -> bool {
-    raw.len() >= 77
-}
+use miknah_cli::book::unlimited;
 
 fn typed(st: &mut fields::Stack, ui: &mut egui::Ui, label: Key, v: &mut String, hint: &str, mono: bool, bad: Option<Key>) -> bool {
     let line = bad.map(|k| (t(k), true));
@@ -124,20 +162,25 @@ impl Win {
     pub(super) fn card_busy(&self) -> bool {
         use crate::task::Kind;
         let writes = match self.hx.up.card {
-            Some(Card::Allow { .. }) => Kind::QueueAct,
+            Some(Card::Allow { chain, .. }) if self.co(chain) => Kind::Deal,
+            Some(Card::Allow { .. } | Card::Send(_) | Card::Swap(_) | Card::Cross(_) | Card::EthBridge(_) | Card::Find { .. } | Card::Take { .. }) => Kind::QueueAct,
             Some(Card::TplDel { .. } | Card::DraftSend { .. }) => Kind::Paper,
-            Some(Card::OfferSend(_) | Card::OfferSigned { .. } | Card::Activate { .. } | Card::PasteRcpt { .. } | Card::Receipt { .. } | Card::PasteText { .. } | Card::Commit(_) | Card::Seal { .. } | Card::Pay { .. } | Card::Notice { .. } | Card::Release { .. } | Card::AmendSigned { .. } | Card::Register { .. }) => Kind::Deal,
+            Some(Card::OfferSend(_) | Card::OfferSigned { .. } | Card::Activate { .. } | Card::PasteRcpt { .. } | Card::Receipt { .. } | Card::PasteText { .. } | Card::Commit(_) | Card::Seal { .. } | Card::Pay { .. } | Card::Notice { .. } | Card::Due { .. } | Card::Release { .. } | Card::AmendSigned { .. } | Card::Register { .. } | Card::Respond { .. } | Card::Follow { .. } | Card::Settle { .. } | Card::Accept { .. } | Card::MsgEvidence { .. } | Card::Rotate(_) | Card::ZeroAllow | Card::Resign { .. } | Card::DocsOut { .. } | Card::Complain(_) | Card::CoTime { .. } | Card::CoHeir { .. }) => Kind::Deal,
+            Some(Card::CoAddr { .. }) => Kind::ChainCheck,
+            Some(Card::MsgClose { .. } | Card::MsgOut(_)) => Kind::Post,
             _ => Kind::Settings,
         };
         self.shell.tasks.in_flight(writes)
     }
 
     pub(in crate::window) fn card_sheets(&mut self, ctx: &egui::Context) {
+        self.fee_way_turn(ctx);
         let done = self.shell.desk.held.done;
         if self.hx.up.asked.is_some_and(|at| done > at) {
             self.card_open(None);
             self.shell.desk.held.allow = None;
         }
+        self.keys_sheet_turn();
         let Some(card) = self.hx.up.card.clone() else {
             self.draft_sent(ctx);
             return;
@@ -158,7 +201,8 @@ impl Win {
             Card::DraftSend { id, title, rows } => self.draft_send(ctx, &id, &title, rows),
             Card::OfferSend(f) => self.offer_send(ctx, *f),
             Card::OfferSigned { id } => self.offer_signed(ctx, &id),
-            Card::Activate { offer, title } => self.activate_sheet(ctx, &offer, &title),
+            Card::Activate { offer, title, receipt: false } => self.activate_sheet(ctx, &offer, &title),
+            Card::Activate { offer, title, receipt: true } => self.sign_receipt(ctx, &offer, &title),
             Card::Activated(a) => self.activated(ctx, &a),
             Card::PasteRcpt { text } => self.paste_receipt(ctx, text),
             Card::Receipt { offer, title, by } => self.receipt_sheet(ctx, &offer, &title, &by),
@@ -172,13 +216,47 @@ impl Win {
             Card::Seal { chain, contract, manifest, dir } => self.seal_sheet(ctx, chain, &contract, &manifest, dir),
             Card::Pay { of, watch } => self.pay_sheet(ctx, of, watch),
             Card::Notice { of, watch } => self.notice_sheet(ctx, of, watch),
-            Card::Draw { of, settle } => self.draw_sheet(ctx, of, settle),
+            Card::Due { of, due, watch } => self.due_sheet(ctx, of, due, watch),
+            Card::Take { step, args, on, watch } => self.take_sheet(ctx, step, args, on, watch),
             Card::Release { of, theirs, watch } => self.release_sheet(ctx, of, theirs, watch),
             Card::ReleaseText { text, title } => self.release_text(ctx, &text, &title),
             Card::AmendSigned { of, seq, title } => self.amend_signed(ctx, &of, seq, &title),
             Card::Register { of, seq, watch } => self.register_sheet(ctx, of, seq, watch),
-            Card::Event { of, line } => self.event_sheet(ctx, &of, line),
+            Card::Restored => Self::restored_sheet(ctx),
+            Card::Event { of, line } => self.event_sheet(ctx, &of, &line),
             Card::Ladder(r) => self.ladder_sheet(ctx, &r),
+            Card::Respond { of, claim, how, proof, watch } => self.respond_sheet(ctx, of, claim, how, proof, watch),
+            Card::Follow { of, claim, proof, watch } => self.follow_sheet(ctx, of, claim, proof, watch),
+            Card::Settle { of, claim, form } => self.settle_sheet(ctx, of, claim, form),
+            Card::SettleText { text, title } => self.settle_text(ctx, &text, &title),
+            Card::Accept { of, text, watch } => self.accept_sheet(ctx, of, text, watch),
+            Card::TypeOf { of, at } => self.type_sheet(ctx, &of, at),
+            Card::MsgClose { of } => self.msg_close(ctx, &of),
+            Card::MsgDel { of, line, id } => self.msg_del(ctx, &of, &line, &id),
+            Card::MsgEvidence { of, ids, claim } => self.msg_evidence(ctx, &of, &ids, claim),
+            Card::MsgOut(f) => self.msg_out(ctx, &f),
+            Card::Rotate(f) => self.rotate_sheet(ctx, *f),
+            Card::ZeroAllow => self.zero_sheet(ctx),
+            Card::Resign { days } => self.resign_sheet(ctx, days),
+            Card::ResignAfter { payout, n } => self.resign_after(ctx, payout, n),
+            Card::Receive => self.receive_sheet(ctx),
+            Card::Send(f) => self.send_sheet(ctx, *f),
+            Card::Swap(f) => self.swap_sheet(ctx, *f),
+            Card::Cross(f) => self.cross_sheet(ctx, *f),
+            Card::EthBridge(f) => self.eth_sheet(ctx, *f),
+            Card::Find { from, tx } => self.find_sheet(ctx, from, tx),
+            Card::FlowOne { id } => self.flow_sheet(ctx, &id),
+            Card::TxMore(f) => self.txs_sheet(ctx, *f),
+            Card::TxOne { hash } => self.tx_sheet(ctx, &hash),
+            Card::ExPick(p) => self.ex_pick(ctx, *p),
+            Card::ExPlace { dir } => self.ex_place(ctx, &dir),
+            Card::TrView => self.tr_view(ctx),
+            Card::DocsOut { of, on, dir } => self.docs_out(ctx, of, on, dir),
+            Card::Complain(f) => self.complain_sheet(ctx, *f),
+            Card::CoAddr { chain, text } => self.co_addr(ctx, chain, text),
+            Card::CoTime { item, left, bound, was } => self.co_time(ctx, &item, left, bound, was),
+            Card::CoDone(d) => self.co_done(ctx, &d),
+            Card::CoHeir { chain, new, text } => self.co_heir(ctx, chain, new, text),
         };
         match go {
             None => {}
@@ -247,10 +325,11 @@ impl Win {
         let bare = self.shell.settings.chain(chain).is_none_or(|c| c.nodes.is_empty());
         let manual = bare || said.as_ref().is_some_and(|s| s.name == miknah_cli::deskops::tokens::R_MANUAL || s.name == miknah_vault::tokens::R_DECIMALS_BAD);
         let ready = !address.trim().is_empty() && !label.trim().is_empty();
+        let notifies = said.as_ref().is_some_and(|s| s.name == miknah_cli::deskops::tokens::R_NOTIFIES);
         let busy = self.card_busy();
         let lacks: Vec<&str> = [(address.trim().is_empty(), Key::SetTokensAddress), (label.trim().is_empty(), Key::GoodsName)].into_iter().filter(|(l, _)| *l).map(|(_, k)| t(k)).collect();
         let why = if lacks.is_empty() { String::new() } else { fill1(Key::GoodsPublishMissing, &lacks.join(t(Key::ListJoin))) };
-        let (changed, go, back) = Self::sheet_go(ctx, "token-add", tk::SHEET_W, (t(Key::ReadNetAdd), Role::Primary, ready && !busy, &why), busy, |ui| {
+        let (changed, go, back) = Self::sheet_go(ctx, "token-add", tk::SHEET_W, (t(if notifies { Key::HnAddAnyway } else { Key::ReadNetAdd }), Role::Primary, ready && !busy, &why), busy, |ui| {
             Self::sheet_head(ui, t(Key::SetTokensAdd), "");
             let changed = fields::stack(ui, |ui, st| {
                 let a = typed(st, ui, Key::SetTokensAddress, &mut address, HEX_HINT, true, None);
@@ -258,14 +337,21 @@ impl Win {
                 let d = manual && typed(st, ui, Key::SetTokensDecimals, &mut decimals, DECIMALS_HINT, true, None);
                 a || b || d
             });
-            Self::sheet_said(ui, "token-add-said", said.as_ref());
+            if notifies {
+                ui.add_space(miknah_ui::metrics::CARD_GAP);
+                states::banner(ui, states::Banner::Warn, t(Key::HnNotifies), |_| ());
+            } else {
+                Self::sheet_said(ui, "token-add-said", said.as_ref());
+            }
             changed
         });
         if changed {
+            self.shell.desk.held.said = self.shell.desk.held.said.take().filter(|_| !notifies);
             self.hx.up.card = Some(Card::TokenAdd { chain, address: address.clone(), label: label.clone(), decimals: decimals.clone() });
         }
         if go {
             let mut args = vec![("chain", chain.to_string()), ("token", address.trim().to_string()), ("label", label.trim().to_string())];
+            args.extend(notifies.then(|| ("anyway", "true".to_string())));
             args.extend((manual && !decimals.trim().is_empty()).then(|| ("decimals", decimals.trim().to_string())));
             return Some(Go::Step(Step::TokenAdd, args));
         }
@@ -369,8 +455,9 @@ impl Win {
     fn payout_sheet(&mut self, ctx: &egui::Context, mut a: String, mut b: String) -> Option<Go> {
         let (said, busy) = (self.shell.desk.held.said.clone(), self.card_busy());
         let bad = self.hx.up.bad.clone();
-        let of = |i: usize| bad.iter().find(|(at, _)| *at == i).map(|(_, k)| *k);
-        let ready = !a.trim().is_empty() && !b.trim().is_empty() && !busy;
+        let contract = said.as_ref().is_some_and(|s| s.name == miknah_cli::funds::E_PAYOUT_CONTRACT);
+        let of = |i: usize| bad.iter().find(|(at, _)| *at == i).map(|(_, k)| *k).or((i == 0 && contract).then_some(Key::HnPayoutContract));
+        let ready = !a.trim().is_empty() && !b.trim().is_empty() && !busy && !contract;
         let (changed, go, back) = Self::sheet_go(ctx, "payout-set", tk::SHEET_W, (t(Key::ReadNetSave), Role::Primary, ready, ""), busy, |ui| {
             Self::sheet_head(ui, t(Key::WlPayoutChange), "");
             let changed = fields::stack(ui, |ui, st| {
@@ -378,17 +465,18 @@ impl Win {
                 let y = typed(st, ui, Key::SetAgain, &mut b, HEX_HINT, true, of(1));
                 x || y
             });
-            Self::sheet_said(ui, "payout-set-said", said.as_ref());
+            Self::sheet_said(ui, "payout-set-said", said.as_ref().filter(|_| !contract));
             changed
         });
         if changed {
             self.hx.up.bad.clear();
+            self.shell.desk.held.said = None;
             self.hx.up.card = Some(Card::Payout { text: a.clone(), again: b.clone() });
         }
         if go {
             let (x, y) = (a.trim(), b.trim());
             let wrong = if !is_address(x) {
-                Some((0, Key::WlPayoutBad))
+                Some((0, Key::ErrEVAULTADDRESS))
             } else if !x.eq_ignore_ascii_case(y) {
                 Some((1, Key::ErrEP7AGAIN))
             } else {
@@ -419,33 +507,46 @@ impl Win {
         let mut amount = typed_text.clone().unwrap_or_else(|| plain.clone());
         let raw = decimals.and_then(|d| miknah_literals::units::units_of(amount.trim(), d).ok());
         let bad = !amount.trim().is_empty() && decimals.is_some() && raw.is_none();
-        let own = ok.is_some_and(|v| matches!(v.get("own"), Some(In::Bool(true))));
+        let by = self.co(chain);
+        let own = by || ok.is_some_and(|v| matches!(v.get("own"), Some(In::Bool(true))));
         let changes = raw.as_ref().is_some_and(|r| *r != was);
         let two = changes && was != "0" && raw.as_deref() != Some("0");
         let calls = held.as_ref().and_then(|a| a.calls.clone()).filter(|(at, _)| *at == amount.trim()).map(|(_, c)| c);
         let fund = ok.map(|v| text(v, "fund")).or_else(|| self.shell.ours().and_then(|o| o.ways.ok()).map(|w| w.fund.at)).unwrap_or_default();
-        let fee = held.as_ref().and_then(|a| a.fee.as_ref()).and_then(|f| f.parse::<u128>().ok()).map(|f| crate::fill!(Key::CardAbout; crate::house::queue::eth(&(f * if two { 2 } else { 1 }).to_string())));
+        let fee = held.as_ref().and_then(|a| a.fee.as_ref()).and_then(|f| f.parse::<u128>().ok()).map(|f| self.fee_said(chain, f * if two { 2 } else { 1 }));
         let drawn = pool_rows(ok, &figure, &name);
         let (said, busy) = (self.shell.desk.held.said.clone(), self.card_busy());
         let reading = self.shell.tasks.in_flight(crate::task::Kind::Funds);
         let chain_name = self.house_chain_name(chain);
         let mut open_uri: Option<String> = None;
-        let note = if bad { t(Key::WlAllowBad) } else if own && two { t(Key::WlAllowTwo) } else { "" };
-        let word = if !own && calls.is_some() { t(Key::WlVaultReread) } else { t(Key::WlAdjust) };
+        let note = if bad { t(Key::WlAllowBad) } else if by { t(Key::CoMajority) } else if own && two { t(Key::WlAllowTwo) } else { "" };
+        let word = if !own && calls.is_some() { t(Key::WlVaultReread) } else { self.co_word(by, t(Key::WlAdjust)) };
         let role = if own { Role::Commit } else { Role::Primary };
-        let on = ok.is_some() && !busy && if own { changes } else { !reading && (calls.is_some() || raw.is_some()) };
+        let stranger = ok.is_some_and(|v| v.get("boundKeys").and_then(In::as_arr).is_some_and(|a| a.iter().any(|k| text(k, "known") == "unknown")));
+        let unbound = !own && ok.is_some_and(|v| v.get("boundKeys").and_then(In::as_arr).is_none());
+        let stops = (stranger || unbound) && raw.as_deref() != Some("0");
+        let mut copied_key = None;
+        let on = ok.is_some() && !busy && !stops && if own { changes } else { !reading && (calls.is_some() || raw.is_some()) };
         let out = sheet::show(
             ctx,
             sheet::Spec::new("fund-allow", tk::SHEET_WIDE),
             &mut (),
             |ui, ()| {
                 Self::sheet_head(ui, t(Key::WlAdjust), &chain_name);
-                let copied = fields::rows(ui, |ui, f| f.info(ui, t(Key::WlVault), card::Show::Short(&fund)));
+                let copied = fields::rows(ui, |ui, f| f.info(ui, t(if by { Key::SetCoWallet } else { Key::WlVault }), card::Show::Short(&fund)));
                 tell_copied(ui.ctx(), copied);
                 match &seen {
                     None => states::skeleton_lines(ui, &miknah_ui::house::SKELETON_TWO),
                     Some(Err(e)) => Self::sheet_said(ui, "fund-allow-unread", Some(e)),
-                    Some(Ok(_)) => {
+                    Some(Ok(v)) => {
+                        copied_key = if by { None } else { bound_view(ui, v, &self.shell.desk.addr) };
+                        if stranger {
+                            ui.add_space(miknah_ui::metrics::CARD_GAP);
+                            states::err_box(ui, "fund-bound", t(Key::HnBoundStop), t(Key::HnBoundStopSay), "", "");
+                        } else if unbound {
+                            ui.add_space(miknah_ui::metrics::CARD_GAP);
+                            states::note_box(ui, t(Key::HnBoundUnread));
+                        }
                         fields::stack(ui, |ui, st| {
                             let look = fields::Look { mono: true, bad, ..Default::default() };
                             st.field(ui, t(Key::WlAllowance), None, None, |ui, w| {
@@ -467,8 +568,8 @@ impl Win {
                                     }
                                 });
                             }
-                            if let Some(w) = fee.as_deref().filter(|_| own) {
-                                let _ = f.info(ui, t(Key::WlFee), card::Show::Mono(w));
+                            if let Some(w) = fee.as_ref().filter(|_| own && !by) {
+                                let _ = f.line(ui, None, t(Key::WlFee), "", false, false, c(C::Ink), |ui| miknah_ui::layer::amount_tip(ui.label(egui::RichText::new(&w.shown).font(Type::Mono.font()).color(c(C::Ink2))), w));
                             }
                         });
                     }
@@ -500,12 +601,17 @@ impl Win {
             |ui, ()| {
                 let phase = if busy || (!own && reading && ok.is_some()) { Phase::Busy { frac: None } } else { Phase::Idle };
                 let go = key::show(ui, key::Key::new(word, role).enabled(on).phase(phase)).clicked();
+                let change = stranger && key::key(ui, t(Key::HnChangeVault), Role::Primary, !busy).clicked();
                 let back = foot_cancel(ui, true);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| miknah_ui::house::foot_line(ui, note, bad));
-                (go, back)
+                (go, back, change)
             },
         );
-        let (go, back) = out.foot;
+        let (go, back, change) = out.foot;
+        tell_copied(ctx, copied_key);
+        if change {
+            return Some(Go::Next(Card::Fund { text: String::new() }));
+        }
         let _ = lang;
         if let Some(u) = open_uri {
             self.wallet_opened(&u);
@@ -552,6 +658,32 @@ impl Win {
         });
         (out.body, out.foot.0, out.foot.1 || out.esc)
     }
+}
+
+fn bound_view(ui: &mut egui::Ui, v: &In, me: &str) -> Option<String> {
+    let all = v.get("boundKeys").and_then(In::as_arr).unwrap_or(&[]);
+    let mut copied = None;
+    if all.is_empty() {
+        return copied;
+    }
+    fields::stack(ui, |ui, st| {
+        st.field(ui, t(Key::HnBound), None, None, |ui, _| {
+            fields::rows(ui, |ui, f| {
+                for k in all {
+                    let (key, label) = (text(k, "key"), text(k, "label"));
+                    let (lead, title, sub) = match text(k, "known").as_str() {
+                        "own" => (Mark::Ok, label, t(if key.eq_ignore_ascii_case(me) { Key::IdPrimaryThis } else { Key::IdKindExisting })),
+                        "book" => (Mark::Warn, label, t(Key::HnBoundBook)),
+                        _ => (Mark::Bad, t(Key::HnBoundUnknown).to_string(), ""),
+                    };
+                    f.key(("bound", &key));
+                    let ink = if lead == Mark::Bad { c(C::BadInk) } else { c(C::Ink) };
+                    copied = f.line(ui, Some(card::Lead::Mark(lead)), &title, sub, false, false, ink, |ui| super::docs::copy_as(ui, &miknah_contracts::table::short(&key), &key)).1.or(copied.take());
+                }
+            });
+        });
+    });
+    copied
 }
 
 struct Pool {

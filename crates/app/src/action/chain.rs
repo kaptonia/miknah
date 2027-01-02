@@ -109,6 +109,7 @@ pub fn kept_word(k: Kept) -> Option<String> {
         Kept::Contracts(n) => Some(fill1(Key::ChainKeptOrders, &n.to_string())),
         Kept::Offers(n) => Some(fill1(Key::ChainKeptSelling, &n.to_string())),
         Kept::Owed => said(Key::ChainKeptOwed),
+        Kept::Former => said(Key::ChainKeptFormer),
         Kept::Unread => said(Key::ChainKeptUnread),
         Kept::Rotating => said(Key::ChainKeptRotating),
         Kept::Records => said(Key::ChainKeptRecords),
@@ -140,7 +141,7 @@ pub(super) fn remove_chain(shell: &mut Shell, chain: &str) -> Result<Spawned, Fa
 pub fn kept_of(said: &str) -> Option<Kept> {
     let (word, n) = said.split_once(' ').unwrap_or((said, "0"));
     let n = n.parse().unwrap_or(0);
-    [Kept::NotAdded, Kept::TestMode, Kept::Only, Kept::Contracts(n), Kept::Offers(n), Kept::Owed, Kept::Unread, Kept::Rotating, Kept::Records, Kept::Flowing, Kept::Approved].into_iter().find(|k| k.word() == word)
+    [Kept::NotAdded, Kept::TestMode, Kept::Only, Kept::Contracts(n), Kept::Offers(n), Kept::Owed, Kept::Former, Kept::Unread, Kept::Rotating, Kept::Records, Kept::Flowing, Kept::Approved].into_iter().find(|k| k.word() == word)
 }
 
 pub(crate) fn open_here(shell: &mut Shell, root: &str) -> Result<crate::lock::Mode, Fault> {

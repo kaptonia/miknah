@@ -14,7 +14,7 @@ use crate::abi::Val;
 use crate::call;
 use crate::chain::{live, Asked, Claim, Live, Standing};
 use crate::consent::{act_digest, fund_now, key_of, Consenting};
-use crate::fault::{self, Fault, Refusal, R};
+use crate::fault::{self, Fault, Refusal, Words, R};
 use crate::feed::{self, Seen};
 use crate::gas;
 use crate::gate::{Act, Filing, Name};
@@ -53,11 +53,15 @@ struct Desk<'a> {
 }
 
 impl Desk<'_> {
-    fn no<T>(&self, name: &'static str, why: impl Into<String>) -> R<T> {
+    fn sums(&self, text: impl Into<String>, sums: &[U256]) -> Words {
+        Words::of(text, self.d.chain, &self.d.offer().token, sums)
+    }
+
+    fn no<T>(&self, name: &'static str, why: impl Into<Words>) -> R<T> {
         Err(Fault::refused(name, None, Some(self.act), why))
     }
 
-    fn need(&self, held: bool, name: &'static str, why: impl Into<String>) -> R<()> {
+    fn need(&self, held: bool, name: &'static str, why: impl Into<Words>) -> R<()> {
         if held { Ok(()) } else { self.no(name, why) }
     }
 
@@ -79,7 +83,7 @@ impl Desk<'_> {
         let (has, allowed) = (self.asked.balance(token, fund)?, self.asked.allowance(token, fund)?);
         if has.cmp_u(&want) == Less || allowed.cmp_u(&want) == Less  {
             let side = side.name();
-            return self.no("TransferFailed", format!("{side} 金库 {fund} 余额 {} 额度 {} 要 {}", has.to_dec(), allowed.to_dec(), want.to_dec()));
+            return self.no("TransferFailed", self.sums(format!("{side} 金库 {fund} 余额 {{0}} 额度 {{1}} 要 {{2}}"), &[has, allowed, want]));
         }
         self.moves.push(Move { from: side, fund: fund.to_string(), amount });
         Ok(())
@@ -215,6 +219,26 @@ fn scaled(x: U256, places: u64) -> Option<U256> {
     (0..places).try_fold(x, |x, _| x.mul_wide(&U256::from_u64(10)).narrow())
 }
 
+fn places_of(net: &Net, d: &Deal, at: u64) -> R<Option<(u64, u64)>> {
+    Ok(decimals_of(net, at, &d.offer().token)?.zip(decimals_of(net, at, &d.quote.fee_unit)?))
+}
+
+fn ratio_at(token: &Price, unit: &Price, (token_places, unit_places): (u64, u64)) -> Option<(U256, U256)> {
+    let (up, down) = (token.decimals + token_places, unit.decimals + unit_places);
+    if up >= down { scaled(unit.value, up - down).map(|n| (n, token.value)) } else { scaled(token.value, down - up).map(|n| (unit.value, n)) }
+}
+
+pub fn ratio_of(net: &Net, d: &Deal, price_token: &U256, price_unit: &U256, at: u64) -> R<Option<(U256, U256)>> {
+    let feed = |source: &str, value: &U256| -> R<Option<Price>> {
+        if is_zero(source) {
+            return Ok(Some(Price { value: U256::ONE, decimals: 0 }));
+        }
+        Ok(decimals_of(net, at, source)?.map(|decimals| Price { value: *value, decimals }))
+    };
+    let (Some(token), Some(unit), Some(places)) = (feed(&d.quote.feed_token, price_token)?, feed(&d.quote.feed_unit, price_unit)?, places_of(net, d, at)?) else { return Ok(None) };
+    Ok(ratio_at(&token, &unit, places).filter(|(n, m)| !n.is_zero() && !m.is_zero()))
+}
+
 pub fn price(net: &Net, d: &Deal, now: u64, at: u64) -> R<Priced> {
     let q = &d.quote;
     if q.direct() {
@@ -228,11 +252,10 @@ pub fn price(net: &Net, d: &Deal, now: u64, at: u64) -> R<Priced> {
         Ok(p) => p,
         Err(why) => return Ok(Priced::Stale(why)),
     };
-    let (Some(token_places), Some(unit_places)) = (decimals_of(net, at, &d.offer().token)?, decimals_of(net, at, &q.fee_unit)?) else {
+    let Some(places) = places_of(net, d, at)? else {
         return Ok(Priced::Stale("结算币或参照币答不出精度".into()));
     };
-    let (up, down) = (token.decimals + token_places, unit.decimals + unit_places);
-    let ratio = if up >= down { scaled(unit.value, up - down).map(|n| (n, token.value)) } else { scaled(token.value, down - up).map(|n| (unit.value, n)) };
+    let ratio = ratio_at(&token, &unit, places);
     let carry = |v: &U256| if v.is_zero() { Some(U256::ZERO) } else { ratio.and_then(|(n, m)| ladder::mul_div_up(v, &n, &m)) };
     Ok(match (carry(&q.fee_fixed), carry(&q.fee_min), carry(&q.fee_max), carry(&q.amount_cap)) {
         (Some(fixed), Some(min), Some(max), Some(cap)) => Priced::At(Frozen { fixed, min, max, cap }),
@@ -300,7 +323,7 @@ fn opening(k: &mut Desk<'_>, net: &Net, i: &Init) -> R<()> {
         _ => return k.no("FeeOverflow", "托管的数额超出范围"),
     };
     let cap = d.settled_quote().map_or(U256::ZERO, |q| q.amount_cap);
-    k.need(cap.is_zero() || o.fee.cmp_u(&cap) != Greater, "OverCap", format!("期费 {} 上限 {}", o.fee.to_dec(), cap.to_dec()))?;
+    k.need(cap.is_zero() || o.fee.cmp_u(&cap) != Greater, "OverCap", k.sums("期费 {0} 上限 {1}", &[o.fee, cap]))?;
     if d.by_guild() {
         frozen_panel(k, net, i, &picked.guild, &picked.amanah_hash)?;
     } else if !i.members.is_empty() || !i.amanah_hashes.is_empty() {
@@ -391,7 +414,7 @@ fn in_term(k: &mut Desk<'_>, l: &Live, act: &Act) -> R<bool> {
         Act::Credit { period } => {
             let (dues, standby) = k.period(l, *period)?;
             let (want, spare) = (ladder::plus(&dues, &standby), l.spare());
-            k.need(spare.cmp_u(&want) != Less, "Underfunded", format!("账外余额 {} 要 {}", spare.to_dec(), want.to_dec()))?;
+            k.need(spare.cmp_u(&want) != Less, "Underfunded", k.sums("账外余额 {0} 要 {1}", &[spare, want]))?;
         }
         Act::Register { amendment, serving, paying } => {
             k.need(!l.stopped(), "WrongPhase", "期已止,不能再登记")?;
@@ -430,7 +453,7 @@ fn in_term(k: &mut Desk<'_>, l: &Live, act: &Act) -> R<bool> {
             let c = k.claim(l, *claim)?;
             k.need(matches!(c.step, 1..=3), "NotOpen", "这起索赔已了结")?;
             k.need(l.now.timestamp <= *expiry, "SettleExpired", format!("和解要约止于 {expiry}"))?;
-            k.need(amount.cmp_u(&c.demand) != Greater, "BadClaim", format!("和解数额超过请求额 {}", c.demand.to_dec()))?;
+            k.need(amount.cmp_u(&c.demand) != Greater, "BadClaim", k.sums("和解数额超过请求额 {0}", &[c.demand]))?;
             k.both_sides(l, act_digest(d, &Action::Settle { claim: *claim, amount: *amount, expiry: *expiry }), serving, paying)?;
         }
         Act::AdvanceClaim { claim } => {
@@ -463,7 +486,7 @@ fn on_instance(k: &mut Desk<'_>, l: &Live, act: &Act) -> R<(bool, bool, Option<O
         }
         Act::ClaimOnce { index } => {
             let Some(o) = usize::try_from(*index).ok().and_then(|i| l.items.once.get(i)) else { return Err(Fault::refused(fault::PANIC, Some(0x32), Some(k.act), format!("没有第 {index} 笔一次性款"))) };
-            k.need(!o.amount.is_zero() && l.now.timestamp >= o.at, "NotYet", format!("数额 {} 到账时刻 {}", o.amount.to_dec(), o.at))?;
+            k.need(!o.amount.is_zero() && l.now.timestamp >= o.at, "NotYet", k.sums(format!("数额 {{0}} 到账时刻 {}", o.at), &[o.amount]))?;
             return Ok((false, false, None));
         }
         Act::Advance { seat } => return Ok((seat_due(l, *seat).is_none() && !draw_lapsed(l), false, None)),

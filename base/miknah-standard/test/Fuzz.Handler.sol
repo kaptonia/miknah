@@ -2296,7 +2296,13 @@ contract FuzzHandler is MiknahBase {
         uint256 ji = NJ;
         for (uint256 i = 0; i < NJ; i++) if (jRoot[i] == r) ji = i;
         if (ji == NJ && r != SROOT && r != PROOT) return;
-        if (ji != NJ && jLine[ji].length < 2) _rotateCore(2, salt - (salt % NJ) + ji);
+        if (ji != NJ && jLine[ji].length < 2) {
+            // a salt among the last words of 256 bits wraps: any salt will do here
+            unchecked {
+                salt = salt - (salt % NJ) + ji;
+            }
+            _rotateCore(2, salt);
+        }
         address[] storage line = r == SROOT ? sLine : (r == PROOT ? pLine : jLine[ji]);
         if (line.length < 2) return;
         address f = line[(pick >> 8) % (line.length - 1)];
@@ -2342,6 +2348,8 @@ contract FuzzHandler is MiknahBase {
         rg[0] = 1;
         uint256 f = sel % 12;
         bytes32 h = sha256(ENTRY);
+        // read before the prank: a contract with no seat yet reverts here, and the prank would outlive the act
+        address j = _st(k_).seats == 0 ? address(0) : x.m.seatOf(x.id, 0).judge;
         vm.startPrank(STRANGER, STRANGER);
         bool ok;
         if (f == 0) (ok, e) = address(tm).call(abi.encodeCall(MiknahTerm.pay, (_st(k_).settled)));
@@ -2354,8 +2362,8 @@ contract FuzzHandler is MiknahBase {
         else if (f == 7) (ok, e) = address(x.m).call(abi.encodeCall(Miknah.accept, (x.id, 0)));
         else if (f == 8) (ok, e) = address(x.m).call(abi.encodeCall(Miknah.rule, (x.id, 0, h, 0, ENTRY, "")));
         else if (f == 9) (ok, e) = address(x.m).call(abi.encodeCall(Miknah.resign, (x.id, 0, h, ENTRY)));
-        else if (f == 10) (ok, e) = address(x.m).call(abi.encodeCall(Miknah.withdraw, (address(x.tk), x.m.seatOf(x.id, 0).judge, STRANGER)));
-        else (ok, e) = address(x.m).call(abi.encodeCall(Miknah.setPayout, (x.m.seatOf(x.id, 0).judge, STRANGER)));
+        else if (f == 10) (ok, e) = address(x.m).call(abi.encodeCall(Miknah.withdraw, (address(x.tk), j, STRANGER)));
+        else (ok, e) = address(x.m).call(abi.encodeCall(Miknah.setPayout, (j, STRANGER)));
         vm.stopPrank();
         if (ok) _vk(k_, string.concat("a stranger's call landed: ", vm.toString(f)));
     }
@@ -2373,7 +2381,7 @@ contract FuzzHandler is MiknahBase {
             // not decode both fall through the term module to the bench and revert there
             vm.startPrank(STRANGER, STRANGER);
             bool ok8;
-            if (f == 8) (ok8,) = address(logic).call(abi.encodeWithSignature("take(bytes32)", bytes32(uint256(sel))));
+            if (f == 8) (ok8,) = address(logic).call(abi.encodeWithSignature("take(bytes32,bytes32)", x.id, bytes32(uint256(sel))));
             else if (f == 9) (ok8,) = address(x.m).call(abi.encodePacked(bytes4(keccak256(abi.encode(sel))), uint256(sel)));
             else (ok8,) = address(x.m).call(abi.encodePacked(MiknahTerm.pay.selector, uint8(1)));
             vm.stopPrank();

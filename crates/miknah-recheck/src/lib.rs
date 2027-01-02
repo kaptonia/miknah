@@ -1,8 +1,11 @@
 #![forbid(unsafe_code)]
 
+pub mod check;
 pub mod dossier;
 pub mod fault;
+pub mod place;
 pub mod read;
+pub mod report;
 pub mod rows;
 
 pub mod mark {

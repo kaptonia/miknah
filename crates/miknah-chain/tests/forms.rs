@@ -4,7 +4,7 @@ use common::*;
 use fakenode::{hex, Manner, Node, View};
 use miknah_chain::act;
 use miknah_chain::floor::{self, Floor};
-use miknah_chain::logs::{self, Deployed, LogAsk, Seat};
+use miknah_chain::logs::{self, LogAsk, Seat};
 use miknah_chain::multi::{self, Ask};
 use miknah_chain::said::{self, Revert};
 use miknah_chain::seam::Upto;
@@ -237,65 +237,59 @@ fn consent_world(top: u64, at: &[u64]) -> fakenode::World {
 }
 
 #[test]
-fn a_consent_the_index_withholds_is_listed_by_the_nodes() {
+fn a_chain_is_read_from_its_own_index_whatever_other_chain_is_opened_after_it() {
     no_waits();
-    let w = Arc::new(consent_world(200, &[20, 30]));
-    let (a, b) = (Node::open(&w, Manner::node(100)), Node::open(&w, Manner::node(100)));
-    let keys = [KEY.to_string()];
-    let short = Node::open(&w, Manner { withholds: vec![1], ..Manner::index(100) });
-    let n = net(&[&a, &b], Some(&short));
+    let w = Arc::new(consent_world(200, &[]));
+    let nodes = [Node::open(&w, Manner::node(100)), Node::open(&w, Manner::node(100))];
+    let (index, elsewhere) = (Node::open(&w, Manner::index(100)), Node::open(&w, Manner::index(100)));
+    let one = net(&[&nodes[0], &nodes[1]], Some(&index));
+    let row = miknah_chain::ChainSettings { chain: 31_338, nodes: vec![nodes[0].url.clone()], indexes: vec![elsewhere.url.clone()], block_ms: None, floors: Some(miknah_chain::deploy::Floors { standard: 1, panel: 1 }) };
+    let two = miknah_chain::nodes::net_of(&miknah_chain::NetSettings { chains: vec![row], proxy: None }, 31_338).unwrap();
     let h = home();
-    let two = within(&h, &n, || logs::consented_both(&h, &n, &keys, 100));
-    assert_eq!(blocks(two.index.as_ref().unwrap()), [20], "the index alone misses one, and is caught");
-    assert_eq!(blocks(two.nodes.as_ref().unwrap()), [20, 30], "victim: one not told their key consented to something");
-    assert!(two.both_whole(100));
-    let down = Node::open(&w, Manner { refuses_logs: Some("down"), ..Manner::index(100) });
-    let n = net(&[&a, &b], Some(&down));
-    let two = within(&h, &n, || logs::consented_both(&h, &n, &keys, 100));
-    assert!(two.index.is_err() && !two.both_whole(100), "an index that did not answer is no first way, though the nodes stood in for it");
-    let n = net(&[&a, &b], None);
-    assert!(within(&h, &n, || logs::consented_both(&h, &n, &keys, 100)).index.is_err());
+    let _one = act::open(&h, std::slice::from_ref(&one));
+    let _two = act::open(&h, std::slice::from_ref(&two));
+    let (rows, r) = logs::opened_by(&one, Seat::Serving, &[KEY.to_string()], Upto::Block(100)).unwrap();
+    assert_eq!((rows.len(), r.single()), (0, false));
+    let asked = |n: &Node| n.count("eth_getLogs");
+    assert_eq!((asked(&index), asked(&nodes[0]) + asked(&nodes[1]), asked(&elsewhere)), (1, 0, 0), "victim: one with three chains, told of the first two that they could not be read");
 }
 
 #[test]
-fn the_way_by_the_nodes_is_walked_in_trips_and_taken_up_where_it_stopped() {
+fn a_consent_is_read_from_the_index_and_one_that_does_not_answer_is_not_read() {
     no_waits();
-    let w = Arc::new(consent_world(300_000, &[500, 127_990, 200_000, 299_999]));
-    let open = || Node::open(&w, Manner { max_span: Some(10_000), ..Manner::node(300_000) });
-    let (a, b) = (open(), open());
-    let n = net(&[&a, &b], None);
-    let keys = [KEY.to_string()];
-    let kept = Arc::new(Memory::default());
-    let trip = |to| {
-        let h = home_keeping(&kept);
-        within(&h, &n, || logs::consented_both(&h, &n, &keys, to))
-    };
-    let first = trip(300_000);
-    assert_eq!((blocks(first.nodes.as_ref().unwrap()), first.nodes_through), (vec![500, 127_990], 128_000), "the first trip stops, and says how far it came");
-    assert!(!first.both_whole(300_000), "victim: one told there is no unknown consent while half the chain is unread");
-    let before = a.asks().len();
-    let second = trip(300_000);
-    assert_eq!((blocks(second.nodes.as_ref().unwrap()), second.nodes_through), (vec![500, 127_990, 200_000, 299_999], 300_000));
-    let lowest = a.asks()[before..].iter().filter(|(m, _)| m == "eth_getLogs").filter_map(|(_, p)| u64::from_str_radix(p[0]["fromBlock"].as_str()?.trim_start_matches("0x"), 16).ok()).min().unwrap();
-    assert!(lowest > 120_000, "a new process goes on from where the last one stopped: {lowest}");
+    let w = Arc::new(consent_world(200, &[20, 30, 60]));
+    let nodes = || [Node::open(&w, Manner::node(100)), Node::open(&w, Manner::node(100))];
+    let asked = |n: &miknah_chain::Net| within(&home(), n, || logs::consented(n, &[KEY.to_string()], 1, 100));
+    let (at, index) = (nodes(), Node::open(&w, Manner::index(100)));
+    let n = net(&[&at[0], &at[1]], Some(&index));
+    assert_eq!(blocks(&asked(&n).unwrap()), [20, 30, 60]);
+    assert_eq!(at.iter().map(|x| x.count("eth_getLogs")).sum::<usize>(), 0, "victim: one who waits while his whole chain is asked for a second time");
+    let (at, index) = (nodes(), Node::open(&w, Manner { refuses_logs: Some("this address is not kept here"), ..Manner::index(100) }));
+    assert_eq!(asked(&net(&[&at[0], &at[1]], Some(&index))).unwrap_err().name(), "E_CHAIN_LOG_INDEX", "victim: one told nobody used his key by an index that did not answer");
+    let (at, index) = (nodes(), Node::open(&w, Manner::index(50)));
+    let n = net(&[&at[0], &at[1]], Some(&index));
+    assert_eq!(blocks(&asked(&n).unwrap()), [20, 30, 60], "what an index behind has not come to is made up by the nodes");
+    let from = |x: &Node| x.asks().iter().filter(|(m, _)| m == "eth_getLogs").filter_map(|(_, p)| u64::from_str_radix(p[0]["fromBlock"].as_str()?.trim_start_matches("0x"), 16).ok()).min();
+    assert!(at.iter().filter_map(from).all(|b| b > 50), "and only that stretch is asked of them");
+    let (at, index) = (nodes(), Node::open(&w, Manner::index(50)));
+    at.iter().for_each(|x| x.change(|m| m.refuses_logs = Some("logs are off")));
+    assert!(asked(&net(&[&at[0], &at[1]], Some(&index))).is_err(), "victim: one told nobody used his key by an index that is behind");
+    let at = nodes();
+    let n = net(&[&at[0], &at[1]], None);
+    assert_eq!(blocks(&asked(&n).unwrap()), [20, 30, 60], "a chain with no index is read from its nodes, by the contract's address");
+    at.iter().for_each(|x| x.change(|m| m.refuses_logs = Some("logs are off")));
+    assert!(asked(&n).is_err(), "and where they do not answer it is not read");
 }
 
 #[test]
-fn a_node_that_lies_or_an_index_that_invents_is_caught() {
+fn a_node_that_lies_is_caught() {
     no_waits();
-    let mut w = world(200, 150);
-    w.logs = vec![log(20, INSTANCE, &[topic("X()")], 1)];
-    let w = Arc::new(w);
+    let w = Arc::new(world(200, 150));
     let a = Node::open(&w, Manner::node(100));
     let liar = Node::open(&w, Manner { says_instead: vec![(STATUS.into(), word(9))], ..Manner::node(100) });
     let n = net(&[&a, &liar], None);
     let f = within(&home(), &n, || status(&n, 100)).unwrap_err();
     assert_eq!(f.name(), "E_CHAIN_DISAGREE", "{f:?}");
-    let b = Node::open(&w, Manner::node(100));
-    let invents = Node::open(&w, Manner { invents: vec![log(40, INSTANCE, &[topic("X()")], 9)], ..Manner::index(100) });
-    let n = net(&[&a, &b], Some(&invents));
-    let (rows, _) = within(&home(), &n, || logs::of_instance(&n, INSTANCE, 1, Upto::Latest)).unwrap();
-    assert_eq!(blocks(&rows), [20], "a log no receipt carries throws the index out");
 }
 
 #[test]
@@ -335,21 +329,20 @@ fn no_code_is_said_only_when_two_places_say_it() {
 }
 
 #[test]
-fn an_address_with_no_code_goes_into_no_question_for_logs() {
+fn logs_are_asked_for_without_reading_a_contracts_code_first() {
     no_waits();
     let mut w = world(200, 150);
     w.logs = vec![log(20, INSTANCE, &[topic("X()")], 1)];
     let w = Arc::new(w);
     let (a, b, index) = (Node::open(&w, Manner::node(100)), Node::open(&w, Manner::node(100)), Node::open(&w, Manner::index(100)));
     let n = net(&[&a, &b], Some(&index));
-    let ask = LogAsk::instances(&[INSTANCE.to_string(), KEY.to_string()], Deployed::Look, 1, Upto::Latest);
+    let ask = LogAsk::instances(&[INSTANCE.to_string(), KEY.to_string()], 1, Upto::Latest);
     let (rows, r) = within(&home(), &n, || logs::logs_asked(&n, &ask)).unwrap();
-    assert_eq!(blocks(&rows), [20]);
-    assert!(r.left.iter().any(|(_, why)| why == "没有代码"), "{:?}", r.left);
-    let asked = format!("{:?}", index.asks());
-    assert!(asked.contains(&INSTANCE[2..]) && !asked.contains(&KEY[2..]), "victim: one whose whole page of contracts goes unread for one address not yet deployed");
+    assert_eq!((blocks(&rows), r.left.len()), (vec![20], 0));
     let (rows, _) = within(&home(), &n, || logs::of_instance(&n, KEY, 0, Upto::Latest)).unwrap();
-    assert!(rows.is_empty());
+    assert!(rows.is_empty(), "an address nothing was ever written under has no logs");
+    let asked = format!("{:?}{:?}{:?}", a.asks(), b.asks(), index.asks());
+    assert!(asked.contains("eth_getLogs") && !asked.contains("eth_getCode"), "victim: one who waits for forty kilobytes of code of a contract checked long ago, on every node, each time he opens a list: {asked}");
 }
 
 #[test]
@@ -497,6 +490,7 @@ fn a_chain_no_one_added_and_a_proxy_no_one_can_read_are_refused_by_name() {
     let f = choice_of("http://user name:secret@h:1").unwrap_err();
     assert!(!f.detail().contains("secret"), "victim: one whose proxy password is in a log: {f:?}");
     assert!(preset_indexes(8453, &["http://127.0.0.1:8545".into()]).is_empty(), "a test chain of one's own takes no public index");
+    assert_eq!(preset_indexes(8453, &["https://own.example".into()]), ["https://logs.galeed.xyz/base"], "and one read through a public node takes the chain's");
 }
 
 #[test]
@@ -516,4 +510,63 @@ fn an_action_is_opened_once_and_the_chains_are_read_side_by_side() {
         assert_eq!((x, y), (100, 7));
     });
     assert_eq!(a.count("eth_blockNumber"), 1, "one action reads the head once");
+}
+
+fn later(w: &Arc<fakenode::World>) -> [Node; 2] {
+    [(); 2].map(|_| Node::open(w, Manner { slow: std::time::Duration::from_millis(20), ..Manner::node(100) }))
+}
+
+#[test]
+fn a_node_that_does_not_say_its_chain_is_asked_once_in_an_act_however_many_steps_open_inside_it() {
+    no_waits();
+    let w = Arc::new(world(200, 60));
+    let limited = Node::open(&w, Manner { spent: vec!["eth_chainId", "eth_blockNumber"], ..Manner::node(100) });
+    let [a, b] = later(&w);
+    let (n, h) = (net(&[&limited, &a, &b], None), home());
+    let step = |n: &miknah_chain::Net| assert_eq!((view::height(n).unwrap().0, status(n, 100).is_ok()), (100, true));
+    for turn in 1..=2 {
+        act::entry(&h, std::slice::from_ref(&n), || {
+            for _ in 0..3 {
+                act::entry(&h, std::slice::from_ref(&n), || step(&n));
+            }
+            let kept: Vec<_> = (0..3).map(|_| act::open(&home(), std::slice::from_ref(&n))).collect();
+            step(&n);
+            act::side_by_side(vec![1, 2, 3], { let n = n.clone(); move |_| act::entry(&home(), std::slice::from_ref(&n), || view::height(&n).map(|(at, _)| at)) }).into_iter().for_each(|x| assert_eq!(x.unwrap(), 100));
+            drop(kept);
+            step(&n);
+        });
+        assert_eq!((limited.count("eth_chainId"), limited.count("eth_blockNumber")), (turn, 0), "victim: one with a node past its limit in the list, who waits for it at every step of every page");
+    }
+}
+
+#[test]
+fn one_step_that_hears_nothing_from_a_node_tells_the_step_around_it() {
+    no_waits();
+    let w = Arc::new(world(200, 60));
+    let limited = Node::open(&w, Manner { spent: vec!["eth_chainId"], ..Manner::node(100) });
+    let [a, b] = later(&w);
+    let (n, h) = (net(&[&limited, &a, &b], None), home());
+    let _whole = miknah_chain::action::open(None);
+    for _ in 0..4 {
+        act::entry(&h, std::slice::from_ref(&n), || view::height(&n).unwrap());
+    }
+    assert_eq!(limited.count("eth_chainId"), 1);
+}
+
+#[test]
+fn a_chain_read_again_on_purpose_asks_the_nodes_that_said_nothing_the_first_time() {
+    no_waits();
+    let w = Arc::new(world(200, 60));
+    let limited = Node::open(&w, Manner { spent: vec!["eth_chainId"], ..Manner::node(100) });
+    let [a, b] = later(&w);
+    let (n, h) = (net(&[&limited, &a, &b], None), home());
+    let _whole = miknah_chain::action::open(None);
+    for turn in 1..=2 {
+        act::entry(&h, std::slice::from_ref(&n), || {
+            act::asks_again(&n);
+            view::height(&n).unwrap();
+            view::height(&n).unwrap()
+        });
+        assert_eq!(limited.count("eth_chainId"), turn, "victim: one whose chain was out of reach for the list and back before its turn came, whose key there stays the old one");
+    }
 }

@@ -20,3 +20,10 @@ pub fn other(p: Party) -> Party {
         Party::Paying => Party::Serving,
     }
 }
+
+pub const fn other_seat(seat: Seat) -> Seat {
+    match seat {
+        Seat::Serving => Seat::Paying,
+        Seat::Paying => Seat::Serving,
+    }
+}

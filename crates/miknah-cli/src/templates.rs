@@ -12,6 +12,7 @@ use miknah_terms::fee::{escrow, Escrow};
 use miknah_terms::form;
 use miknah_terms::u256::U256;
 
+use miknah_draft::warn::{Times, Warn};
 use crate::answer::{count, ok, s, strs};
 use crate::book;
 use crate::fault::{Fault, Rows, R};
@@ -139,7 +140,7 @@ fn picks(c: &Ctx, f: &Flags, cells: &mut Cells) -> R<()> {
     if asked.is_empty() {
         return Ok(());
     }
-    let who = c.who()?;
+    let who = c.party_on(book::cell_int(cells, "chainId"))?;
     let token = compose::text_in(cells, "token").unwrap_or_default().to_string();
     let fee = compose::text_in(cells, "fee").and_then(U256::from_dec);
     for one in asked {
@@ -183,22 +184,22 @@ fn figured(address: &str, got: &Result<Escrow, miknah_terms::token::Fault>) -> O
 }
 
 pub fn warnings(t: &miknah_terms::doc::Terms) -> Out {
-    warned(&t.claim_types, t.bond.is_zero(), t.response_window, t.follow_up_window)
+    warned(&t.claim_types, t.bond.is_zero(), &Times { period: t.period, due_offset: t.due_offset, in_advance: t.in_advance, response: t.response_window, follow_up: t.follow_up_window })
 }
 
-fn warned(types: &[miknah_terms::doc::ClaimType], bond_is_zero: bool, response: u64, follow_up: u64) -> Out {
-    use miknah_draft::warn::Warn;
+fn warned(types: &[miknah_terms::doc::ClaimType], bond_is_zero: bool, times: &Times) -> Out {
     let of = |w: Warn| {
         let mut m = vec![("name", s(w.word()))];
         match w {
             Warn::LowerUnpaid { kind, low, high } => m.extend([("high", Out::N(high as u64)), ("low", Out::N(low as u64)), ("type", Out::N(kind as u64 + 1))]),
             Warn::DefaultRung { kind, rung } => m.extend([("rung", Out::N(rung)), ("type", Out::N(kind as u64 + 1))]),
             Warn::NoClaimWindow { kind } => m.push(("type", Out::N(kind as u64 + 1))),
+            Warn::LastUnpaid { kind, window, needs } => m.extend([("needs", Out::N(needs)), ("type", Out::N(kind as u64 + 1)), ("window", Out::N(window))]),
             Warn::NoBond | Warn::NoResponse | Warn::NoFollowUp => {}
         }
         Out::O(m)
     };
-    Out::A(miknah_draft::warn::of(types, bond_is_zero, response, follow_up).into_iter().map(of).collect())
+    Out::A(miknah_draft::warn::of(types, bond_is_zero, times).into_iter().map(of).collect())
 }
 
 pub fn escrow_row(t: &miknah_terms::doc::Terms, i: usize) -> Out {
@@ -272,7 +273,7 @@ fn save(c: &Ctx, f: &Flags) -> R<Out> {
     let mut made = compose::cells_of(&p.document)?;
     let first = p.terms.claim_types.len();
     for b in p.enclosures.iter().skip(first) {
-        book::keep_annex(c, b)?;
+        book::keep_annex(c, b, by)?;
     }
     if c.party == Party::Paying {
         compose::lay(&mut made, "candidates", miknah_galeed::Value::Arr(Vec::new()));
@@ -331,7 +332,7 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
         }
     }
     m.push(("escrow", escrows(&held).unwrap_or(Out::Null)));
-    m.push(("warnings", warned(&compose::claim_types(&held).unwrap_or_default(), compose::text_in(&held, "bond").is_none_or(|b| b == "0"), book::cell_int(&held, "responseWindow"), book::cell_int(&held, "followUpWindow"))));
+    m.push(("warnings", warned(&compose::claim_types(&held).unwrap_or_default(), compose::text_in(&held, "bond").is_none_or(|b| b == "0"), &Times::of(&held))));
     if f.on("--units-text") {
         if let (Some(fee), Some(token)) = (compose::text_in(&held, "fee"), compose::text_in(&held, "token")) {
             let d = c.decimals(book::cell_int(&held, "chainId"), token)?;

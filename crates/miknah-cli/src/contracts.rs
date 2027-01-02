@@ -205,6 +205,8 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
     let (word, turn) = state(&d, &l, c.party);
     let mut m = o.triple();
     let records = records_of(&mut o)?;
+    let proposals = crate::company::on_contract(c, &mut o)?;
+    m.extend((!proposals.is_empty()).then(|| ("proposals", Out::A(proposals.iter().map(crate::company::kept_row).collect()))));
     m.extend([
         ("clocks", clock_rows(&d, &l, o.net.block_ms())),
         ("elsewhere", count(records.elsewhere)),
@@ -271,7 +273,7 @@ fn list_row(c: &Ctx, k: &Contract, o: Option<&Opening>, word: Option<Word>, turn
     ]);
     m.extend(label_row(names, other));
     m.extend(k7::explorer_of(k.chain, &k.instance).map(|x| ("explorer", s(x))));
-    m.extend(title_row(c, Some(k))?);
+    m.extend(title_row(c, Some(k), &k.deal.offer().terms_hash)?);
     Ok(m)
 }
 
@@ -279,9 +281,9 @@ fn label_row(names: &[miknah_addrbook::Entry], other: &str) -> Option<(&'static 
     miknah_addrbook::named(names, other).map(|e| ("label", s(&e.label)))
 }
 
-fn title_row(c: &Ctx, k: Option<&Contract>) -> R<Rows> {
-    Ok(match k.and_then(|k| k.pack.as_ref().map(|p| (k, p))) {
-        Some((k, p)) => crate::theirs::said(c.party, book::author(c, &k.deal.offer().terms_hash)?, vec![("title", s(book::title(&p.payload.document)))]),
+fn title_row(c: &Ctx, k: Option<&Contract>, terms_hash: &[u8; 32]) -> R<Rows> {
+    Ok(match book::title_held(c, k, terms_hash)? {
+        Some(title) => crate::theirs::said(c.party, book::author(c, terms_hash)?, vec![("title", s(title))]),
         None => vec![("title", Out::Null)],
     })
 }
@@ -302,7 +304,7 @@ fn ended_row(c: &Ctx, chain: u64, instance: &str, e: &ended::End, k: Option<&Con
     ];
     m.extend(label_row(names, other));
     m.extend(k7::explorer_of(chain, instance).map(|x| ("explorer", s(x))));
-    m.extend(title_row(c, k)?);
+    m.extend(title_row(c, k, &miknah_standard::order::b32_of("条款", &e.terms_hash)?)?);
     Ok(m)
 }
 
@@ -313,8 +315,8 @@ pub struct Found {
     pub not_found: Vec<u64>,
 }
 
-pub fn found(c: &Ctx, nets: &[Net], party: Party, keys: &[String], known: &[(u64, String)]) -> R<Found> {
-    let got = scan::discover(c.chain_home()?, nets, party, keys, known);
+pub fn found(nets: &[Net], party: Party, keys: &[String], known: &[(u64, String)]) -> R<Found> {
+    let got = scan::discover(nets, party, keys, known);
     let mut unscanned: Vec<(u64, String)> = got.unscanned.iter().map(|(ch, f)| (*ch, f.name())).collect();
     unscanned.extend(got.not_found.iter().map(|ch| (*ch, "E_CHAIN_UNREAD".to_string())));
     Ok(Found { contracts: got.contracts, foreign: got.foreign, unscanned, not_found: got.not_found })
@@ -357,9 +359,15 @@ pub struct Mine {
 }
 
 pub(crate) fn owned(c: &Ctx, nets: &[Net], party: Party, held: Vec<Contract>, over: &ended::Record) -> R<Mine> {
-    let keys = c.keys()?;
     let known: Vec<(u64, String)> = held.iter().map(|k| (k.chain, k.instance.clone())).collect();
-    let got = found(c, nets, party, &keys, &known)?;
+    let mut got = Found { contracts: Vec::new(), foreign: 0, unscanned: Vec::new(), not_found: Vec::new() };
+    for net in nets {
+        let one = found(std::slice::from_ref(net), party, &c.keys_on(net.chain())?, &known)?;
+        got.foreign += one.foreign;
+        got.contracts.extend(one.contracts);
+        got.unscanned.extend(one.unscanned);
+        got.not_found.extend(one.not_found);
+    }
     let mut rows: Vec<Owned> = Vec::new();
     let mut add = |x: Owned| {
         if !rows.iter().any(|r| r.chain == x.chain && r.instance.eq_ignore_ascii_case(&x.instance)) {
@@ -372,8 +380,10 @@ pub(crate) fn owned(c: &Ctx, nets: &[Net], party: Party, held: Vec<Contract>, ov
     for (chain, o) in got.contracts.into_iter() {
         add(Owned { chain, instance: o.instance, serving: o.serving, paying: o.paying, terms_hash: Some(o.terms_hash), kept: None });
     }
-    for ((chain, instance), e) in over.iter().filter(|((ch, _), e)| nets.iter().any(|n| n.chain() == *ch) && ended_of(e, party, &keys)) {
-        add(Owned::ended(*chain, instance, e));
+    for ((chain, instance), e) in over.iter().filter(|((ch, _), _)| nets.iter().any(|n| n.chain() == *ch)) {
+        if ended_of(e, party, &c.keys_on(*chain)?) {
+            add(Owned::ended(*chain, instance, e));
+        }
     }
     Ok(Mine { rows, foreign: got.foreign, unscanned: got.unscanned, not_found: got.not_found })
 }
@@ -408,13 +418,22 @@ pub fn kept_ended<X>(c: &Ctx, nets: &[Net], run: impl FnOnce() -> X) -> R<X> {
     Ok(miknah_chain::act::entry(c.chain_home()?, nets, run))
 }
 
+pub fn ended_with(o: &mut Opening, past: &std::sync::Arc<ended::Past>) -> Option<ended::End> {
+    if o.live.status.phase != 3 {
+        return None;
+    }
+    let closed = o.events().ok()?.iter().rev().find(|m| m.log.name == "Closed").map(|m| m.block);
+    let at = closed.and_then(|b| crate::standing::stamped(&o.net, b));
+    ended::of(&o.live, &hex_of(&o.contract.deal.id), &hex_of(&o.contract.deal.offer().terms_hash), at, past)
+}
+
 pub fn ended_now(o: &mut Opening) -> R<Option<ended::End>> {
     if o.live.status.phase != 3 {
         return Ok(None);
     }
-    let closed = o.events()?.iter().rev().find(|m| m.log.name == "Closed").map(|m| m.block);
-    let at = closed.and_then(|b| crate::standing::stamped(&o.net, b));
-    Ok(ended::of(&o.live, &hex_of(&o.contract.deal.id), at))
+    let (records, events) = (records_of(o)?, o.events()?.to_vec());
+    let past = ended::Past::of(&records, &events, |b| crate::standing::stamped(&o.net, b));
+    Ok(ended_with(o, &std::sync::Arc::new(past)))
 }
 
 pub struct Begun {
@@ -520,7 +539,7 @@ fn import(c: &Ctx, f: &Flags) -> R<Out> {
             let o = crate::drafts::opened(c, path, Sort::Pack)?;
             let Document::Pack(p) = &o.document else { return Err(Fault::named("E_FILE_OTHER_KIND", o.document.kind().word())) };
             let key = if c.party == Party::Serving { &p.payload.terms.serving_key } else { &p.receipt.paying_key };
-            if !c.keys()?.iter().any(|k| k.eq_ignore_ascii_case(key)) {
+            if !c.keys_on(p.payload.chain_id)?.iter().any(|k| k.eq_ignore_ascii_case(key)) {
                 return Err(Fault::named("E_FILE_PARTY", format!("{} {key}", c.party.name())));
             }
             let k = book::keep_pack(c, &o.bytes, &[])?;
@@ -561,17 +580,22 @@ fn import(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
-fn export(c: &Ctx, f: &Flags) -> R<Out> {
-    let o = book::asked(c)?;
+pub fn pack_bytes(o: &Opening) -> R<Vec<u8>> {
     let k = o.need_pack()?;
-    let bytes = match &o.opened {
+    Ok(match &o.opened {
         Some(opened) if k.receipt.sig.is_empty() => match scan::rebuild(&o.net, opened, o.at) {
             Ok(built) => book::pack_as_signed(&o.contract, &built.init)?,
             Err(e) => return Err(e.into()),
         },
         _ => o.contract.pack_bytes.clone(),
     }
-    .unwrap_or_default();
+    .unwrap_or_default())
+}
+
+fn export(c: &Ctx, f: &Flags) -> R<Out> {
+    let o = book::asked(c)?;
+    let k = o.need_pack()?;
+    let bytes = pack_bytes(&o)?;
     let at = book::landing(c, book::author(c, &o.contract.deal.offer().terms_hash)?, f.need("--out")?, &miknah_file::names::pack(lang(), &book::title(&k.payload.document)), true)?;
     Ok(ok(at.save(&bytes)?))
 }
@@ -612,6 +636,7 @@ struct Plan {
     pack: Vec<u8>,
     members: usize,
     routed: bool,
+    moved: Option<(Vec<String>, Vec<String>)>,
 }
 
 fn plan(c: &Ctx, f: &Flags, run: &Sending<'_>) -> R<Plan> {
@@ -625,7 +650,7 @@ fn plan(c: &Ctx, f: &Flags, run: &Sending<'_>) -> R<Plan> {
                 return Err(Fault::Arg("付款方自行激活,不收 --receipt".into()));
             }
             let pick = crate::offers::picked(t, f.one("--candidate"), &r)?;
-            (crate::offers::deal_with(t, &run.who, &c.fund()?, pick)?, Vec::new(), String::new())
+            (crate::offers::deal_with(c, t, &c.party_on(t.chain_id)?, &c.fund(t.chain_id)?, pick)?, Vec::new(), String::new())
         }
         Party::Serving => {
             let given = f.one("--receipt").map(crate::loose::text_of).transpose()?.map(|t| miknah_file::texts::read(&t)).transpose()?;
@@ -635,7 +660,7 @@ fn plan(c: &Ctx, f: &Flags, run: &Sending<'_>) -> R<Plan> {
                 None => crate::offers::stored_receipt(c, &r)?.ok_or_else(|| Fault::Arg("服务方代发激活要 --receipt,或先用 receipt-paste 收下回执".into()))?,
             };
             miknah_link::receipt::bind_receipt(&p.payload, &rec)?;
-            (crate::offers::deal_with(t, &rec.paying_key, &rec.paying_fund, rec.pick)?, slot(&rec.sig)?, rec.sig)
+            (crate::offers::deal_with(c, t, &rec.paying_key, &rec.paying_fund, rec.pick)?, slot(&rec.sig)?, rec.sig)
         }
     };
     let pack = book::paired(&p.payload, &deal.terms.paying_key, &deal.terms.paying_fund, deal.terms.pick, &sig)?;
@@ -648,33 +673,37 @@ fn plan(c: &Ctx, f: &Flags, run: &Sending<'_>) -> R<Plan> {
         (members, routed) = (e.members, !miknah_standard::order::is_zero(&e.router));
     }
     let count = members.len();
+    let guild = &t.candidates[deal.terms.pick as usize].who;
+    let moved = crate::send::field(&r, crate::offers::PANELS).filter(|_| count > 0).and_then(|kept| crate::cands::panel_moved(kept, guild.address(), &members));
     let asked = Asked { net: &run.net, at: run.at()? };
     let serving = slot_that_stands(&asked, &deal.offer().serving_key, &deal.offer_digest(), serving)?;
     let paying = slot_that_stands(&asked, &deal.terms.paying_key, &deal.contract_digest(), paying)?;
     let init = Init { terms: deal.terms.clone(), quote: deal.quote.bytes.clone(), serving, paying, members, amanah_hashes };
-    Ok(Plan { deal, init, pack, members: count, routed })
+    Ok(Plan { deal, init, pack, members: count, routed, moved })
 }
 
-fn rehearsed(c: &Ctx, run: &Sending<'_>, deal: &Deal, act: &Act, at: u64) -> R<()> {
-    let Act::Init(init) = act else { return Ok(()) };
+fn rehearsed(c: &Ctx, run: &Sending<'_>, deal: &Deal, act: &Act, at: u64) -> R<bool> {
+    let Act::Init(init) = act else { return Ok(true) };
     let mut init = Init::clone(init);
     let digest = deal.contract_digest();
-    if c.flags.sends() && c.party == Party::Paying && init.paying.is_empty() && !(Asked { net: &run.net, at }).consented(&deal.terms.paying_key, &digest)? {
-        init.paying = bytes_of("签名", &c.rehearses(&digest)?)?;
+    if c.flags.sends() && c.party == Party::Paying && init.paying.is_empty() && deal.terms.paying_key.eq_ignore_ascii_case(&run.who) && !(Asked { net: &run.net, at }).consented(&deal.terms.paying_key, &digest)? {
+        init.paying = bytes_of("签名", &c.rehearses(deal.chain, &digest)?)?;
     }
-    match run::rehearse(&run.net, deal, &init, at)? {
+    let said = if c.flags.sends() { run::rehearse_by(&run.net, deal, &init, &run.who, at)? } else { run::rehearse(&run.net, deal, &init, at)? };
+    match said {
         Rehearsal::Refused(r) => {
             let refused = miknah_standard::fault::Fault::Precheck { gate: miknah_standard::gate::Gate::of(r.name), refusal: r, why: "合批预演".into() };
             Err(run.told(deal, act, at, refused))
         }
-        _ => Ok(()),
+        Rehearsal::Passes => Ok(true),
+        Rehearsal::Skipped(_) => Ok(!c.flags.sends()),
     }
 }
 
 fn activate(c: &Ctx, f: &Flags) -> R<Out> {
     let (_, p) = crate::offers::one(c, f.need("--id")?)?;
     let run = Sending::on(c, p.payload.chain_id)?;
-    let Plan { deal, init, pack, members, routed } = plan(c, f, &run)?;
+    let Plan { deal, init, pack, members, routed, moved } = plan(c, f, &run)?;
     let tag = vec![("contract".to_string(), book::contract_record(deal.chain, &deal.instance))];
     let act = Act::Init(Box::new(init));
     let mut m = book::triple(deal.chain, &deal);
@@ -685,7 +714,7 @@ fn activate(c: &Ctx, f: &Flags) -> R<Out> {
     let at = run.at()?;
     let asked = Asked { net: &run.net, at };
     let (by_guild, by_hand) = (deal.by_guild(), !t.candidates[pick as usize].quote.auto_accept);
-    let stands = asked.standing(&deal.instance)? == Standing::Ours;
+    let stands = built(&asked, &deal)?;
     if stands {
         let live = miknah_standard::chain::live(&run.net, &deal, at)?;
         if live.status.phase != 0 {
@@ -696,20 +725,40 @@ fn activate(c: &Ctx, f: &Flags) -> R<Out> {
                 return Ok(ok(m));
             }
             book::keep_pack(c, &pack, &[])?;
-            return after(c, &run, &deal, m);
+            return after(c, &run, &deal, f.need("--id")?, m);
         }
     }
     crate::fees::room(t, members)?;
     crate::cands::standing_still(c, t, pick, &[&deal.offer().serving_key, &deal.terms.paying_key])?;
     fees.agreed(c, None)?;
+    let own = &deal.terms.paying_key;
+    let votes = c.party == Party::Paying && c.company_at(t.chain_id)?.is_some_and(|co| co.eq_ignore_ascii_case(own)) && !asked.consented(own, &deal.contract_digest())?;
+    if votes {
+        if c.flags.sends() {
+            return Err(crate::company::proposes(Some("这份合同还没有由公司登记,请先用 receipt-sign --export-proposal 导出提案")));
+        }
+        m.extend([("sent", Out::B(false)), ("steps", Out::A(Vec::new())), ("why", s(crate::company::E_PROPOSES))]);
+        return Ok(ok(m));
+    }
     let moves = run.moves(&deal, &act, at)?;
     let drawn = |p: Party| s(moves.iter().filter(|x| x.from == p).fold(miknah_terms::u256::U256::ZERO, |sum, x| ladder::plus(&sum, &x.amount)).to_dec());
     let judge = if deal.by_guild() { &deal.picked().guild } else { &deal.picked().judge };
     m.retain(|(k, _)| *k != "escrow");
     m.push(("escrow", Out::O(vec![("address", s(judge)), ("paying", drawn(Party::Paying)), ("serving", drawn(Party::Serving))])));
-    let approvals = run.allowed(&deal.offer().token, &run.needs_for(&deal, &act, &moves, at)?)?;
+    m.extend(moved.map(|(added, gone)| ("panelMoved", Out::O(vec![("added", crate::answer::strs(added)), ("removed", crate::answer::strs(gone))]))));
+    let mut needs = run.needs_for(&deal, &act, &moves, at)?;
+    if !t.candidates[pick as usize].quote.direct() {
+        let room = crate::offers::room_at(&asked, t, pick, c.party)?;
+        let own = moves.iter().filter(|x| x.from == c.party).fold(miknah_terms::u256::U256::ZERO, |sum, x| ladder::plus(&sum, &x.amount));
+        for n in needs.iter_mut().filter(|n| moves.iter().any(|x| x.from == c.party && x.fund.eq_ignore_ascii_case(&n.fund))) {
+            n.room = room;
+        }
+        m.push(("priced", Out::O(vec![("atMost", s(ladder::plus(&own, &room).to_dec())), ("now", s(own.to_dec()))])));
+    }
+    let approvals = run.allowed(&deal.offer().token, &needs)?;
+    let mut tried = true;
     if approvals.is_empty() {
-        rehearsed(c, &run, &deal, &act, at)?;
+        tried = rehearsed(c, &run, &deal, &act, at)?;
     }
     let todo = steps::of(&steps::At { approvals: approvals.len(), stands, begun: false, by_guild, by_hand, owes: steps::Owes::default() });
     m.push(("steps", steps_row(&todo)));
@@ -725,21 +774,42 @@ fn activate(c: &Ctx, f: &Flags) -> R<Out> {
         m.extend([("calls", Out::A(calls)), ("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
         return Ok(ok(m));
     }
+    let left = run.leaves(&needs);
     if !approvals.is_empty() {
         run.approve(&approvals, &tag, After::More)?;
-        rehearsed(c, &run, &deal, &act, run.at()?)?;
+        match run.at().and_then(|at| rehearsed(c, &run, &deal, &act, at)) {
+            Ok(was) => tried = was,
+            Err(e) => {
+                run.tidy(&deal.offer().token, &left, &tag);
+                return Err(e);
+            }
+        }
     }
     book::keep_pack(c, &pack, &[])?;
     if !stands {
-        landed(run.act(&deal, &Act::Deploy, &tag, After::More)?)?;
+        match run.act(&deal, &Act::Deploy, &tag, After::More).and_then(landed) {
+            Err(e) if !run.at().and_then(|at| built(&Asked { net: &run.net, at }, &deal)).unwrap_or(false) => {
+                run.tidy(&deal.offer().token, &left, &tag);
+                return Err(e);
+            }
+            _ => {}
+        }
     }
-    let one = landed(run.act(&deal, &act, &tag, After::Done)?)?;
+    let one = run.act(&deal, &act, &tag, if left.is_empty() { After::Done } else { After::More }).and_then(landed);
+    run.tidy(&deal.offer().token, &left, &tag);
+    let untried: Rows = if tried || stands { Vec::new() } else { vec![("rehearsed", Out::B(false))] };
+    let one = one.map_err(|e| if untried.is_empty() { e } else { e.with(untried.clone()) })?;
+    m.extend(untried);
     let block = one.block.map(|b| b.to_string());
     book::change(c, Kind::Contract, &book::contract_record(deal.chain, &deal.instance), &[("tx", Some(&one.tx)), ("block", block.as_deref())])?;
     if c.party == Party::Serving && one.block.is_some() {
         book::change(c, Kind::Offer, f.need("--id")?, &[(crate::offers::ACTIVATED, Some("true"))])?;
     }
-    after(c, &run, &deal, m)
+    after(c, &run, &deal, f.need("--id")?, m)
+}
+
+fn built(asked: &Asked<'_>, deal: &Deal) -> R<bool> {
+    Ok(asked.standing(&deal.instance)? == Standing::Ours)
 }
 
 fn steps_row(all: &[(steps::Step, bool)]) -> Out {
@@ -767,18 +837,33 @@ pub fn past_block(net: &Net, block: u64) -> R<u64> {
     Err(Fault::down("A1", "E_DRAW_BLOCK", format!("第 {} 块还没有出,抽签要等它", block + 1)))
 }
 
-fn after(c: &Ctx, run: &Sending<'_>, deal: &Deal, mut m: Rows) -> R<Out> {
-    let mut live = miknah_standard::chain::live(&run.net, deal, run.at()?)?;
+fn after(c: &Ctx, run: &Sending<'_>, deal: &Deal, id: &str, mut m: Rows) -> R<Out> {
+    let now = || run.at().and_then(|at| Ok(miknah_standard::chain::live(&run.net, deal, at)?));
+    let halted = |mut m: Rows, e: Fault| {
+        if c.sent.borrow().is_empty() {
+            return Err(e);
+        }
+        let next = format!("{}-contract-activate --id {id} --send true", c.party.name());
+        m.extend([("next", s(next)), ("sent", Out::B(true)), ("txs", run.txs()), ("undone", s("after"))]);
+        Ok(crate::answer::undone(&[("after".to_string(), e)], m))
+    };
+    let mut live = match now() {
+        Ok(l) => l,
+        Err(e) => return halted(m, e),
+    };
     let mut redrawn = Vec::new();
     if live.status.pending_draw {
         redrawn = match crate::bench::draw(run, deal, &live) {
             Ok(rows) => rows.into_iter().filter(|(k, _)| matches!(*k, "sent" | "state")).collect(),
             Err(e) => vec![("sent", Out::B(false)), ("why", s(e.token()))],
         };
-        live = miknah_standard::chain::live(&run.net, deal, run.at()?)?;
+        live = match now() {
+            Ok(l) => l,
+            Err(e) => return halted(m, e),
+        };
     }
     if live.status.phase != 0 && !live.status.pending_draw {
-        m.extend(delivered(run, &deal.instance)?.map(|x| ("outbox", x)));
+        m.extend(delivered(run, &deal.instance).map(|x| ("outbox", x)));
     }
     let word = if live.status.phase == 0 { book::PENDING } else { state(deal, &live, c.party).0.word() };
     let sent = !c.sent.borrow().is_empty();
@@ -792,16 +877,17 @@ fn after(c: &Ctx, run: &Sending<'_>, deal: &Deal, mut m: Rows) -> R<Out> {
     Ok(ok(m))
 }
 
-pub fn delivered(run: &Sending<'_>, instance: &str) -> R<Option<Out>> {
+pub fn delivered(run: &Sending<'_>, instance: &str) -> Option<Out> {
     let got = run.at().and_then(|at| book::open_at(run.c, run.net.clone(), at, instance)).and_then(|mut o| crate::evidence::after_activation(run, &mut o));
-    Ok(match got {
-        Ok(x) => x,
-        Err(e) => Some(Out::A(vec![Out::O(vec![("detail", s(e.detail())), ("state", s(miknah_claims::outbox::NOT_SENT)), ("why", s(e.token()))])])),
-    })
+    got.unwrap_or_else(|e| Some(crate::evidence::unsent_row(&e)))
 }
 
 pub fn need_begun(l: &Live) -> R<()> {
     named::standing(l).map_or(Ok(()), |t| Err(Fault::down("A1", t.name, t.why)))
+}
+
+pub fn need_books(l: &Live) -> R<()> {
+    if l.status.phase == 3 { Ok(()) } else { need_begun(l) }
 }
 
 pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {

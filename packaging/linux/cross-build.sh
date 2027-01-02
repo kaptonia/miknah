@@ -1,0 +1,110 @@
+#!/bin/bash
+# packaging-release · family version 4
+# Build the Linux x86_64 packages (.deb and AppImage) from another host, such as a Mac.
+#
+# Usage: packaging/linux/cross-build.sh
+#
+# Needs: zig, cargo-zigbuild (`cargo install --locked cargo-zigbuild`), mksquashfs, python3, curl.
+# The binaries target glibc 2.31 (Ubuntu 20.04 and later). On a Linux machine, packaging/linux/build.sh
+# does the same natively.
+#
+# Output goes to dist/: miknah-app_<version>_amd64.deb and MIKNAH-<version>-x86_64.AppImage.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+TRIPLE=x86_64-unknown-linux-gnu
+# One build of the binaries, with the system notifier (`real-notify`): no other build turns the notifier on.
+FEATURES=app/real-notify
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
+DIST="$ROOT/dist"
+export CARGO_TARGET_DIR="$TARGET_DIR"
+WORK="$DIST/linux-work"
+PACK="$TARGET_DIR/release/miknah-pack"
+NOTICE_TARGET="$TRIPLE"
+# Every date the packages record: the moment of the commit being built, unless SOURCE_DATE_EPOCH says another
+# (make_deb.py and mksquashfs read it).
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
+# The AppImage runtime (type2-runtime 8f39b89) is pinned by its bytes. It is the head of the AppImage of an
+# earlier full release of ours, whose files stay as they are: that AppImage is fetched and its first bytes are cut
+# off and checked, without running it (`miknah-pack appimage-runtime` says which release, and cuts). A file given
+# as APPIMAGE_RUNTIME is used instead, checked alike.
+
+# Keep local paths (home directory, checkout, build directory) out of the shipped binaries: the packaging tool
+# is built first and gives the flags, from the one table of path mappings (`miknah-pack rustflags`).
+# The packaging pieces run here, on the building machine.
+cargo build --release --locked -p miknah-pack
+VERSION="$("$PACK" version)"
+CARGO_ENCODED_RUSTFLAGS="$("$PACK" rustflags --target-dir "$TARGET_DIR")"
+export CARGO_ENCODED_RUSTFLAGS
+rustup target add "$TRIPLE" >/dev/null
+cargo zigbuild --release --locked --target "$TRIPLE.2.31" --features "$FEATURES" -p app -p miknah-cli
+BIN="$TARGET_DIR/$TRIPLE/release"
+# The built binaries carry no path of this machine (`miknah-pack no-paths`); no package is made if they do.
+"$PACK" no-paths "$BIN/miknah-app" "$BIN/miknah"
+# Each binary needs only the libraries its closed table names (`miknah-pack elf-needed`); no package is made if one needs another.
+"$PACK" elf-needed "$BIN/miknah-app" "$BIN/miknah"
+
+rm -rf "$WORK"
+mkdir -p "$WORK" "$DIST"
+# The notices for everything the packages install, with the licences of the three fonts this build embeds.
+"$PACK" notices --target "$NOTICE_TARGET" --root app --root miknah-cli \
+  --with packaging/licences/BIP39-english-wordlist.txt --with crates/miknah-ui/fonts/OFL-Inter.txt --with crates/miknah-ui/fonts/OFL-JetBrainsMono.txt \
+  --with crates/miknah-ui/fonts/OFL-NotoSansSC.txt --out "$WORK/THIRD-PARTY-LICENSES.txt"
+"$PACK" own-licences --page "$WORK/copyright"
+
+stage() {
+  local root="$1"
+  install -d "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/doc/miknah-app" \
+    "$root/usr/share/mime/packages"
+  install -m755 "$BIN/miknah-app" "$root/usr/bin/miknah-app"
+  install -m755 "$BIN/miknah" "$root/usr/bin/miknah"
+  # The toolchain words in each binary's `.comment` (not loaded at run time) zeroed in the staged copies.
+  "$PACK" elf-comment "$root/usr/bin/miknah-app" "$root/usr/bin/miknah"
+  install -m644 packaging/linux/miknah-app.desktop "$root/usr/share/applications/miknah-app.desktop"
+  install -m644 packaging/linux/miknah-url.desktop "$root/usr/share/applications/miknah-url.desktop"
+  install -m644 packaging/linux/miknah.xml "$root/usr/share/mime/packages/miknah.xml"
+  for s in 16 24 32 48 64 128 256 512; do
+    install -d "$root/usr/share/icons/hicolor/${s}x${s}/apps"
+    install -m644 "packaging/icon/hicolor/$s.png" "$root/usr/share/icons/hicolor/${s}x${s}/apps/miknah-app.png"
+  done
+  install -m644 "$WORK/copyright" "$root/usr/share/doc/miknah-app/copyright"
+  "$PACK" own-licences --into "$root/usr/share/doc/miknah-app"
+  install -m644 "$WORK/THIRD-PARTY-LICENSES.txt" "$root/usr/share/doc/miknah-app/THIRD-PARTY-LICENSES.txt"
+}
+
+# .deb: an ar archive of debian-binary, control.tar.gz and data.tar.gz, every file owned by root.
+DEB_ROOT="$WORK/deb"
+stage "$DEB_ROOT"
+DEB="$DIST/miknah-app_${VERSION}_amd64.deb"
+python3 packaging/linux/make_deb.py "$DEB_ROOT" packaging/linux/control "$VERSION" amd64 "$DEB"
+
+# AppImage: the AppImage runtime followed by a squashfs image of the AppDir.
+APPDIR="$WORK/MIKNAH.AppDir"
+stage "$APPDIR"
+cp packaging/linux/miknah-app.desktop "$APPDIR/miknah-app.desktop"
+cp packaging/icon/hicolor/256.png "$APPDIR/miknah-app.png"
+ln -s miknah-app.png "$APPDIR/.DirIcon"
+cat > "$APPDIR/AppRun" <<'EOF'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+[ "$#" -eq 0 ] && set -- window
+exec "$HERE/usr/bin/miknah-app" "$@"
+EOF
+chmod 755 "$APPDIR/AppRun"
+RUNTIME="${APPIMAGE_RUNTIME:-$WORK/runtime-x86_64}"
+if [ ! -f "$RUNTIME" ]; then
+  RUNTIME_URL="$("$PACK" appimage-runtime --url --arch x86_64)"
+  curl -fsSL -o "$WORK/released.AppImage" "$RUNTIME_URL"
+  "$PACK" appimage-runtime --cut "$WORK/released.AppImage" --arch x86_64 --out "$RUNTIME"
+fi
+"$PACK" appimage-runtime "$RUNTIME" --arch x86_64
+mksquashfs "$APPDIR" "$WORK/image.squashfs" -root-owned -noappend -comp zstd -quiet -no-xattrs
+APPIMAGE="$DIST/MIKNAH-$VERSION-x86_64.AppImage"
+cat "$RUNTIME" "$WORK/image.squashfs" > "$APPIMAGE"
+chmod 755 "$APPIMAGE"
+
+rm -rf "$WORK"
+( cd "$DIST" && shasum -a 256 "$(basename "$DEB")" "$(basename "$APPIMAGE")" > "SHA256SUMS-linux-x86_64.txt" )
+echo "built: $DEB"
+echo "built: $APPIMAGE"

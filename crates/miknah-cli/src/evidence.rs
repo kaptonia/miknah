@@ -3,12 +3,13 @@ use std::path::{Path, PathBuf};
 use miknah_claims::evidence::{self, Ask, Evidence, File};
 use miknah_claims::recipient::{self, Key};
 use miknah_claims::{outbox, seal, Why};
-use miknah_export::{assemble, landing};
+use miknah_export::assemble;
 use miknah_galeed::Value;
 use miknah_literals::constants as k7;
 use miknah_literals::json::Out;
 use miknah_standard::gate::Act;
-use miknah_standard::order::{b32_of, hex_of};
+use miknah_standard::order::{addr_of, b32_of, hex_of};
+use miknah_standard::proposal::{self, Original};
 use miknah_store::parts::{evidence_item, evidence_list};
 use miknah_store::record::{Kind, Record};
 use miknah_store::seam::Box_;
@@ -17,7 +18,7 @@ use crate::answer::{ok, s, strs};
 use crate::book::{self, Opening};
 use crate::fault::{Fault, Rows, R};
 use crate::home::Ctx;
-use crate::send::{field, Sending, Then};
+use crate::send::{field, Sending, Sent, Then};
 use crate::shared::Flags;
 
 fn said(layer: &'static str, (name, detail): Why) -> Fault {
@@ -45,7 +46,7 @@ fn subject(o: &Opening, claim: Option<u64>) -> Value {
     Value::Obj(m)
 }
 
-fn claim_of(f: &Flags, o: &Opening) -> R<Option<u64>> {
+pub fn claim_of(f: &Flags, o: &Opening) -> R<Option<u64>> {
     match f.place("--claim")? {
         Some(n) if n >= o.live.claims.len() as u64 => Err(Fault::down("A1", "E_SUIT_NONE", format!("没有第 {} 起索赔", n + 1))),
         n => Ok(n),
@@ -53,6 +54,7 @@ fn claim_of(f: &Flags, o: &Opening) -> R<Option<u64>> {
 }
 
 const DOSSIER: &str = "dossier";
+const GIVEN: &str = "given";
 const SEALED: &str = "sealed";
 
 fn shelf(o: &Opening) -> String {
@@ -71,25 +73,70 @@ fn lists(r: &Record) -> impl Iterator<Item = u32> + '_ {
     (1..=u32::try_from(r.parts.len()).unwrap_or(0)).filter(|n| r.part(&evidence_list(nth(*n))).is_some())
 }
 
-fn stored(c: &Ctx, o: &Opening, digest: &[u8; 32]) -> R<Option<Evidence>> {
-    let Some(r) = held(c, o)? else { return Ok(None) };
+fn one_kept(c: &Ctx, r: &Record, n: u32, bytes: Vec<u8>, digest: [u8; 32]) -> R<Evidence> {
     let part = |name: &str| book::part(c, Box_::Contracts, &r.id, name);
-    for n in lists(&r) {
-        let bytes = part(&evidence_list(nth(n)))?;
+    let m = miknah_evidence::sheet::check(&bytes).map_err(|f| Fault::named("E_EVIDENCE_LIST", format!("{f:?}")))?;
+    let files = if r.part(&evidence_item(nth(n), 0)).is_none() {
+        Vec::new()
+    } else {
+        m.files.iter().enumerate().map(|(i, f)| Ok(File { name: f.name().to_string(), was: f.name().to_string(), bytes: part(&evidence_item(nth(n), i as u32))? })).collect::<R<Vec<_>>>()?
+    };
+    Ok(Evidence { digest, bytes, files, links: Vec::new(), same: Vec::new() })
+}
+
+fn stored_under(c: &Ctx, r: &Record, digest: &[u8; 32]) -> R<Option<Evidence>> {
+    for n in lists(r) {
+        let bytes = book::part(c, Box_::Contracts, &r.id, &evidence_list(nth(n)))?;
         if miknah_evidence::sheet::manifest(&bytes).is_ok_and(|d| d == *digest) {
-            let m = miknah_evidence::sheet::check(&bytes).map_err(|f| Fault::named("E_EVIDENCE_LIST", format!("{f:?}")))?;
-            let files = if r.part(&evidence_item(nth(n), 0)).is_none() {
-                Vec::new()
-            } else {
-                m.files.iter().enumerate().map(|(i, f)| Ok(File { name: f.name().to_string(), was: f.name().to_string(), bytes: part(&evidence_item(nth(n), i as u32))? })).collect::<R<Vec<_>>>()?
-            };
-            return Ok(Some(Evidence { digest: *digest, bytes, files, links: Vec::new(), same: Vec::new() }));
+            return one_kept(c, r, n, bytes, *digest).map(Some);
         }
     }
     Ok(None)
 }
 
-fn keep(c: &Ctx, o: &Opening, e: &Evidence, mark: Option<&str>) -> R<()> {
+fn stored(c: &Ctx, o: &Opening, digest: &[u8; 32]) -> R<Option<Evidence>> {
+    held(c, o)?.map_or(Ok(None), |r| stored_under(c, &r, digest))
+}
+
+pub fn kept_all(c: &Ctx, o: &Opening) -> R<Vec<Evidence>> {
+    let Some(r) = held(c, o)? else { return Ok(Vec::new()) };
+    let mut out: Vec<Evidence> = Vec::new();
+    for n in lists(&r) {
+        let bytes = book::part(c, Box_::Contracts, &r.id, &evidence_list(nth(n)))?;
+        let Ok(digest) = miknah_evidence::sheet::manifest(&bytes) else { continue };
+        if out.iter().all(|e| e.digest != digest) {
+            out.push(one_kept(c, &r, n, bytes, digest)?);
+        }
+    }
+    Ok(out)
+}
+
+pub fn originals(c: &Ctx, chain: u64, instance: &str, manifest: &[u8]) -> R<Option<Vec<miknah_casepost::outbox::File>>> {
+    let Ok(digest) = miknah_evidence::sheet::manifest(manifest) else { return Ok(None) };
+    let id = format!("{}-evidence", book::contract_record(chain, instance));
+    let Some(r) = crate::fault::present(book::get(c, Kind::Claim, &id))? else { return Ok(None) };
+    let got = stored_under(c, &r, &digest)?.filter(|e| !e.files.is_empty());
+    Ok(got.map(|e| e.files.into_iter().map(|f| (f.name, evidence::MEDIA.to_string(), f.bytes)).collect()))
+}
+
+pub fn of_bytes(c: &Ctx, o: &Opening, claim: Option<u64>, files: Vec<(String, Vec<u8>)>) -> R<Evidence> {
+    evidence::compile(Ask { subject: subject(o, claim), party: &c.party_on(o.contract.chain)?, dossier: files, kit: None, loose: &[], note: None }).map_err(|w| said("K6", w))
+}
+
+pub fn handed_on(c: &Ctx, o: &Opening, e: &Evidence, messages: u64, m: &mut Rows) {
+    let done = crate::post::evidence::hand(c, o, &e.digest, &e.bytes, messages);
+    if let Err(f) = done {
+        let more = std::mem::take(m);
+        *m = crate::answer::with_trouble(more, vec![pick_undelivered(&f)]);
+    }
+}
+
+fn pick_undelivered(f: &Fault) -> String {
+    let (zh, en) = ("证据已上链,但未排进送达,请用「导出密文包」交给判官", "The evidence is on chain, but its delivery could not be set up. Hand the judge an exported sealed package instead");
+    format!("{}({})", if miknah_literals::misuse::lang() == miknah_literals::misuse::Lang::En { en } else { zh }, f.token())
+}
+
+pub fn keep(c: &Ctx, o: &Opening, e: &Evidence, mark: Option<&str>) -> R<()> {
     let had = stored(c, o, &e.digest)?;
     if had.is_some_and(|x| x.files.len() >= e.files.len()) && mark.is_none() {
         return Ok(());
@@ -141,23 +188,8 @@ pub struct Folder {
 }
 
 pub fn dossier(c: &Ctx, o: &mut Opening) -> R<Folder> {
-    o.need_pack()?;
-    let since = o.contract.record.as_ref().and_then(|r| field(r, "block")).and_then(|b| b.parse().ok());
-    let mut envelopes = Vec::new();
-    for seq in 1..=o.live.head.seq {
-        envelopes.extend(crate::amends::kept(c, o, seq)?);
-    }
-    let tag = book::contract_record(o.contract.chain, &o.contract.instance);
-    let sent: Vec<String> = book::list(c, Kind::TxReceipt)?.iter().filter(|r| field(r, "contract") == Some(tag.as_str()) && field(r, "state") == Some(crate::send::INCLUDED) && field(r, "what") != Some("approve")).map(|r| format!("0x{}", r.id)).collect();
-    let bytes = match (&o.opened, &o.contract.pack) {
-        (Some(x), Some(p)) if p.receipt.sig.is_empty() => book::pack_as_signed(&o.contract, &miknah_scan::scan::rebuild(&o.net, x, o.at)?.init)?,
-        _ => None,
-    };
-    let signed = bytes.map(|b| miknah_link::pack::pack(&b)).transpose()?;
-    let pack = signed.as_ref().or(o.contract.pack.as_ref()).ok_or_else(|| Fault::named("E_CONTRACT_NO_PACK", "本机没有该合同的文件"))?;
-    let got = assemble::assemble(&o.net, &assemble::Contract { pack, deal: &o.contract.deal, live: &o.live, since, envelopes: &envelopes, sent: &sent }, o.at).map_err(|w| said("E1", w))?;
-    let files = landing::checked(&got).map_err(|w| said("E1", w))?;
-    Ok(Folder { files, mark: got.mark, unfit: got.unfit, missing: got.missing })
+    let got = crate::export::whole(c, o, &crate::export::Asked { compliance: None, all: false })?;
+    Ok(Folder { files: got.files, mark: got.mark, unfit: got.unfit, missing: got.missing })
 }
 
 struct Made {
@@ -204,12 +236,63 @@ fn gather(c: &Ctx, f: &Flags, o: &mut Opening, claim: Option<u64>) -> R<Option<M
     }
     let folder = if with { Some(dossier(c, o)?) } else { None };
     let (dossier, mark, unfit, missing) = folder.map_or((Vec::new(), None, 0, Vec::new()), |x| (x.files, Some(x.mark), x.unfit, x.missing));
-    let evidence = evidence::compile(Ask { subject: subject(o, claim), party: &c.who()?, dossier, kit: kit.as_ref(), loose: &loose, note: f.one("--note").map(str::to_string) }).map_err(|w| said("K6", w))?;
+    let evidence = evidence::compile(Ask { subject: subject(o, claim), party: &c.party_on(o.contract.chain)?, dossier, kit: kit.as_ref(), loose: &loose, note: f.one("--note").map(str::to_string) }).map_err(|w| said("K6", w))?;
     Ok(Some(Made { evidence, mark: mark.filter(|_| alone), unfit, missing }))
 }
 
-pub fn from_dir(c: &Ctx, f: &Flags, o: &mut Opening) -> R<Option<Evidence>> {
-    Ok(gather(c, f, o, None)?.map(|m| m.evidence))
+fn named_for(f: &Flags, claim: Option<u64>) -> Option<u64> {
+    claim.filter(|_| f.on("--dossier") || f.one("--file").is_some() )
+}
+
+pub fn given(c: &Ctx, f: &Flags, o: &mut Opening, claim: Option<u64>) -> R<Option<Evidence>> {
+    crate::company::no_evidence(c)?;
+    Ok(gather(c, f, o, named_for(f, claim))?.map(|m| m.evidence))
+}
+
+fn word(x: &str) -> String {
+    if x.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._:=-".contains(&b)) { x.to_string() } else { format!("'{}'", x.replace('\'', "'\\''")) }
+}
+
+fn left_to_commit(run: &Sending<'_>, o: &Opening, how: &str, m: &mut Rows) {
+    let next = format!("{}-commit --contract {} --chain {} {how} --send true", run.c.party.name(), o.contract.instance, o.contract.chain);
+    m.retain(|(k, _)| !matches!(*k, "next" | "undone"));
+    m.extend([("next", s(next)), ("undone", s("commit"))]);
+}
+
+fn given_again(f: &Flags, claim: Option<u64>) -> String {
+    let mut out: Vec<String> = ["--manifest-dir", "--file", "--kit", "--note", "--dossier"].iter().flat_map(|k| f.many(k).into_iter().map(move |v| format!("{k} {}", word(&v)))).collect();
+    out.extend(claim.map(|n| format!("--claim {}", n + 1)));
+    out.join(" ")
+}
+
+pub fn after(run: &Sending<'_>, f: &Flags, o: &mut Opening, e: Option<Evidence>, sent: &Sent, claim: Option<u64>, m: Rows) -> R<Out> {
+    let about = named_for(f, claim);
+    let mut m = m;
+    if matches!(sent, Sent::Landed(one) if one.blind() && claim.is_none()) && e.is_some() {
+        left_to_commit(run, o, &given_again(f, None), &mut m);
+        return Ok(crate::answer::undone(&[("commit".to_string(), Fault::down("A2", "E_CHAIN_UNREAD", "已上链,但索赔的编号没有读到;请先用 claim-show 看清是第几起,再提交证据并给 --claim"))], m));
+    }
+    if !matches!(sent, Sent::Landed(_)) || !f.on("--dossier") && about.is_none() {
+        return then_commit(run, o, e, m);
+    }
+    let mut again = || -> R<Option<Evidence>> {
+        let at = o.contract.instance.clone();
+        *o = book::open_now(run.c, run.net.clone(), &at)?;
+        let mark = assemble::mark_of(&o.live.clone(), o.events()?);
+        let made = gather(run.c, f, o, about)?.map(|x| x.evidence);
+        if let Some(e) = made.as_ref().filter(|_| f.on("--dossier")) {
+            keep(run.c, o, e, None)?;
+            book::change(run.c, Kind::Claim, &shelf(o), &[(GIVEN, Some(&format!("{mark} {}", hex_of(&e.digest))))])?;
+        }
+        Ok(made)
+    };
+    match again() {
+        Ok(e) => then_commit(run, o, e, m),
+        Err(x) => {
+            left_to_commit(run, o, &given_again(f, about), &mut m);
+            Ok(crate::answer::undone(&[("commit".to_string(), x)], m))
+        }
+    }
 }
 
 fn named(c: &Ctx, f: &Flags, o: &Opening) -> R<Evidence> {
@@ -256,21 +339,29 @@ pub fn then_commit(run: &Sending<'_>, o: &Opening, e: Option<Evidence>, mut m: R
     let Some(e) = e else { return Ok(ok(m)) };
     m.extend(evidence_rows(&e));
     if !run.c.flags.sends() {
-        crate::fees::also(run, &mut m, miknah_standard::gate::Name::Commit);
+        crate::fees::also(run, &mut m, miknah_standard::gate::Name::Commit, 1);
         return Ok(ok(m));
     }
-    keep(run.c, o, &e, None)?;
-    let got = run.whole(&o.contract.deal, &Act::Commit { manifest: e.digest }, &o.tag(), Then::Done);
+    let kept = keep(run.c, o, &e, None);
+    let how = format!("--manifest {}", hex_of(&e.digest));
+    let got = kept.and_then(|()| run.whole(&o.contract.deal, &Act::Commit { manifest: e.digest }, &o.tag(), Then::Done));
     m.retain(|(k, _)| *k != "txs");
     m.push(("txs", run.txs()));
     match got {
-        Ok(_) => Ok(ok(m)),
-        Err(f) => Ok(crate::answer::undone(&[("commit".to_string(), f)], m)),
+        Ok(_) => {
+            handed_on(run.c, o, &e, 0, &mut m);
+            m.push(("outbox", outbox_rows(run.c, o, &e.digest).unwrap_or_else(|f| unsent_row(&f))));
+            Ok(ok(m))
+        }
+        Err(f) => {
+            left_to_commit(run, o, &how, &mut m);
+            Ok(crate::answer::undone(&[("commit".to_string(), f)], m))
+        }
     }
 }
 
-fn committed(c: &Ctx, o: &mut Opening, digest: &[u8; 32]) -> R<Option<String>> {
-    let mine = c.keys()?;
+pub fn committed(c: &Ctx, o: &mut Opening, digest: &[u8; 32]) -> R<Option<String>> {
+    let mine = c.keys_on(o.contract.chain)?;
     let by_me = |x: &&miknah_scan::scan::Moment| x.log.args.iter().any(|v| miknah_standard::order::who(v).is_ok_and(|a| mine.iter().any(|k| k.eq_ignore_ascii_case(&a))));
     Ok(o.events()?.iter().filter(|x| x.log.name == "Committed" && x.log.args.get(2).and_then(|v| v.word().ok()) == Some(*digest)).find(by_me).map(|x| x.tx.clone()))
 }
@@ -279,22 +370,30 @@ pub fn recipient_of(c: &Ctx, chain: u64, judge: &str) -> R<Key> {
     crate::cands::with_kin(c, chain, |net, kin| miknah_chain::view::height(net).map(|(at, _)| recipient::read(net, kin, at, judge)).unwrap_or_else(|e| Err((recipient::No::Unread, format!("{}:{}", e.name(), e.detail())))))
 }
 
-fn outbox_rows(c: &Ctx, o: &Opening, digest: &[u8; 32]) -> R<Out> {
-    let judge = outbox::seated(&o.live).map(|x| x.judge);
+pub fn unsent_row(f: &Fault) -> Out {
+    Out::A(vec![Out::O(vec![("detail", s(f.detail())), ("state", s(outbox::NOT_SENT)), ("why", s(f.token()))])])
+}
+
+pub fn outbox_rows(c: &Ctx, o: &Opening, digest: &[u8; 32]) -> R<Out> {
+    let posted = crate::post::evidence::posted(c, o, digest)?;
+    let judge = outbox::seated(&o.live).map(|x| x.judge).filter(|_| !posted.as_ref().is_some_and(|p| p.as_post().at().sent()));
     let key = match judge {
         Some(j) => Some(recipient_of(c, o.contract.chain, &j)?),
         None => None,
     };
-    Ok(outbox_row(o, digest, key.as_ref(), exported(c, o, digest)?.as_deref()))
+    Ok(outbox_row(o, digest, key.as_ref(), exported(c, o, digest)?.as_deref(), posted.as_ref()))
 }
 
-fn outbox_row(o: &Opening, digest: &[u8; 32], key: Option<&Key>, sealed: Option<&str>) -> Out {
-    let p = outbox::place(&o.live, key, sealed);
+fn outbox_row(o: &Opening, digest: &[u8; 32], key: Option<&Key>, sealed: Option<&str>, posted: Option<&crate::post::evidence::Posted>) -> Out {
+    let p = outbox::place(&o.live, key, sealed, posted.map(crate::post::evidence::Posted::as_post).as_ref());
     let mut m = vec![("manifest", s(hex_of(digest))), ("state", s(p.at.word()))];
     m.extend(p.judge.map(|j| ("judge", s(j))));
     m.extend(p.at.why().map(|w| ("why", s(w))));
     m.extend(p.at.why_name().map(|w| ("whyName", s(w))));
     m.extend(p.was.map(|w| ("was", s(w))));
+    if let Some(x) = posted.map(|x| &x.staged) {
+        m.extend([("id", s(&x.id)), ("letter", s(&x.letter)), ("sealed", Out::B(x.is_sealed()))]);
+    }
     Out::A(vec![Out::O(m)])
 }
 
@@ -322,6 +421,21 @@ pub struct Survey {
 
 const COMMIT_GAS: u64 = 150_000;
 
+fn commit_fee(c: &Ctx, o: &Opening, manifest: Option<[u8; 32]>) -> Option<String> {
+    let run = Sending::on(c, o.contract.chain).ok()?;
+    let d = &o.contract.deal;
+    let by_chain = || -> Option<u128> {
+        let act = Act::Commit { manifest: manifest? };
+        let deed = miknah_chain::send::Deed { to: addr_of("收件", &act.to(d)).ok()?, value: 0, data: act.data(d).ok()?, again: act.name().again(), pushes: 0, route: false };
+        miknah_chain::send::price(&run.net, &addr_of("发送者", &run.who).ok()?, &deed, run.at().ok()?).ok().map(|p| p.fees.cap_wei())
+    };
+    if let Some(wei) = by_chain() {
+        return Some(wei.to_string());
+    }
+    let gas = COMMIT_GAS.saturating_add(crate::fees::new_state(&run));
+    miknah_chain::send::suggested_fees(&run.net).ok().map(|f| f.at_gas(gas).to_string())
+}
+
 fn items(e: &Evidence) -> Vec<Item> {
     e.files.iter().map(|f| Item { name: f.name.clone(), was: f.was.clone(), bytes: f.bytes.len() as u64, sha256: miknah_galeed::hash::hex_encode(&miknah_galeed::hash::sha256(&f.bytes)) }).collect()
 }
@@ -346,7 +460,7 @@ pub fn survey(c: &Ctx, f: &Flags) -> R<Survey> {
     let types = &o.contract.deal.offer().claim_types;
     let titles = o.contract.pack.as_ref().map(|p| &p.payload.terms.claim_types);
     let named = |n: u64| usize::try_from(n).ok().and_then(|n| titles?.get(n)?.title.clone()).unwrap_or_default();
-    let fee = c.net(o.contract.chain).ok().and_then(|n| miknah_chain::send::suggested_fees(&n).ok()).map(|x| x.at_gas(COMMIT_GAS).to_string());
+    let fee = if already.is_some() { None } else { commit_fee(c, &o, made.as_ref().map(|m| m.evidence.digest)) };
     Ok(Survey {
         fee,
         title: crate::contracts::title_of(&o.contract),
@@ -380,7 +494,8 @@ pub fn past(c: &Ctx, f: &Flags) -> R<Past> {
     let m = miknah_evidence::sheet::check(&e.bytes).map_err(|f| Fault::named("E_EVIDENCE_LIST", format!("{f:?}")))?;
     let tx = committed(c, &mut o, &e.digest)?;
     let key = outbox::seated(&o.live).map(|x| recipient_of(c, o.contract.chain, &x.judge)).transpose()?;
-    let place = outbox::place(&o.live, key.as_ref(), exported(c, &o, &e.digest)?.as_deref());
+    let posted = crate::post::evidence::posted(c, &o, &e.digest)?;
+    let place = outbox::place(&o.live, key.as_ref(), exported(c, &o, &e.digest)?.as_deref(), posted.as_ref().map(crate::post::evidence::Posted::as_post).as_ref());
     let claim = match m.subject_ref.get("claim") {
         Some(Value::Int(n)) => Some(*n),
         _ => None,
@@ -403,7 +518,7 @@ pub struct Shelved {
 pub fn shelved(c: &Ctx, o: &Opening) -> R<Vec<Shelved>> {
     let Some(r) = held(c, o)? else { return Ok(Vec::new()) };
     let mark = assemble::mark_of(&o.live, &o.events);
-    let last = field(&r, DOSSIER).and_then(|f| f.split_once(' ')).filter(|(m, _)| *m == mark).map(|(_, d)| d.to_string());
+    let last: Vec<String> = [DOSSIER, GIVEN].into_iter().filter_map(|k| field(&r, k)?.split_once(' ')).filter(|(m, _)| *m == mark).map(|(_, d)| d.to_string()).collect();
     let mut out: Vec<Shelved> = Vec::new();
     for n in lists(&r) {
         let bytes = book::part(c, Box_::Contracts, &r.id, &evidence_list(nth(n)))?;
@@ -416,7 +531,7 @@ pub fn shelved(c: &Ctx, o: &Opening) -> R<Vec<Shelved>> {
             files: m.files.len(),
             dossier: m.files.iter().any(|f| f.name() == miknah_literals::literals::DOSSIER_INDEX_FILE),
             claim: if let Some(Value::Int(n)) = m.subject_ref.get("claim") { Some(*n) } else { None },
-            current: last.as_deref() == Some(manifest.as_str()),
+            current: last.contains(&manifest),
             exported: exports(&r).find(|(d, _)| *d == manifest).map(|(_, j)| j.to_string()),
             manifest,
         });
@@ -435,17 +550,31 @@ fn commit(c: &Ctx, f: &Flags) -> R<Out> {
     m.extend(made_rows(&made));
     m.extend(o.live.standing_seat().map(|x| ("judge", s(&x.judge))));
     if let Some(tx) = committed(c, &mut o, &e.digest)? {
-        m.extend([("action", s("commit")), ("already", Out::B(true)), ("sent", Out::B(false)), ("txHash", s(tx)), ("outbox", outbox_rows(c, &o, &e.digest)?)]);
+        m.extend([("action", s("commit")), ("already", Out::B(true)), ("sent", Out::B(false)), ("txHash", s(tx))]);
+        if c.flags.sends() {
+            handed_on(c, &o, e, 0, &mut m);
+        }
+        m.push(("outbox", outbox_rows(c, &o, &e.digest)?));
         return Ok(ok(m));
     }
     let run = Sending::on(c, o.contract.chain)?;
-    if c.flags.sends() {
+    if c.flags.sends() || crate::company::exporting(c) {
         keep(c, &o, e, made.mark.as_deref())?;
     }
+    c.papers.borrow_mut().push(Original { kind: proposal::EVIDENCE.into(), name: proposal::EVIDENCE_NAME.into(), bytes: e.bytes.clone() });
     let (rows, _) = run.single(&o.contract.deal, &Act::Commit { manifest: e.digest }, &o.tag(), "E_EVIDENCE_NONE", Then::Done)?;
     m.extend(rows);
-    m.push(("outbox", outbox_rows(c, &o, &e.digest)?));
+    if c.flags.sends() {
+        handed_on(c, &o, e, 0, &mut m);
+    }
+    let sent = !c.sent.borrow().is_empty();
+    m.push(("outbox", outbox_rows(c, &o, &e.digest).or_else(|f| if sent { Ok(unsent_row(&f)) } else { Err(f) })?));
     Ok(ok(m))
+}
+
+pub fn dossier_stands(c: &Ctx, o: &mut Opening) -> R<bool> {
+    let mark = assemble::mark_of(&o.live.clone(), o.events()?);
+    last_dossier(c, o, &mark)?.map_or(Ok(false), |e| committed(c, o, &e.digest).map(|x| x.is_some()))
 }
 
 pub fn after_activation(run: &Sending<'_>, o: &mut Opening) -> R<Option<Out>> {
@@ -454,12 +583,15 @@ pub fn after_activation(run: &Sending<'_>, o: &mut Opening) -> R<Option<Out>> {
     if !owed {
         return Ok(None);
     }
+    if crate::company::stands_for(run, &o.contract.deal)?.is_some() {
+        return Ok(Some(Out::A(vec![Out::O(vec![("detail", s("公司席的案卷先用 seal 导出密文包交给判官,清单哈希再以 commit --export-proposal 上链")), ("state", s(outbox::NOT_SENT)), ("why", s(crate::company::E_PROPOSES))])])));
+    }
     let mark = assemble::mark_of(&o.live.clone(), o.events()?);
     let made: Made = match last_dossier(c, o, &mark)? {
         Some(e) => e.into(),
         None => {
             let x = dossier(c, o)?;
-            let evidence = evidence::compile(Ask { subject: subject(o, None), party: &c.who()?, dossier: x.files, kit: None, loose: &[], note: None }).map_err(|w| said("K6", w))?;
+            let evidence = evidence::compile(Ask { subject: subject(o, None), party: &c.party_on(o.contract.chain)?, dossier: x.files, kit: None, loose: &[], note: None }).map_err(|w| said("K6", w))?;
             Made { evidence, mark: Some(x.mark), unfit: x.unfit, missing: x.missing }
         }
     };
@@ -468,6 +600,7 @@ pub fn after_activation(run: &Sending<'_>, o: &mut Opening) -> R<Option<Out>> {
         keep(c, o, e, made.mark.as_deref())?;
         run.whole(&o.contract.deal, &Act::Commit { manifest: e.digest }, &o.tag(), Then::Done)?;
     }
+    handed_on(c, o, e, 0, &mut Vec::new());
     outbox_rows(c, o, &e.digest).map(Some)
 }
 
@@ -497,7 +630,7 @@ fn seal_verb(c: &Ctx, f: &Flags) -> R<Out> {
     let on_chain = committed(c, &mut o, &e.digest)?;
     let mut m = o.triple();
     m.extend(made_rows(&made).into_iter().filter(|(k, _)| *k != "files"));
-    m.extend([("committed", Out::B(on_chain.is_some())), ("dir", s(got.dir)), ("files", strs(got.files)), ("judge", Out::O(vec![("address", s(&seated.judge)), ("key", s(key.recipient()))])), ("outbox", outbox_row(&o, &e.digest, None, Some(&seated.judge)))]);
+    m.extend([("committed", Out::B(on_chain.is_some())), ("dir", s(got.dir)), ("files", strs(got.files)), ("judge", Out::O(vec![("address", s(&seated.judge)), ("key", s(key.recipient()))])), ("outbox", outbox_row(&o, &e.digest, None, Some(&seated.judge), None))]);
     m.extend(before.filter(|j| *j != seated.judge).map(|j| ("was", s(j))));
     m.extend(on_chain.map(|tx| ("txHash", s(tx))));
     Ok(ok(m))

@@ -111,7 +111,7 @@ contract MiknahBench is MiknahStore {
     /// venue/1 s2.11: the clocks of one seat, by anyone; nothing due, nothing changed. The ruling window's lapse
     /// moves no party's money (s6).
     function advance(bytes32 id, uint64 seat) external nonReentrant {
-        if (_phase == 0 || id != caseId) return;
+        if (_phase == 0 || id != caseId || !_isInstance(id)) return;
         if (seat < _seats.length) {
             uint8 k = _due(seat);
             if (k == 1) {

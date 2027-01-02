@@ -19,3 +19,4 @@ miknah-send = { path = "../miknah-send" }
 miknah-addrbook = { path = "../miknah-addrbook" }
 miknah-ethbridge = { path = "../miknah-ethbridge" }
 miknah-qr = { path = "../miknah-qr" }
+miknah-contracts = { path = "../miknah-contracts" }

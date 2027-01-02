@@ -1,7 +1,7 @@
 use miknah_literals::constants::SIDE_SERVING;
 use miknah_terms::derive::Party;
 
-use crate::chain::{Claim, Live, Seat};
+use crate::chain::{Claim, Live, Seat, Type};
 use crate::gate::Name;
 use crate::ladder::due_at;
 use crate::order::Deal;
@@ -206,7 +206,7 @@ fn turn(who: Who, acts: &[Name], until: Option<u64>) -> Turn {
     Turn { who, acts: acts.to_vec(), until }
 }
 
-fn whose(l: &Live, c: &Claim, me: Party) -> Who {
+pub fn whose(l: &Live, c: &Claim, me: Party) -> Who {
     let side = |s: u64| if s == me.number() { Who::Me } else { Who::Other };
     match c.step {
         1 => side(1 - claimant(l, c)),
@@ -233,8 +233,35 @@ pub fn window_of(l: &Live, c: &Claim) -> Option<u64> {
     }
 }
 
+pub fn filing_ends(l: &Live, t: &Type) -> u64 {
+    l.status.t_stop.saturating_add(t.claim_window)
+}
+
+pub fn may_file_type(l: &Live, me: Party, t: &Type) -> bool {
+    t.claimant == me.number() && !t.filed && !(l.stopped() && l.now.timestamp > filing_ends(l, t))
+}
+
 fn may_file(l: &Live, me: Party) -> bool {
-    l.types.iter().any(|t| t.claimant == me.number() && !t.filed && !(l.stopped() && l.now.timestamp > l.status.t_stop.saturating_add(t.claim_window)))
+    l.types.iter().any(|t| may_file_type(l, me, t))
+}
+
+pub fn last_after_window(d: &Deal, l: &Live) -> Option<u64> {
+    let s = &l.status;
+    if s.phase != 2 || !l.stopped() || d.offer().in_advance || s.settled > s.last_period {
+        return None;
+    }
+    let of_unpaid = l.types.iter().filter(|t| may_file_type(l, Party::Serving, t) && t.ladder.iter().any(|g| g.unpaid_bps != 0));
+    let ends = of_unpaid.map(|t| filing_ends(l, t)).max()?;
+    (due_at(d, l, s.last_period) > u128::from(ends)).then_some(ends)
+}
+
+pub fn owes_at_release(d: &Deal, l: &Live) -> bool {
+    let s = &l.status;
+    releasable(l) && !s.no_judge && s.settled <= s.last_period && !crate::ladder::dues_of(d, l, s.settled, s.last_period).is_zero()
+}
+
+pub fn draw_may_fail(l: &Live) -> bool {
+    l.status.phase == 2 && l.status.pending_draw && !crate::order::is_zero(&l.panel.router)
 }
 
 pub fn state(d: &Deal, l: &Live, me: Party) -> (Word, Turn) {
@@ -400,6 +427,28 @@ mod tests {
         assert_eq!(state(&d, &l, Party::Paying).1.acts, [Name::FileClaim]);
         l.claims.push(crate::chain::Claim { seat: 0, ..claim(0, 1, 3, 5) });
         assert_eq!(state(&d, &l, Party::Paying), (Word::NoJudge, Turn { who: Who::Anyone, acts: vec![Name::AdvanceClaim], until: None }));
+    }
+
+    #[test]
+    fn a_last_month_due_after_the_window_to_claim_is_told_to_the_provider_in_time() {
+        let d = deal(|_| {});
+        let mut l = live(&d, 12_010);
+        l.status = crate::chain::Status { last_set: true, last_period: 2, t_stop: 12_000, settled: 2, ..l.status };
+        assert_eq!(last_after_window(&d, &l), Some(12_300), "victim: a provider who waits for the due time and finds the window closed");
+        l.now.timestamp = 12_301;
+        assert_eq!(last_after_window(&d, &l), None, "past the window there is nothing left to file");
+        l.now.timestamp = 12_010;
+        l.status.settled = 3;
+        assert_eq!(last_after_window(&d, &l), None);
+        l.status.settled = 2;
+        let wide = deal(|o| o.claim_types[0].claim_window = 1_050);
+        let mut w = live(&wide, 12_010);
+        w.status = l.status.clone();
+        assert_eq!(last_after_window(&wide, &w), None);
+        l.now.timestamp = 12_301;
+        assert!(owes_at_release(&d, &l), "victim: a payer whose deposit pays the open months the day the judge leaves");
+        l.status.settled = 3;
+        assert!(!owes_at_release(&d, &l));
     }
 
     #[test]

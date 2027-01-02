@@ -270,7 +270,7 @@ impl Checked {
 
     pub fn rows(&self) -> Rows {
         let c = &self.asked.chain;
-        let mut m = vec![("chainId", Out::N(c.chain_id)), ("logIndexes", strs(&c.log_indexes)), ("passed", Out::B(self.passed())), ("blockMs", self.block_ms.map_or(Out::Null, Out::N))];
+        let mut m = vec![("chainId", Out::N(c.chain_id)), ("logIndexes", said_all(&c.log_indexes)), ("passed", Out::B(self.passed())), ("blockMs", self.block_ms.map_or(Out::Null, Out::N))];
         if let Some(w) = &self.wallet {
             m.push(("wallet", w.out()));
             return m;
@@ -449,6 +449,10 @@ pub fn unhomed(u: cs::Unhomed) -> Fault {
     }
 }
 
+pub fn said_all(urls: &[String]) -> Out {
+    strs(urls.iter().map(|u| miknah_chain::deploy::said(u)))
+}
+
 pub fn list_row(home: &Settings, chain: u64, removable: Option<Result<(), Kept>>) -> Out {
     let Some(r) = cs::record(home, chain) else { return Out::Null };
     let c = &r.chain;
@@ -461,10 +465,10 @@ pub fn list_row(home: &Settings, chain: u64, removable: Option<Result<(), Kept>>
         ("fromBlock", Out::O(vec![("panel", from(r.preset.and_then(|n| n.panel_first_block.get().copied()))), ("standard", from(r.preset.and_then(|n| n.standard_first_block.get().copied())))])),
         ("home", Out::B(cs::home_record(home).is_some_and(|h| h.chain_id == chain))),
         ("kind", s(r.kind().word())),
-        ("logIndexes", strs(&c.log_indexes)),
+        ("logIndexes", said_all(&c.log_indexes)),
         ("name", maybe(c.name.clone().or_else(|| r.preset.map(|n| n.name.to_string())))),
-        ("nodes", strs(&c.nodes)),
-        ("rest", strs(&c.rest)),
+        ("nodes", said_all(&c.nodes)),
+        ("rest", said_all(&c.rest)),
     ];
     match removable {
         Some(Ok(())) => m.push(("removable", Out::B(true))),

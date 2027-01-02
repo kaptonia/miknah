@@ -2,8 +2,9 @@ use crate::house::act::{Act, Said};
 use crate::house::action::Action as Step;
 use crate::shell::Shell;
 
-const FLAGS: [&str; 22] =
-    ["again", "amount", "amount-text", "candidate", "chain", "chain-kind", "coins", "decimals", "deploy", "from-block", "fund", "kind", "label", "nodes", "on", "own", "payout", "preset", "send", "token", "wait", "zikaron-dir"];
+const FLAGS: [&str; 42] = [
+    "again", "amount", "amount-text", "anyway", "candidate", "chain", "chain-kind", "coins", "company", "contract", "deadline-mins", "decimals", "deploy", "flow", "former", "from-block", "from-chain", "from-token", "fund", "gasless", "kind", "label", "min-out", "nodes", "on", "own", "payout", "preset", "scan", "send", "slippage-bps", "to", "to-again", "to-chain", "to-token", "token", "tx", "via", "wait", "who", "zikaron-dir", "reminder",
+];
 
 fn given(a: &Act) -> Result<Vec<(&'static str, String)>, String> {
     a.args.iter().map(|(k, v)| FLAGS.iter().find(|f| **f == k).map(|f| (*f, v.clone())).ok_or_else(|| format!("{} 不收 {k}", a.step.name()))).collect()
@@ -23,6 +24,8 @@ fn notify_others(sh: &mut Shell, a: &Act) -> Said {
     };
     crate::house::write_global(|g| g.others_off = !on).map_err(|f| f.human().to_string())?;
     sh.desk.held.others = Some(on);
+    sh.home_held().others.clear();
+    sh.home_held().slow_at = None;
     sh.desk.tr.push(a.step, miknah_literals::trace::Feature::G1, on.to_string());
     Ok(on.to_string())
 }
@@ -52,6 +55,7 @@ pub(super) fn run(sh: &mut Shell, a: &Act) -> Option<Said> {
         }
         Step::FundBind => return Some(given(a).map(|args| if sh.fund_calls(args) { "逐笔" } else { "忙" }.to_string())),
         Step::SetNotifyOthers => return Some(notify_others(sh, a)),
+        s if crate::house::purse::verb_of(s).is_some() => return Some(given(a).and_then(|args| sh.purse_step(s, args))),
         s if crate::house::ours::verb_of(s).is_some() => return Some(given(a).and_then(|args| sh.own_step(s, args))),
         _ => return None,
     })

@@ -26,6 +26,7 @@ pub mod secret {
     pub use miknah_ui::secret::*;
 }
 pub mod nav;
+pub mod notifier;
 
 pub mod own;
 pub mod probe;

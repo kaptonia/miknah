@@ -114,7 +114,7 @@ impl Row {
     }
 }
 
-const WORDS: [(&str, Key, Key); 21] = [
+const WORDS: [(&str, Key, Key); 40] = [
     ("approve", Key::WlKindApprove, Key::DoingApprove),
     ("consent", Key::ActConsent, Key::DoingConsent),
     ("acceptFunding", Key::ActAcceptFunding, Key::DoingAcceptFunding),
@@ -136,6 +136,25 @@ const WORDS: [(&str, Key, Key); 21] = [
     ("advanceClaim", Key::BoActAdvance, Key::DoingAdvance),
     ("commit", Key::OrdersEvidenceKey, Key::DoingCommit),
     ("sweep", Key::FlowClaim, Key::DoingWithdraw),
+    ("declare", Key::ActDeclare, Key::DoingDeclare),
+    ("accede", Key::ActAccede, Key::DoingAccede),
+    ("handGas", Key::ActHandGas, Key::DoingHandGas),
+    ("handCoin", Key::ActHandCoin, Key::DoingHandCoin),
+    ("handRest", Key::ActHandCoin, Key::DoingHandCoin),
+    ("formerGas", Key::ActHandGas, Key::DoingHandGas),
+    ("walletSend", Key::WlSend, Key::DoingWalletSend),
+    ("walletWrap", Key::WlKindWrap, Key::DoingWalletSend),
+    ("walletUnwrap", Key::WlKindUnwrap, Key::DoingWalletSend),
+    ("walletSwap", Key::WlSwap, Key::DoingWalletSend),
+    ("walletApprove", Key::WlKindApprove, Key::DoingWalletSend),
+    ("walletReset", Key::XLegReset, Key::DoingWalletSend),
+    ("walletRevoke", Key::WlRevoke, Key::DoingWalletSend),
+    ("walletDeposit", Key::WlKindDeposit, Key::DoingWalletSend),
+    ("walletBurn", Key::XLegBurn, Key::DoingWalletSend),
+    ("walletClaim", Key::FlowClaim, Key::DoingWalletSend),
+    ("walletProve", Key::WlKindProve, Key::DoingWalletSend),
+    ("walletFinalize", Key::WlKindFinalize, Key::DoingWalletSend),
+    ("walletWithdraw", Key::WlKindWithdraw, Key::DoingWalletSend),
 ];
 
 pub fn act_key(what: &str) -> Key {
@@ -207,9 +226,13 @@ pub fn kept(c: &Ctx, me: &str) -> Result<Vec<Row>, Said> {
 }
 
 pub fn act_name(r: &Row) -> String {
-    match r.period.filter(|_| r.what == miknah_standard::gate::Name::Pay.word()) {
+    act_named(&r.what, r.period)
+}
+
+pub fn act_named(what: &str, period: Option<u64>) -> String {
+    match period.filter(|_| what == miknah_standard::gate::Name::Pay.word()) {
         Some(n) => crate::fill!(Key::ActPayPeriod; (n + 1).to_string()),
-        None => i18n::t(act_key(&r.what)),
+        None => i18n::t(act_key(what)),
     }
 }
 
@@ -280,6 +303,9 @@ mod tests {
     fn every_act_the_law_names_has_its_own_word_in_the_window() {
         for n in miknah_standard::gate::Name::ALL {
             assert_ne!(act_key(n.word()), Key::SendTx, "victim: one who reads of an unnamed transaction and cannot tell a payment from a claim: {}", n.word());
+        }
+        for what in ["formerGas", "walletSend", "walletSwap", "walletBurn", "walletClaim", "walletProve", "walletFinalize"] {
+            assert_ne!(act_key(what), Key::SendTx, "victim: one whose claim waits and who reads of an unnamed transaction: {what}");
         }
         assert_eq!((act_key("something-new"), doing_key("something-new")), (Key::SendTx, Key::DoingSendAny));
     }

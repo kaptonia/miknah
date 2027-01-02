@@ -227,7 +227,7 @@ fn bps(text: &str) -> Option<u64> {
 
 impl TypeForm {
     pub fn new(claimant: u64, not_upheld: &str) -> TypeForm {
-        TypeForm { title: String::new(), claimant, days: "30".into(), dflt: 0, ladder: vec![RungForm { note: not_upheld.into(), bearer: 0, ..RungForm::new() }, RungForm::new()] }
+        TypeForm { title: String::new(), claimant, days: "35".into(), dflt: 0, ladder: vec![RungForm { note: not_upheld.into(), bearer: 0, ..RungForm::new() }, RungForm::new()] }
     }
 
     pub fn of(t: &ClaimType, decimals: Option<u8>) -> TypeForm {

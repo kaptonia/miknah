@@ -138,8 +138,9 @@ impl Win {
             f.keep(ui);
             for (i, url) in nodes.iter().enumerate() {
                 f.key(("chain-node", chain, url));
-                let (row, gone) = f.line(ui, None, url, "", false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
-                let _ = miknah_ui::layer::tip(row, url);
+                let said = self.own_address_said(url);
+                let (row, gone) = f.line(ui, None, &said, "", false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
+                let _ = miknah_ui::layer::tip(row, &said);
                 if gone {
                     node_gone = Some(i);
                 }
@@ -165,8 +166,9 @@ impl Win {
                     (false, true) => t(Key::NetLogIndexNoNode),
                     (false, false) => t(Key::NetLogIndexIdle),
                 };
-                let (row, gone) = f.line(ui, None, url, sub, false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
-                let _ = miknah_ui::layer::tip(row, url);
+                let said = self.own_address_said(url);
+                let (row, gone) = f.line(ui, None, &said, sub, false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
+                let _ = miknah_ui::layer::tip(row, &said);
                 if gone {
                     index_gone = Some(url.clone());
                 }
@@ -211,8 +213,9 @@ impl Win {
                     for (base, sub, service) in rows {
                         f.key(("chain-rest", chain, base));
                         f.tag_next(service);
-                        let (row, gone) = f.line(ui, None, base, sub, false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
-                        let _ = miknah_ui::layer::tip(row, base);
+                        let said = self.own_address_said(base);
+                        let (row, gone) = f.line(ui, None, &said, sub, false, false, c(C::Ink), |ui| miknah_ui::button::icon_key(ui, Glyph::No, 26.0, true, t(Key::KitRemove)).clicked());
+                        let _ = miknah_ui::layer::tip(row, &said);
                         if gone {
                             rest_gone = Some(base.clone());
                         }
@@ -468,7 +471,8 @@ impl Win {
                         .into_iter()
                         .map(|(r, k)| (mark(r), t(k).to_string(), tail(r)))
                         .collect();
-                    states::checks(ui, &rows, false);
+                    let (ctx, chain) = (ui.ctx().clone(), me.typed.chain_cells.get(cs::CELL_CHAIN).cloned());
+                    mark::item(&ctx, ("wallet-chain", chain), || states::checks(ui, &rows, false));
                 }
             },
             |ui, _me| {
@@ -682,7 +686,8 @@ impl Win {
                     };
                     let failed = matches!(m, Some(Mark::Bad));
                     let look = fields::Look { mono: true, bad: bad(i) || failed, read_only: locked, ..Default::default() };
-                    let r = fields::marked(ui, label, label_w, cell, "0x\u{2026}", look, m);
+                    let ctx = ui.ctx().clone();
+                    let r = mark::item(&ctx, ("chain-contract", &*chain_cell, k), || fields::marked(ui, label, label_w, cell, "0x\u{2026}", look, m));
                     changed |= r.changed();
                     if bad(i) || failed {
                         wrong.push((i, r));

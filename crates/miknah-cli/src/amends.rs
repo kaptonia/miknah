@@ -3,11 +3,14 @@ use miknah_amend::doc::Amendment;
 use miknah_amend::envelope::{envelope, Envelope};
 use miknah_file::read::{Document, Kind as Sort};
 use miknah_literals::json::Out;
+use miknah_literals::literals as lit;
 use miknah_literals::misuse::lang;
 use miknah_scan::scan;
 use miknah_standard::chain::Asked;
+use miknah_standard::company::Item;
 use miknah_standard::consent::{key_of, signed_by, slot_that_stands};
 use miknah_standard::order::{bytes_of, hex_of};
+use miknah_standard::proposal::{self, Original};
 use miknah_store::record::{Kind, Record};
 use miknah_store::seam::Box_;
 use miknah_term::amend::{self, After, Stage};
@@ -212,6 +215,10 @@ fn waiting(c: &Ctx, o: &Opening) -> R<Option<(Link, Record)>> {
     Ok(Some((Link { seq: a.seq, hash: hex_of(&a.hash), stage, by: Some(book::written_by(&r, c.party)), made: r.created, consents, after, landed: None, overtaken: false, envelope: Some(e) }, r)))
 }
 
+pub fn next(c: &Ctx, o: &Opening) -> R<Option<Link>> {
+    Ok(waiting(c, o)?.map(|(l, _)| l))
+}
+
 pub fn links(c: &Ctx, o: &mut Opening) -> R<Vec<Link>> {
     let mut out: Vec<Link> = registered(c, o)?.into_iter().map(|(l, _)| l).collect();
     for l in out.iter_mut().filter_map(|l| l.landed.as_mut()) {
@@ -319,6 +326,19 @@ fn sign(c: &Ctx, f: &Flags) -> R<Out> {
     let mut m = o.triple();
     m.extend([("digest", s(hex_of(&digest))), ("seq", Out::N(e.amendment.seq))]);
     m.extend(nets(&o, &e.amendment));
+    if crate::company::exporting(c) {
+        let run = Sending::on(c, o.contract.chain)?;
+        let (bytes, _) = compose::envelope_bytes(&e.document, e.serving_sig.as_deref(), e.paying_sig.as_deref())?;
+        let original = Original { kind: lit::DOC_ENVELOPE.into(), name: proposal::AMENDMENT_NAME.into(), bytes };
+        let items = if o.live.status.last_set { vec![Item::until("termEnd", o.live.status.t_stop)] } else { Vec::new() };
+        let n = e.amendment.seq;
+        let note = crate::company::note(format!("登记同意第 {n} 份修正案。补交的数从公司钱包的额度里划,登记由本席钥代发。"), format!("Register consent to amendment {n}. Any top-up is drawn from the company wallet's allowance; registration is sent by the seat's own key."));
+        m.extend(crate::company::consent_in(&run, &o, "amend-sign", digest, original, items, note, (Kind::Amendment, r.id.clone()))?);
+        return Ok(ok(m));
+    }
+    if c.flags.sends() && crate::company::stands_for(&Sending::on(c, o.contract.chain)?, &o.contract.deal)?.is_some() {
+        return Err(crate::company::proposes(None));
+    }
     if !c.flags.sends() {
         m.extend([("consents", consent_words(&o, &e)?.0), ("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
         if f.one("--by").is_some() {
@@ -332,7 +352,7 @@ fn sign(c: &Ctx, f: &Flags) -> R<Out> {
         o.at = run.at()?;
         m.push(("txs", run.txs()));
     } else {
-        let sig = c.agrees(&digest)?;
+        let sig = c.agrees(o.contract.chain, &digest)?;
         m.push(("sig", s(&sig)));
         match c.party {
             Party::Serving => e.serving_sig = Some(sig),
@@ -369,7 +389,7 @@ fn import(c: &Ctx, f: &Flags) -> R<Out> {
     for (p, sig) in [(Party::Serving, &merged.serving_sig), (Party::Paying, &merged.paying_sig)] {
         if let Some(x) = sig {
             if !signed_by(&digest, &bytes_of("签名", x)?, o.live.current(p)) {
-                return Err(Fault::named("E_TEXT_KEY_RETIRED", format!("{}的签名不是它现行钥签的", if p == Party::Serving { "服务方" } else { "付款方" })));
+                crate::settles::signed_by_now(&Asked { net: &o.net, at: o.at }, &digest, x, o.live.current(p))?;
             }
         }
     }

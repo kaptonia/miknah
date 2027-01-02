@@ -94,6 +94,7 @@ funs! {
     CONSENTED = MIKNAH_CONSENTED, MIKNAH_CONSENTED_RETURNS;
     FUNDS = MIKNAH_FUNDS, MIKNAH_FUNDS_RETURNS;
     TAKEN = MIKNAH_TAKEN, MIKNAH_TAKEN_RETURNS;
+    IS_OPENED = MIKNAH_OPENED, MIKNAH_OPENED_RETURNS;
     QUOTE_TYPE = MIKNAH_QUOTE_TYPE, MIKNAH_QUOTE_TYPE_RETURNS;
     EXTRA_TYPE = MIKNAH_EXTRA_TYPE, MIKNAH_EXTRA_TYPE_RETURNS;
     PARTY_ROLES = MIKNAH_PARTY_ROLES, MIKNAH_PARTY_ROLES_RETURNS;
@@ -121,6 +122,10 @@ funs! {
     FEED_DECIMALS = I_PRICE_FEED_DECIMALS, I_PRICE_FEED_DECIMALS_RETURNS;
     FEED_LATEST_ROUND = I_PRICE_FEED_LATEST_ROUND_DATA, I_PRICE_FEED_LATEST_ROUND_DATA_RETURNS;
 }
+
+pub const LOGIC_ACTS: [Fun; 1] = [CONSENT];
+pub const INSTANCE_ACTS: [Fun; 9] = [CREDIT, FILE_CLAIM, RESPOND_PAY, CONTEST, FOLLOW_UP, SETTLE, TERMINATE, RELEASE, COMMIT];
+pub const BOOK_ACTS: [Fun; 2] = [SUCCESSION_DECLARE, SUCCESSION_ACCEDE];
 
 pub const ERC20_ALLOWANCE: Fun = Fun { name: "allowance", sig: "allowance(address,address)", returns: "(uint256)" };
 pub const ERC20_APPROVE: Fun = Fun { name: "approve", sig: "approve(address,uint256)", returns: "(bool)" };
@@ -213,7 +218,7 @@ mod tests {
     #[test]
     fn every_function_event_and_error_the_sources_declare_is_in_the_table_once() {
         let count = |kind: &str| -> Vec<usize> { OWN.iter().map(|c| generated(kind, c).len()).collect() };
-        assert_eq!(count("function"), [32, 0, 13, 5, 12, 15], "the logic's thirty and its two constants, the verifier, the panel book, the two modules");
+        assert_eq!(count("function"), [33, 0, 13, 5, 12, 15], "the logic's thirty-one and its two constants, the verifier, the panel book, the two modules");
         assert_eq!(count("event"), [0, 23, 0, 1, 0, 0]);
         assert_eq!(count("error"), [0, 41, 10, 8, 0, 0]);
         for c in OWN {

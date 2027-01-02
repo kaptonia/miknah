@@ -27,11 +27,18 @@ fn token_of(c: &Ctx, f: &Flags, chain: u64) -> R<String> {
 
 type Unscanned = Vec<(u64, String)>;
 
-fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<(Out, U256, Unscanned)> {
+struct Used {
+    rows: Out,
+    promised: U256,
+    reserve: U256,
+    unscanned: Unscanned,
+}
+
+fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<Used> {
     let chain = asked.net.chain();
     let got = crate::contracts::owned_on(c, asked.net)?;
     let mut unscanned = got.unscanned;
-    let mut contracts = Vec::new();
+    let (mut contracts, mut reserve) = (Vec::new(), U256::ZERO);
     for x in got.rows {
         let o = match book::open_at(c, asked.net.clone(), asked.at, &x.instance) {
             Ok(o) => o,
@@ -44,8 +51,9 @@ fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<(Out, U256, 
         let (d, l) = (&o.contract.deal, &o.live);
         let mine = d.offer().token.eq_ignore_ascii_case(token) && miknah_standard::consent::fund_now(d, l, c.party).eq_ignore_ascii_case(fund);
         if mine && matches!(l.status.phase, 1 | 2) {
+            reserve = miknah_standard::ladder::plus(&reserve, &miknah_standard::ladder::respond_reserve(d, l, c.party.number()));
             let mut m = vec![("contractId", s(hex_of(&d.id))), ("instance", s(&d.instance)), ("number", s(book::number_of(chain, &d.instance)))];
-            m.extend(x.kept.as_ref().map(crate::contracts::title_of).filter(|t| !t.is_empty()).map(|t| ("title", s(t))));
+            m.extend(Some(crate::contracts::title_of(&o.contract)).filter(|t| !t.is_empty()).map(|t| ("title", s(t))));
             contracts.push(Out::O(m));
         }
     }
@@ -56,7 +64,7 @@ fn in_use(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str) -> R<(Out, U256, 
         m.extend((!p.title.is_empty()).then(|| ("title", s(p.title))));
         Out::O(m)
     });
-    Ok((Out::O(vec![("contracts", Out::A(contracts)), ("offers", Out::A(offers.collect()))]), sum, unscanned))
+    Ok(Used { rows: Out::O(vec![("contracts", Out::A(contracts)), ("offers", Out::A(offers.collect()))]), promised: sum, reserve, unscanned })
 }
 
 pub struct Promised {
@@ -79,13 +87,16 @@ pub fn promised(c: &Ctx, asked: &Asked<'_>, token: &str, fund: &str, but: Option
                 None => continue,
             },
         };
-        let here = t.chain_id == asked.net.chain() && t.token.eq_ignore_ascii_case(token) && from.eq_ignore_ascii_case(fund);
+        let under = if c.party == Party::Serving { &t.serving_key } else { &from };
+        let here = t.chain_id == asked.net.chain() && t.token.eq_ignore_ascii_case(token);
+        let from = if here && from.eq_ignore_ascii_case(under) { asked.current(&from)? } else { from.clone() };
+        let here = here && from.eq_ignore_ascii_case(fund) && (crate::offers::could_open(c, asked, &r, &p.payload)?);
         if here && !miknah_standard::offered::expired(now, t.expiry) && !asked.taken(&offer(t)?.struct_hash())? {
             let stake = match pick {
                 None => crate::offers::staked(asked, t)?,
                 Some(n) => crate::offers::stake(asked, t, n, Party::Paying)?,
             };
-            out.push(Promised { title: crate::send::field(&r, "title").unwrap_or_default().to_string(), id: r.id, expiry: t.expiry, stake });
+            out.push(Promised { title: book::title(&p.payload.document), id: r.id, expiry: t.expiry, stake });
         }
     }
     Ok(out)
@@ -115,15 +126,13 @@ pub fn glance(c: &Ctx, chain: u64) -> R<Glance> {
 }
 
 fn glanced(c: &Ctx, chain: u64) -> R<Glance> {
-    let (who, fund) = (c.who()?, c.fund()?);
+    let (who, fund) = (c.party_on(chain)?, c.fund(chain)?);
     let net = c.net(chain)?;
     let asked = Asked { net: &net, at: miknah_chain::view::height(&net)?.0 };
     let bound = fund.eq_ignore_ascii_case(&who) || asked.bound(&who, &fund)?;
     let held = |token: &str| -> R<Held> {
-        if miknah_chain::view::code(&net, token, asked.at)?.0.is_empty() {
-            return Err(Fault::down("A1", miknah_vault::tokens::R_NO_CODE, token));
-        }
-        let (balance, allowance) = (asked.balance(token, &fund)?, asked.allowance(token, &fund)?);
+        let Some(balance) = asked.held_one(token, &fund)? else { return Err(Fault::down("A1", miknah_vault::tokens::R_NO_CODE, token)) };
+        let allowance = asked.allowance(token, &fund)?;
         let free = if balance.cmp_u(&allowance) == core::cmp::Ordering::Less { balance } else { allowance };
         Ok(Held { balance: balance.to_dec(), allowance: allowance.to_dec(), free: free.to_dec() })
     };
@@ -137,7 +146,7 @@ fn glanced(c: &Ctx, chain: u64) -> R<Glance> {
 fn show(c: &Ctx, f: &Flags) -> R<Out> {
     let chain = c.chain()?;
     let token = token_of(c, f, chain)?;
-    let (who, fund) = (c.who()?, c.fund()?);
+    let (who, fund) = (c.party_on(chain)?, c.fund(chain)?);
     let net = c.net(chain)?;
     let (at, reading) = miknah_chain::view::height(&net)?;
     let asked = Asked { net: &net, at };
@@ -145,21 +154,26 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
     let bound = own || asked.bound(&who, &fund)?;
     let (balance, allowance) = (asked.balance(&token, &fund)?, asked.allowance(&token, &fund)?);
     let least = if balance.cmp_u(&allowance) == core::cmp::Ordering::Less { balance } else { allowance };
-    let (used, sum, unscanned) = in_use(c, &asked, &token, &fund)?;
+    let used = in_use(c, &asked, &token, &fund)?;
+    let keys = bound_keys(c, &asked, &fund);
     let mut m = vec![
         ("agreement", s(if reading.single() { "single" } else { "agreed" })),
         ("allowance", s(allowance.to_dec())),
-        ("available", s(miknah_standard::ladder::less(&least, &sum).to_dec())),
+        ("available", s(miknah_standard::ladder::less(&least, &used.promised).to_dec())),
         ("balance", s(balance.to_dec())),
         ("bound", Out::B(bound)),
+        ("boundKeys", keys.map_or(Out::Null, |k| bound_row(&k))),
         ("chainId", Out::N(chain)),
         ("exposed", crate::offers::exposed(c, &net, at)?),
         ("fund", s(fund)),
-        ("inUse", used),
+        ("inUse", used.rows),
         ("own", Out::B(own)),
+        ("reserve", if used.unscanned.is_empty() { s(used.reserve.to_dec()) } else { Out::Null }),
         ("token", s(token)),
     ];
-    m.extend(not_scanned(&unscanned));
+    m.extend(not_scanned(&used.unscanned));
+    let proposals = crate::company::elsewhere(c, &net)?;
+    m.extend((!proposals.is_empty()).then(|| ("proposals", Out::A(proposals.iter().map(crate::company::kept_row).collect()))));
     Ok(ok(m))
 }
 
@@ -168,11 +182,11 @@ fn not_scanned(rows: &[(u64, String)]) -> crate::fault::Rows {
 }
 
 fn bind(c: &Ctx) -> R<Out> {
-    let (who, fund) = (c.who()?, c.fund()?);
+    let chain = c.chain()?;
+    let (who, fund) = (c.party_on(chain)?, c.fund(chain)?);
     if fund.eq_ignore_ascii_case(&who) {
         return Err(Fault::down("A1", "E_FUND_OWN", "金库就是本席的钥,无须绑定"));
     }
-    let chain = c.chain()?;
     let net = c.net(chain)?;
     let at = miknah_chain::view::height(&net)?.0;
     let bound = Asked { net: &net, at }.bound(&who, &fund)?;
@@ -183,6 +197,72 @@ fn binding(chain: u64, who: &str, fund: &str, bound: bool) -> R<crate::fault::Ro
     let deed = fund::binding(who)?;
     let to = hex_of(&deed.to);
     Ok(vec![("bound", Out::B(bound)), ("call", called(&to, &deed.data)), ("chainId", Out::N(chain)), ("fund", s(fund)), ("qr", s(format!("ethereum:{to}@{chain}/acceptFunding?address={who}")))])
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Known {
+    Ours(String),
+    Book(String),
+    Nobody,
+}
+
+impl Known {
+    pub const fn word(&self) -> &'static str {
+        match self {
+            Known::Ours(_) => "own",
+            Known::Book(_) => "book",
+            Known::Nobody => "unknown",
+        }
+    }
+}
+
+pub const E_BOUND_UNKNOWN: &str = "E_FUND_BOUND_UNKNOWN";
+pub const E_BOUND_UNREAD: &str = "E_FUND_BOUND_UNREAD";
+
+pub fn known(c: &Ctx, key: &str) -> Known {
+    if let Ok((row, _)) = miknah_vault::records::seat_of(key) {
+        return Known::Ours(row.label);
+    }
+    let book = crate::labels::entries(c).unwrap_or_default();
+    book.into_iter().find(|e| e.address.eq_ignore_ascii_case(key)).map_or(Known::Nobody, |e| Known::Book(e.label))
+}
+
+pub fn bound_keys(c: &Ctx, asked: &Asked<'_>, fund: &str) -> R<Vec<(String, Known)>> {
+    let (rows, _) = miknah_chain::logs::bound_to(asked.net, fund, miknah_chain::seam::Upto::Block(asked.at))?;
+    let mut out: Vec<(String, Known)> = Vec::new();
+    for r in &rows {
+        let topic = r.get("topics").and_then(miknah_literals::json::In::as_arr).and_then(|t| t.get(1)).and_then(miknah_literals::json::In::as_str).unwrap_or_default();
+        let key = format!("0x{}", topic.get(26..66).ok_or_else(|| Fault::State(format!("绑定事件读不成:{topic}")))?).to_ascii_lowercase();
+        if !out.iter().any(|(k, _)| *k == key) {
+            out.push((key.clone(), known(c, &key)));
+        }
+    }
+    Ok(out)
+}
+
+fn bound_row(rows: &[(String, Known)]) -> Out {
+    Out::A(
+        rows.iter()
+            .map(|(k, w)| {
+                let mut m = vec![("key", s(k)), ("known", s(w.word()))];
+                m.extend(match w {
+                    Known::Ours(l) | Known::Book(l) => Some(("label", s(l))),
+                    Known::Nobody => None,
+                });
+                Out::O(m)
+            })
+            .collect(),
+    )
+}
+
+pub fn no_stranger(got: &R<Vec<(String, Known)>>) -> R<()> {
+    match got {
+        Err(e) => Err(Fault::named(E_BOUND_UNREAD, format!("{}: {}", e.token(), e.detail()))),
+        Ok(rows) => match rows.iter().find(|(_, w)| *w == Known::Nobody) {
+            Some((k, _)) => Err(Fault::named(E_BOUND_UNKNOWN, k.clone()).with(vec![("boundKeys", bound_row(rows))])),
+            None => Ok(()),
+        },
+    }
 }
 
 const NAME_LONGEST: usize = 64;
@@ -209,15 +289,32 @@ fn allow(c: &Ctx, f: &Flags) -> R<Out> {
     let run = Sending::on(c, chain)?;
     let token = f.need("--token")?.to_ascii_lowercase();
     let want = f.amount(|| c.decimals(chain, &token))?.ok_or_else(|| Fault::Arg("要 --amount 或 --amount-text".into()))?;
-    let fund = c.fund()?;
+    let fund = c.fund(chain)?;
     let asked = Asked { net: &run.net, at: run.at()? };
     let was = asked.allowance(&token, &fund)?;
-    let (used, _, unscanned) = in_use(c, &asked, &token, &fund)?;
+    let companys = c.company_at(chain)?.is_some();
+    if companys && !crate::company::exporting(c) && c.flags.sends() {
+        return Err(crate::company::proposes(None));
+    }
+    let bound = (!companys && !fund.eq_ignore_ascii_case(&run.who)).then(|| bound_keys(c, &asked, &fund));
+    if let Some(b) = bound.as_ref().filter(|_| !want.is_zero()) {
+        no_stranger(b)?;
+    }
+    let used = in_use(c, &asked, &token, &fund)?;
     let steps = fund::steps(&run.net, &token, &fund, &want, asked.at)?;
-    let mut m = vec![("action", s("approve")), ("allowance", s(want.to_dec())), ("chainId", Out::N(chain)), ("fund", s(&fund)), ("inUse", used), ("token", s(&token)), ("was", s(was.to_dec()))];
-    m.extend(not_scanned(&unscanned));
+    let mut m = vec![("action", s("approve")), ("allowance", s(want.to_dec())), ("chainId", Out::N(chain)), ("fund", s(&fund)), ("inUse", used.rows), ("token", s(&token)), ("was", s(was.to_dec()))];
+    m.extend(bound.and_then(R::ok).map(|b| ("boundKeys", bound_row(&b))));
+    m.extend(not_scanned(&used.unscanned));
     m.extend(token_name(&run.net, &token, asked.at).map(|n| ("tokenName", s(n))));
+    if crate::company::exporting(c) {
+        m.extend(crate::company::allow(&run, &token, &want, &was)?);
+        return Ok(ok(m));
+    }
     let calls = || Out::A(steps.iter().map(|d| called(&token, &d.data)).collect());
+    if companys {
+        m.extend([("sent", Out::B(false)), ("why", s(crate::company::E_PROPOSES))]);
+        return Ok(ok(m));
+    }
     if !fund.eq_ignore_ascii_case(&run.who) {
         let spent = |i: usize| if i + 1 == steps.len() { want.to_dec() } else { "0".to_string() };
         let paper = |i: usize| s(format!("ethereum:{token}@{chain}/approve?address={}&uint256={}", k7::LOGIC, spent(i)));
@@ -254,10 +351,10 @@ fn history(c: &Ctx, f: &Flags) -> R<Out> {
     let who = f.one("--who").map_or_else(|| me.clone(), str::to_ascii_lowercase);
     let net = c.net(chain)?;
     let at = miknah_chain::view::height(&net)?.0;
-    let keys = if who == me { c.keys()? } else { vec![who.clone()] };
+    let keys = if who == me { c.keys_on(chain)? } else { vec![who.clone()] };
     let (mut cases, mut unscanned) = (Vec::new(), Vec::new());
     for party in [Party::Serving, Party::Paying] {
-        let mut got = crate::contracts::found(c, std::slice::from_ref(&net), party, &keys, &[])?;
+        let mut got = crate::contracts::found(std::slice::from_ref(&net), party, &keys, &[])?;
         unscanned.append(&mut got.unscanned);
         for (_, o) in got.contracts {
             cases.push((o.block, Out::O(vec![("block", Out::N(o.block)), ("contractId", s(hex_of(&o.contract_id))), ("instance", s(&o.instance)), ("number", s(book::number_of(chain, &o.instance))), ("seat", s(party.name())), ("tx", s(&o.tx))])));
@@ -265,8 +362,7 @@ fn history(c: &Ctx, f: &Flags) -> R<Out> {
     }
     cases.sort_by_key(|(b, _)| *b);
     let held = crate::fault::present(miknah_vault::store::read_consents(&c.data, &me))?.unwrap_or_default();
-    let w = consents::watch(c.chain_home()?, &net, &keys, &held, &[], net.standard_from(), at)?;
-    let read = Out::O(vec![("index", Out::B(w.read_whole[0])), ("nodes", Out::B(w.read_whole[1]))]);
+    let w = consents::watch(&net, &keys, &held, &[], net.standard_from(), at)?;
     let mut said = Vec::new();
     for x in &w.rows {
         let digest = hex_of(&x.digest);
@@ -278,7 +374,7 @@ fn history(c: &Ctx, f: &Flags) -> R<Out> {
     line.extend(lines.accessions.iter().map(|a| (a.block_number, Out::O(vec![("block", Out::N(a.block_number)), ("key", s(&a.emitter)), ("kind", s("Acceded")), ("to", s(&a.holder))]))));
     line.sort_by_key(|(b, _)| *b);
     let rows = |v: Vec<(u64, Out)>| Out::A(v.into_iter().map(|(_, o)| o).collect());
-    let mut m = vec![("chainId", Out::N(chain)), ("history", Out::O(vec![("cases", rows(cases)), ("consents", Out::A(said)), ("keys", rows(line))])), ("sources", read), ("who", s(who))];
+    let mut m = vec![("chainId", Out::N(chain)), ("consentsRead", Out::B(w.read.is_ok())), ("history", Out::O(vec![("cases", rows(cases)), ("consents", Out::A(said)), ("keys", rows(line))])), ("who", s(who))];
     m.extend(not_scanned(&unscanned));
     Ok(ok(m))
 }
@@ -296,6 +392,9 @@ fn again(f: &Flags, given: &str, must: bool) -> R<()> {
 }
 
 fn pending(c: &Ctx) -> R<u64> {
+    if c.party == Party::Serving {
+        return crate::renew::elsewhere(c);
+    }
     let ways = c.ways()?;
     let kept = book::all_kept(c)?;
     let mut nets = crate::offers::Nets::new(c);
@@ -304,15 +403,9 @@ fn pending(c: &Ctx) -> R<u64> {
         Ok(Asked { net: &net, at }.taken(&offer(t)?.struct_hash())?)
     };
     let mut n = 0;
-    for r in book::list(c, if c.party == Party::Serving { Kind::Offer } else { Kind::OfferReceived })? {
-        if crate::send::field(&r, "resigned").is_some() {
-            continue;
-        }
+    for r in book::list(c, Kind::OfferReceived)? {
         let t = crate::drafts::payload_of(c, &r)?.payload.terms;
-        let stale = match c.party {
-            Party::Serving => !t.serving_fund.eq_ignore_ascii_case(&ways.fund.at) || ways.payout.as_ref().is_some_and(|p| !t.serving_payout.eq_ignore_ascii_case(&p.at)),
-            Party::Paying => crate::offers::stored_receipt(c, &r)?.is_some_and(|x| !x.paying_fund.eq_ignore_ascii_case(&ways.fund.at)),
-        };
+        let stale = crate::offers::stored_receipt(c, &r)?.is_some_and(|x| !x.paying_fund.eq_ignore_ascii_case(&ways.fund.at));
         let waits = stale && t.expiry > c.now && !kept.iter().any(|k| k.deal.offer().terms_hash == t.terms_hash);
         n += u64::from(waits && !taken(&t).unwrap_or(false));
     }
@@ -339,11 +432,33 @@ fn fund_set(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
+pub const E_PAYOUT_CONTRACT: &str = "E_PAYOUT_CONTRACT";
+
+const DELEGATED: [u8; 3] = [0xef, 0x01, 0x00];
+
+pub fn contract_on(c: &Ctx, address: &str) -> R<Option<u64>> {
+    let address = address.trim().to_ascii_lowercase();
+    if !miknah_galeed::hexform::is_hex20(&address) {
+        return Ok(None);
+    }
+    let read = |chain: u64| -> R<bool> {
+        let net = c.net(chain)?;
+        let code = miknah_chain::view::code(&net, &address, miknah_chain::view::height(&net)?.0)?.0;
+        Ok(!code.is_empty() && !code.starts_with(&DELEGATED))
+    };
+    Ok(crate::consents::home_chains(c)?.into_iter().find(|chain| read(*chain).unwrap_or(false)))
+}
+
 fn payout_set(c: &Ctx, f: &Flags) -> R<Out> {
     let who = c.who()?;
     let (payout, payout_own) = (f.one("--payout").map(str::to_string), switched(f)?);
     if let Some(a) = &payout {
         again(f, a, true)?;
+    }
+    if let Some(a) = payout.as_deref() {
+        if let Some(chain) = contract_on(c, a)? {
+            return Err(Fault::named(E_PAYOUT_CONTRACT, format!("{} 在第 {chain} 条链上是一份合同", a.to_ascii_lowercase())));
+        }
     }
     let ways = ways::save(&c.data, &c.writer, c.now, c.seat, &who, &Edit { payout, payout_own, ..Edit::default() })?;
     let mut m = ways::payout_rows(&ways, &who);
@@ -352,7 +467,11 @@ fn payout_set(c: &Ctx, f: &Flags) -> R<Out> {
 }
 
 fn payout_show(c: &Ctx) -> R<Out> {
-    Ok(ok(ways::payout_rows(&c.ways()?, &c.who()?)))
+    let w = match c.asked_chain {
+        Some(chain) => c.ways_on(chain)?,
+        None => c.ways()?,
+    };
+    Ok(ok(ways::payout_rows(&w, &c.who()?)))
 }
 
 pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {

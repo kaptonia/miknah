@@ -1,6 +1,6 @@
 use zikaron_anchor::endpoints::{ask_each, distinct_places, every, place_of, until_enough};
 use zikaron_anchor::scan::tx_proved;
-use zikaron_anchor::settled::{nodes_of, LOG_FACTS};
+use zikaron_anchor::settled::nodes_of;
 use zikaron_anchor::tx::{self, qty_u64, Tx};
 use zikaron_anchor::wire::{project, write, W};
 use zikaron_anchor::{ahead, patience, rpc};
@@ -91,13 +91,17 @@ pub struct Receipt {
     pub block: u64,
     pub status: u64,
     pub gas_used: u64,
+    pub price: Option<String>,
+    pub l1_fee: Option<String>,
     pub contract: String,
     pub index: Option<u64>,
     pub logs: Vec<In>,
     pub agreement: Agreement,
 }
 
-const FACTS: [&str; 4] = ["blockHash", "blockNumber", "gasUsed", "status"];
+const FACTS: [&str; 3] = ["blockNumber", "gasUsed", "status"];
+
+const LOG_FACTS: [&str; 4] = ["address", "data", "logIndex", "topics"];
 
 fn logs_of(w: &W) -> Vec<W> {
     match w.member("logs").map(|l| &l.body) {
@@ -113,11 +117,14 @@ fn compared(w: &W) -> String {
 
 fn read_receipt(w: &W, hash: &str, agreement: Agreement) -> R<Receipt> {
     let need = |k: &str| qty_u64(w, k).ok_or_else(|| Fault::Endpoint(format!("回执上没有 {k}")));
+    let wei = |k: &str| w.member(k).and_then(|x| x.as_str()).and_then(|x| seam::read_big_decimal(x).ok());
     Ok(Receipt {
         tx_hash: hash.to_string(),
         block: need("blockNumber")?,
         status: need("status")?,
         gas_used: need("gasUsed")?,
+        price: wei("effectiveGasPrice"),
+        l1_fee: wei("l1Fee"),
         contract: w.member("contractAddress").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
         index: qty_u64(w, "transactionIndex"),
         logs: logs_of(w).iter().map(in_of_wire).collect(),
@@ -144,7 +151,7 @@ pub fn receipt(net: &Net, hash: &str) -> R<Option<Receipt>> {
         [] if distinct_places(came.iter().map(|(u, _)| u.as_str())) >= needed(net.places()) => Ok(None),
         [] => Err(Fault::Unread(format!("single 只有一处节点说 {hash} 没有回执"))),
         many if distinct_places(many.iter().map(|(u, _)| u.as_str())) < ENOUGH => read_receipt(many[0].1, hash, Agreement::told(true)).map(Some),
-        many => Err(Fault::Disagree(format!("{hash} 的回执各台不一致:{}", many.iter().map(|(u, _)| zikaron_net::sayable(u)).collect::<Vec<_>>().join("、")))),
+        many => Err(Fault::Disagree(format!("{hash} 的回执各台不一致:{}", many.iter().map(|(u, _)| crate::deploy::said(u)).collect::<Vec<_>>().join("、")))),
     }
 }
 

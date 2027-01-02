@@ -13,6 +13,8 @@ use crate::home::Ctx;
 use crate::send::{called, deed_of, field, sent_by, settle, Sending, INCLUDED, LOST, REVERTED, SUBMITTED, VOID};
 use crate::shared::Flags;
 
+pub const CARRIED: [&str; 10] = ["contract", "period", "amount", "flow", "payee", "step", "token", "get", "toChain", "all"];
+
 struct Found {
     who: String,
     tx: String,
@@ -33,7 +35,7 @@ fn found(c: &Ctx, f: &Flags) -> R<Found> {
     let bare = tx.trim_start_matches("0x");
     let record = crate::send::receipts(c, &who)?.into_iter().find(|r| r.id == bare).ok_or_else(|| Fault::Missing(format!("本机没有记过这一笔:{tx}")))?;
     let chain = field(&record, "chain").and_then(|n| n.parse().ok()).ok_or_else(|| Fault::State(format!("这一笔的记录里没有链号:{tx}")))?;
-    Ok(Found { who, tx, chain, record })
+    Ok(Found { who: c.who_on(chain)?, tx, chain, record })
 }
 
 struct Known {
@@ -113,8 +115,12 @@ fn give_up(c: &Ctx, f: &Flags) -> R<Out> {
         return Err(not_void(&x, word, block));
     }
     crate::stop::signs()?;
-    if let Some(nonce) = field(&x.record, "nonce").and_then(|n| n.parse().ok()).filter(|_| x.by_this_key() && !another_landed) {
-        chain_send::void(c.chain_home()?, &net, &c.signer_here(Purpose::Send)?, &deed_of(&x.record)?, nonce)?;
+    if let Some(nonce) = field(&x.record, "nonce").and_then(|n| n.parse().ok()).filter(|_| !another_landed) {
+        let deed = deed_of(&x.record)?;
+        let own = if x.by_this_key() { Some(c.signer_here(x.chain, Purpose::Send)?) } else { signer(c, &x, &deed).ok() };
+        if let Some(s) = own {
+            chain_send::void(c.chain_home()?, &net, &s, &deed, nonce)?;
+        }
     }
     settle(c, &x.who, &x.tx, VOID, None)?;
     Ok(ok(row(&x, VOID, None)))
@@ -130,21 +136,44 @@ fn handled(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(vec![("handled", Out::B(true)), ("state", s(word)), ("tx", s(&x.tx))]))
 }
 
-fn gap(run: &Sending<'_>, nonce: u64) -> R<()> {
-    let rows: Vec<chain_send::Counted> = chain_send::counted(&run.net, &addr_of("发送者", &run.who)?)?.into_iter().filter_map(|(_, r)| r.ok()).collect();
-    match rows.iter().map(|r| r.pending.max(r.used)).max() {
-        Some(next) if next < nonce => Err(Fault::down("A2", "E_NONCE_GAP", format!("账户下一个序号是 {next},这一笔的序号是 {nonce},中间空着;这个账户在这条链上再发任何一笔即补上")).with(vec![("nonce", Out::N(nonce))])),
-        _ => Ok(()),
+fn gap(c: &Ctx, run: &Sending<'_>, x: &Found) -> R<()> {
+    let Some(nonce) = field(&x.record, "nonce").and_then(|n| n.parse().ok()) else { return Ok(()) };
+    let mut sent = Vec::new();
+    for r in crate::send::open_sends(c, &x.who, x.chain)?.iter().filter(|r| sent_by(r, &x.who).eq_ignore_ascii_case(&run.who)) {
+        let Some(n) = field(r, "nonce").and_then(|n| n.parse().ok()) else { continue };
+        sent.push((n, miknah_standard::order::b32_of("交易号", &format!("0x{}", r.id))?));
     }
+    Ok(chain_send::gap(&run.net, &addr_of("发送者", &run.who)?, &sent, nonce).map_err(|f| match f {
+        miknah_chain::Fault::NonceGap(_) => Fault::from(f).with(vec![("nonce", Out::N(nonce))]),
+        f => f.into(),
+    })?)
+}
+
+fn signer(c: &Ctx, x: &Found, deed: &chain_send::Deed) -> R<miknah_vault::sign::Signer> {
+    if x.by_this_key() {
+        return c.signer(x.chain, Purpose::Send);
+    }
+    c.left_to_the_desktop()?;
+    let from = sent_by(&x.record, &x.who);
+    let theirs = miknah_vault::sign::Signer::former(c.session()?, from, &x.who).map_err(|_| by_a_former_key(x))?;
+    if theirs.may(x.chain, deed.to, &deed.data) { Ok(theirs) } else { Err(by_a_former_key(x)) }
+}
+
+fn rest_now(run: &Sending<'_>, deed: chain_send::Deed) -> R<chain_send::Deed> {
+    if deed.again != chain_send::Again::Rest {
+        return Ok(deed);
+    }
+    let (value, _) = chain_send::rest_of(&run.net, &addr_of("发送者", &run.who)?, &deed, 0, run.at()?)?;
+    Ok(chain_send::Deed { value: if value > 0 { value } else { deed.value }, ..deed })
 }
 
 fn by_a_former_key(x: &Found) -> Fault {
-    Fault::Precheck { gate: Gate::Current.word(), why: format!("{} 是由已换下的钥 {} 发出的,不能重发", x.tx, sent_by(&x.record, &x.who)), contract: None }
+    Fault::Precheck { gate: Gate::Current.word(), why: format!("{} 是由已换下的钥 {} 发出的,不能重发", x.tx, sent_by(&x.record, &x.who)).into(), contract: None }
 }
 
 fn resend(c: &Ctx, f: &Flags) -> R<Out> {
     let x = found(c, f)?;
-    let run = Sending::on(c, x.chain)?;
+    let run = Sending { who: sent_by(&x.record, &x.who).to_ascii_lowercase(), ..Sending::on(c, x.chain)? };
     let deed = deed_of(&x.record)?;
     let Known { word, block, .. } = judged(c, &run.net, &x)?;
     if f.on("--raise") {
@@ -153,10 +182,9 @@ fn resend(c: &Ctx, f: &Flags) -> R<Out> {
     if word != LOST {
         return Err(not_void(&x, word, block));
     }
-    if !x.by_this_key() {
-        return Err(by_a_former_key(&x));
-    }
-    gap(&run, field(&x.record, "nonce").and_then(|n| n.parse().ok()).unwrap_or(0))?;
+    let signer = signer(c, &x, &deed)?;
+    let deed = rest_now(&run, deed)?;
+    gap(c, &run, &x)?;
     let to = hex_of(&deed.to);
     if let Err(said) = view::preview(&run.net, &run.who, &to, &hex_of(&deed.data), run.at()?)? {
         let r = miknah_standard::fault::Refusal::of(&said, None);
@@ -172,8 +200,9 @@ fn resend(c: &Ctx, f: &Flags) -> R<Out> {
         m.extend([("sent", Out::B(false)), ("tx", called(&to, &deed.data)), ("why", s(crate::send::NOT_ASKED))]);
         return Ok(ok(m));
     }
-    let more: Vec<(String, String)> = ["contract", "period"].into_iter().filter_map(|k| Some((k.to_string(), field(&x.record, k)?.to_string()))).collect();
-    let one = run.deed(&deed, field(&x.record, "what").unwrap_or_default(), &more)?;
+    let more: Vec<(String, String)> = CARRIED.into_iter().filter_map(|k| Some((k.to_string(), field(&x.record, k)?.to_string()))).collect();
+    let what = field(&x.record, "what").unwrap_or_default();
+    let one = run.errand_by(&signer, &deed, &crate::send::Errand::plain(what, &more, c.flags.wait()?))?;
     if !one.tx.eq_ignore_ascii_case(&x.tx) {
         settle(c, &x.who, &x.tx, VOID, None)?;
     }
@@ -196,19 +225,23 @@ fn raised(c: &Ctx, run: &Sending<'_>, x: &Found, deed: &chain_send::Deed, word: 
     if word != SUBMITTED {
         return Err(not_void(x, word, block));
     }
-    if !x.by_this_key() {
-        return Err(by_a_former_key(x));
-    }
-    let signer = c.signer(Purpose::Send)?;
+    let signer = signer(c, x, deed)?;
+    gap(c, run, x)?;
     let was = chain_send::signed_as(c.chain_home()?, x.chain, &signer, deed, &x.tx).ok_or_else(|| Fault::named("E_TX_NO_CALL", "该记录没有保存签过的原文,不能加价"))?;
-    let fees = chain_send::raising(&run.net, &was.fees)?;
+    let fees = chain_send::raising(c.chain_home()?, &run.net, &signer, deed, was.nonce, &was.fees)?;
     let mut m = vec![("fees", Out::O(vec![("maxFee", s(fees.max_fee.to_string())), ("most", most(&fees)), ("priorityFee", s(fees.priority.to_string())), ("wasMost", most(&was.fees))])), ("state", s(SUBMITTED)), ("was", s(&x.tx))];
     if !c.flags.sends() {
         m.extend([("sent", Out::B(false)), ("tx", called(&hex_of(&deed.to), &deed.data)), ("why", s(crate::send::NOT_ASKED))]);
         return Ok(ok(m));
     }
     crate::stop::leave()?;
-    let note = |tx: &str| run.renoted(&x.record, tx, fees.gas_limit).map_err(|f| miknah_chain::Fault::Usage(format!("本机记录:{} {}", f.token(), f.detail())));
+    let carried = |tx: &str| {
+        let mut r = x.record.clone();
+        let now = chain_send::signed_as(c.chain_home().ok()?, x.chain, &signer, deed, tx).filter(|n| n.value != was.value)?;
+        r.fields.iter_mut().filter(|(k, v)| k == "value" || k == "amount" && *v == was.value.to_string()).for_each(|(_, v)| *v = now.value.to_string());
+        Some(r)
+    };
+    let note = |tx: &str| run.renoted(carried(tx).as_ref().unwrap_or(&x.record), tx, fees.gas_limit).map_err(|f| miknah_chain::Fault::Usage(format!("本机记录:{} {}", f.token(), f.detail())));
     let tx = chain_send::replace(c.chain_home()?, &run.net, &signer, deed, &was.fees, was.nonce, &note)?;
     crate::send::marked(c, &x.who, &x.tx, crate::send::REPLACED, &tx)?;
     m.extend([("sent", Out::B(true)), ("tx", s(&tx)), ("nonce", Out::N(was.nonce)), ("txs", run.txs())]);

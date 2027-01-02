@@ -96,8 +96,9 @@ pub(super) fn remove_log_index(shell: &mut Shell, chain: &str, url: &str) -> Res
     shell.may_save_settings()?;
     let c = log_index_chain(shell, chain)?;
     let url = log_index_url(c, url)?;
-    let said = miknah_net::sayable(&url);
-    let ours = |u: &String| *u == url || miknah_net::sayable(u) == said;
+    let said = miknah_chain::deploy::said(&url);
+    let whole = shell.settings.chain(c).is_some_and(|x| x.log_indexes.contains(&url));
+    let ours = |u: &String| if whole { *u == url } else { miknah_chain::deploy::said(u) == said };
     if !shell.settings.chain(c).is_some_and(|x| x.log_indexes.iter().any(ours)) {
         return Err(crate::fault::Fault::known(crate::fault::Known::NotInList, said));
     }

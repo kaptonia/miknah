@@ -22,6 +22,8 @@ pub struct Lists {
     pub templates: Option<Result<In, Said>>,
     pub sent: Option<Result<In, Said>>,
     pub received: Option<Result<In, Said>>,
+    pub offers: Vec<miknah_cli::offers::Seen>,
+    pub local: Option<crate::house::home::Local>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,7 +209,7 @@ impl Loaded {
             let mut cells = compose::cells_of(&p.document).map_err(|f| Said::bad(f.token.name(), ""))?;
             compose::lay(&mut cells, "servingKey", miknah_galeed::Value::Str(p.terms.serving_key.clone()));
             for b in p.enclosures.iter().skip(p.terms.claim_types.len()) {
-                book::keep_annex(c, b).map_err(said)?;
+                book::keep_annex(c, b, drafts::author(c, &r)).map_err(said)?;
             }
             let sent = Sent { signed: field(&r, "offer").is_some(), template: field(&r, drafts::TEMPLATE_OF).map(str::to_string), saved: field(&r, drafts::SAVED).is_some(), at: r.created };
             (cells, Some(sent))
@@ -348,15 +350,29 @@ impl Shell {
         } else {
             [("template-list", vec![]), ("draft-list", vec![("tab", "out".into())]), ("offer-list", vec![])]
         };
-        let me = self.desk.addr.clone();
+        let (data, me, seat, now) = (self.desk.data.clone(), self.desk.addr.clone(), self.desk.seat(), self.desk.pace_now());
         let mut asked = Vec::new();
         for (verb, args) in mine {
             let Ok(session) = self.desk.session.fork() else { return false };
-            asked.push((self.asks(verb, &args), session));
+            asked.push((verb, self.asks(verb, &args), session));
         }
+        let Ok(own) = self.desk.session.fork() else { return false };
         self.house_spawn(Kind::Papers, Site::Page, false, move || {
-            let mut got = asked.into_iter().map(|(req, session)| Some(answer(&miknah_cli::deskwire::run_for_desktop(&req, miknah_cli::deskwire::Lent { session }).unwrap_or_default())));
-            Landed::Papers(me, Box::new(Lists { templates: got.next().flatten(), sent: got.next().flatten(), received: got.next().flatten() }))
+            let c = crate::house::refresh::ctx_of(own, &data, &me, seat, now);
+            let mut offers = Vec::new();
+            let mut all = Vec::new();
+            for (verb, req, session) in asked {
+                all.push(Some(match &c {
+                    Ok(c) if verb == "offer-list" => miknah_cli::offers::listed(c, &miknah_cli::shared::Flags::none()).map_err(|f| Said::bad(f.token(), f.detail())).and_then(|(out, seen)| {
+                        offers = seen;
+                        answer(&String::from_utf8_lossy(&miknah_literals::json::write(&out)))
+                    }),
+                    _ => answer(&miknah_cli::deskwire::run_for_desktop(&req, miknah_cli::deskwire::Lent { session }).unwrap_or_default()),
+                }));
+            }
+            let mut got = all.into_iter();
+            let local = c.ok().and_then(|c| crate::house::home::Local::read(&c));
+            Landed::Papers(me, Box::new(Lists { templates: got.next().flatten(), sent: got.next().flatten(), received: got.next().flatten(), offers, local }))
         })
     }
 
@@ -496,6 +512,13 @@ impl Shell {
         Ok(if started { "附件" } else { "忙" }.to_string())
     }
 
+    pub(crate) fn mark_received(&mut self, at: &std::path::Path) {
+        if miknah_os::mark_received(at, self.desk.pace_now()).is_err() {
+            let next = miknah_cli::said::line("E_FILE_UNMARKED").unwrap_or_default().to_string();
+            self.desk.sh.toast(crate::house::shell::Toast { tone: crate::house::parts::Tone::Bad, head: next, next: String::new(), detail: None });
+        }
+    }
+
     pub(crate) fn annex_out(&mut self, sha: &str, to: Option<&str>) -> crate::house::act::Said {
         let (data, me, seat, now) = (self.desk.data.clone(), self.desk.addr.clone(), self.desk.seat(), self.desk.pace_now());
         let e = self.papers().ed.as_ref().ok_or_else(|| "没有开着的模板".to_string())?;
@@ -513,6 +536,9 @@ impl Shell {
                     let e = miknah_cli::fault::Fault::from(e);
                     said(&Said::bad(e.token(), e.detail()))
                 })?;
+                if miknah_cli::book::annex_came(&c, &f.sha) {
+                    self.mark_received(&at);
+                }
                 Ok(at.display().to_string())
             }
             None => {
@@ -525,6 +551,9 @@ impl Shell {
                     std::fs::remove_file(&at).map_err(|e| e.to_string())?;
                 }
                 std::fs::write(&at, &bytes).map_err(|e| e.to_string())?;
+                if miknah_cli::book::annex_came(&c, &f.sha) {
+                    self.mark_received(&at);
+                }
                 if miknah_os::open_folder(&at) { Ok(at.display().to_string()) } else { Err(t(Key::WlVaultNoApp)) }
             }
         }
@@ -565,8 +594,11 @@ pub fn rows<'a>(v: &'a In, k: &str) -> &'a [In] {
     v.get(k).and_then(In::as_arr).unwrap_or(&[])
 }
 
-pub(crate) fn listed(sh: &mut Shell, me: &str, lists: Lists) {
+pub(crate) fn listed(sh: &mut Shell, me: &str, mut lists: Lists) {
     if me.eq_ignore_ascii_case(&sh.desk.addr) {
+        if lists.local.is_some() {
+            sh.home_held().local = lists.local.take();
+        }
         sh.papers().lists = lists;
     }
 }
@@ -616,6 +648,10 @@ pub(crate) fn landed(sh: &mut Shell, me: &str, b: Back) {
     }
 }
 
+pub fn resigns(cells: &Cells) -> bool {
+    matches!(compose::cell(cells, "autoResign"), Some(miknah_galeed::Value::Bool(true)))
+}
+
 fn settle(sh: &mut Shell, b: Back) {
     let refused = if b.body.is_empty() { None } else { crate::house::refusal::of_answer(crate::lang::lang(), &b.body) };
     let got = read(b.body.as_bytes()).ok();
@@ -633,6 +669,7 @@ fn settle(sh: &mut Shell, b: Back) {
         }
         return;
     }
+    let was = sh.papers().ed.as_ref().is_some_and(|e| e.held.id == b.id && resigns(e.cells()));
     let still = sh.papers().open.as_ref().is_some_and(|(id, _)| *id == b.id);
     match b.loaded {
         Some(Ok(l)) if still => loaded_into(sh, l, b.form.as_ref(), 0),
@@ -652,6 +689,9 @@ fn settle(sh: &mut Shell, b: Back) {
         }
         None if b.step == Step::TplSave => drop(sh.papers().kept.remove(&b.id)),
         None => {}
+    }
+    if !was && b.step == Step::TplSave && sh.papers().ed.as_ref().is_some_and(|e| e.held.id == b.id && resigns(e.cells())) {
+        sh.autos_ask();
     }
     for (file, why) in &b.refused {
         sh.desk.sh.toast(Toast { tone: Tone::Bad, head: crate::fill!(Key::TpNoAdd; file), next: why.clone(), detail: None });

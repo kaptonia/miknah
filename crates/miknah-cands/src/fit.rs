@@ -13,6 +13,8 @@ pub enum Why {
     QuoteWithdrawn,
     QuoteNone,
     JudgeParty,
+    GuildParty,
+    FeedUnlisted,
     OverCap,
     NoMember,
     NoDocument,
@@ -27,6 +29,8 @@ impl Why {
             Why::QuoteWithdrawn => "quoteWithdrawn",
             Why::QuoteNone => "quoteNone",
             Why::JudgeParty => "judgeParty",
+            Why::GuildParty => "guildParty",
+            Why::FeedUnlisted => "feedUnlisted",
             Why::OverCap => "overCap",
             Why::NoMember => "noMember",
             Why::NoDocument => "noDocument",
@@ -34,7 +38,7 @@ impl Why {
         }
     }
 
-    pub const OWN: [Why; 8] = [Why::CovenantMoved, Why::QuoteMoved, Why::QuoteWithdrawn, Why::QuoteNone, Why::JudgeParty, Why::OverCap, Why::NoMember, Why::NoDocument];
+    pub const OWN: [Why; 10] = [Why::CovenantMoved, Why::QuoteMoved, Why::QuoteWithdrawn, Why::QuoteNone, Why::JudgeParty, Why::GuildParty, Why::FeedUnlisted, Why::OverCap, Why::NoMember, Why::NoDocument];
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +77,12 @@ fn over(q: &Quote, fee: Option<U256>) -> bool {
     q.direct() && !q.amount_cap.is_zero() && fee.is_some_and(|f| f.cmp_u(&q.amount_cap) == core::cmp::Ordering::Greater)
 }
 
+pub fn feeds_listed(chain: u64, q: &Quote) -> bool {
+    let known = |feed: &str, token: &str| miknah_terms::form::is_zero_hex(feed) || miknah_literals::constants::price_feed(chain, token).is_some_and(|f| f.legs.iter().any(|l| l.address.eq_ignore_ascii_case(feed)));
+    let none_named = !miknah_literals::constants::PRICE_FEEDS.iter().any(|f| f.chain_id == chain);
+    q.direct() || none_named || known(&q.feed_token, &q.token) && known(&q.feed_unit, &q.fee_unit)
+}
+
 pub fn fit(got: &Got, t: &Terms<'_>) -> Fit {
     if let Some(why) = crate::state::unread(got) {
         return Fit::Unread(why);
@@ -104,8 +114,12 @@ pub fn fit(got: &Got, t: &Terms<'_>) -> Fit {
     let party = |a: &str| t.parties.iter().any(|p| p.eq_ignore_ascii_case(a));
     match d {
         Detail::Judge(j) if party(&j.listed) || party(&j.address) => return Fit::Not(Why::JudgeParty),
+        Detail::Guild(g) if party(&g.address) => return Fit::Not(Why::GuildParty),
         Detail::Guild(_) if !row.paced => return Fit::Not(Why::State(State::WindowShort)),
         _ => {}
+    }
+    if !feeds_listed(row.chain, q) {
+        return Fit::Not(Why::FeedUnlisted);
     }
     if over(q, t.fee) {
         return Fit::Not(Why::OverCap);
@@ -177,6 +191,14 @@ mod tests {
         assert_eq!(asks(&guild(false, &[J]), 9, &[P], None), Fit::Not(Why::State(State::WindowShort)), "the window of the coin at hand, not of another");
         assert_eq!((asks(&guild(true, &[P]), 9, &[P], None), asks(&guild(true, &[P, J]), 9, &[P], None)), (Fit::Not(Why::NoMember), Fit::Choosable));
         assert_eq!(asks(&Err(Absent::Retired), 9, &[P], None), Fit::Not(Why::State(State::Closed)));
+        assert_eq!(asks(&guild(true, &[J]), 9, &["0xC3"], None), Fit::Not(Why::GuildParty), "victim: one judged by a guild that is the other side of his contract");
+        let fed = |feed: &str, token: &str| {
+            let mut q = crate::quote::decode(&spelled(0, 1), TOKEN).expect("a quote");
+            (q.token, q.feed_token) = (token.to_string(), feed.to_string());
+            q
+        };
+        let (usdc, feed) = ("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b");
+        assert_eq!([feeds_listed(8453, &fed(feed, usdc)), feeds_listed(10, &fed(feed, usdc)), feeds_listed(8453, &fed(J, usdc)), feeds_listed(8453, &fed(feed, TOKEN)), feeds_listed(31_337, &fed(J, TOKEN))], [true, false, false, false, true], "a chain that names no feed has no list to be off; victim: one whose litigation fee is priced by a feed the judge wrote himself");
         let unread = asks(&Err(Absent::Unreachable("E_CHAIN_TRANSPORT:x".into())), 9, &[P], None);
         assert_eq!((unread.choosable(), unread.why()), (None, Some("unread")), "victim: one told a judge cannot be chosen when his own node was down");
         assert_eq!(asks(&ok(JudgeView { ledger: Err("E_CHAIN_UNREAD:x".into()), ..judge(&q) }), 9, &[P], None).choosable(), None);

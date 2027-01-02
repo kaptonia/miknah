@@ -31,12 +31,13 @@ pub enum At {
     Sent(String),
     Batch,
     Imports,
+    Updates(String),
 }
 
 impl At {
     pub fn id(&self) -> &str {
         match self {
-            At::Draft(id) | At::Offer(id) | At::Sent(id) => id,
+            At::Draft(id) | At::Offer(id) | At::Sent(id) | At::Updates(id) => id,
             At::Batch | At::Imports => "",
         }
     }
@@ -48,6 +49,7 @@ impl At {
             At::Sent(_) => "sent",
             At::Batch => "batch",
             At::Imports => "imports",
+            At::Updates(_) => "updates",
         }
     }
 
@@ -58,6 +60,7 @@ impl At {
             "sent" => At::Sent(id.into()),
             "batch" => At::Batch,
             "imports" => At::Imports,
+            "updates" => At::Updates(id.into()),
             _ => return None,
         })
     }
@@ -66,7 +69,7 @@ impl At {
         match self {
             At::Draft(_) => Paper::Draft,
             At::Offer(_) => Paper::OfferReceived,
-            At::Sent(_) | At::Batch | At::Imports => Paper::Offer,
+            At::Sent(_) | At::Batch | At::Imports | At::Updates(_) => Paper::Offer,
         }
     }
 }
@@ -163,9 +166,17 @@ pub struct Plan {
 }
 
 fn figure(raw: &str, coin: &(String, Option<u8>)) -> String {
-    let words = if crate::lang::lang() == crate::lang::Lang::En { &miknah_vault::tokens::EN } else { &miknah_vault::tokens::ZH };
-    miknah_literals::units::amount(raw, coin.1, &coin.0, miknah_literals::units::Form::Full, words)
+    crate::house::coin::amount(raw, coin.1, &coin.0)
 }
+
+#[derive(Clone, Debug, Default)]
+pub struct Asking {
+    key: String,
+    pub asked: Asked,
+    pub plan: Option<Plan>,
+}
+
+const PLANS_KEPT: usize = 4;
 
 impl Plan {
     pub fn lack(&self, coin: &(String, Option<u8>), theirs: &str) -> Option<String> {
@@ -207,7 +218,7 @@ pub enum Sheet {
     RcptView { instance: String, chain: u64, paying: String, title: String },
     ImportBad { name: String, bytes: u64, refused: miknah_file::refusal::Refusal },
     PasteText { text: String },
-    Commit { chain: u64, contract: String, only: bool },
+    Commit { chain: u64, contract: String, only: bool, claim: Option<usize> },
     EvOpen { chain: u64, contract: String, manifest: String },
     Delivery { chain: u64, contract: String, manifest: String },
     Seal { chain: u64, contract: String, manifest: String },
@@ -221,7 +232,7 @@ pub enum Dossier {
 
 impl Dossier {
     fn of(o: &In) -> Dossier {
-        match outbox::At::heard(&text(o, "state"), &text(o, "whyName")) {
+        match outbox::At::heard(&text(o, "state"), &text(o, "why"), &text(o, "whyName")) {
             Some(at) => Dossier::Kept { at, manifest: text(o, "manifest") },
             None => Dossier::NotSent(Said::bad(&text(o, "why"), text(o, "detail"))),
         }
@@ -249,8 +260,7 @@ pub struct Held {
     pub lost: Option<Said>,
     pub cands: BTreeMap<String, Vec<String>>,
     pub pick: BTreeMap<String, u64>,
-    pub plan: Option<Plan>,
-    pub asked: Asked,
+    pub plans: Vec<Asking>,
     pub look: Asked,
     pub batch: Batch,
     pub came: crate::house::came::Held,
@@ -284,9 +294,11 @@ pub fn cand_why(word: &str) -> String {
         Some(Why::QuoteWithdrawn) => Key::CwWithdrawn,
         Some(Why::QuoteNone) => Key::TpNoQuoteHere,
         Some(Why::JudgeParty) => Key::CwParty,
+        Some(Why::GuildParty) => Key::HnGuildParty,
+        Some(Why::FeedUnlisted) => Key::HnFeed,
         Some(Why::OverCap) => Key::CwCap,
         Some(Why::NoMember) => Key::CwMembers,
-        Some(Why::NoDocument) => Key::CdNoDoc,
+        Some(Why::NoDocument) => Key::ErrECANDSNODOCUMENT,
         _ => Key::SetNotRead,
     })
 }
@@ -333,12 +345,12 @@ impl Shell {
             h.at.retain(|x| *x != at);
             h.at.push(at.clone());
         }
-        if matches!(at, At::Batch | At::Imports) {
+        if matches!(at, At::Batch | At::Imports | At::Updates(_)) {
             return true;
         }
         if h.doc.as_ref().is_none_or(|d| d.at != at) {
-            (h.doc, h.plan) = (None, None);
-            h.asked.clear();
+            h.doc = None;
+            h.plans.clear();
             h.look.clear();
         }
         h.lost = None;
@@ -351,8 +363,8 @@ impl Shell {
         if all {
             h.at.clear();
         }
-        (h.doc, h.lost, h.plan) = (None, None, None);
-        h.asked.clear();
+        (h.doc, h.lost) = (None, None);
+        h.plans.clear();
         match h.at.last().cloned() {
             Some(at) => drop(self.doc_go(at)),
             None => drop(self.papers_read()),
@@ -361,7 +373,7 @@ impl Shell {
 
     pub(crate) fn doc_unread(&mut self) {
         let h = self.docs();
-        let at = h.at.last().filter(|a| !matches!(a, At::Batch | At::Imports) && h.doc.is_none() && h.lost.is_none()).cloned();
+        let at = h.at.last().filter(|a| !matches!(a, At::Batch | At::Imports | At::Updates(_)) && h.doc.is_none() && h.lost.is_none()).cloned();
         if let Some(at) = at {
             self.doc_read(at);
         }
@@ -405,7 +417,7 @@ impl Shell {
 
     pub(crate) fn plan(&mut self, verb: &'static str, args: &Args) -> bool {
         let key = plan_key(verb, args);
-        if !self.docs().asked.wants(&key) {
+        if self.docs().plans.iter().any(|p| p.key == key && !p.asked.wants(&key)) {
             return false;
         }
         let Some((session, _, me, ..)) = self.ctx_parts() else { return false };
@@ -416,30 +428,36 @@ impl Shell {
             Landed::Plan(me, k, body)
         });
         if started {
-            self.docs().asked.sent(&key);
+            let plans = &mut self.docs().plans;
+            let mut one = plans.iter().position(|p| p.key == key).map(|i| plans.remove(i)).unwrap_or_default();
+            one.asked.sent(&key);
+            plans.push(Asking { key, ..one });
+            let over = plans.len().saturating_sub(PLANS_KEPT);
+            plans.drain(..over);
         }
         started
     }
 
     pub(crate) fn planned_for(&self, verb: &str, args: &Args) -> Option<&Plan> {
         let key = plan_key(verb, args);
-        self.desk.held.docs.plan.as_ref().filter(|p| p.key == key)
+        self.desk.held.docs.plans.iter().find(|p| p.key == key)?.plan.as_ref()
     }
 
     pub(crate) fn plan_again(&mut self) {
-        self.docs().asked.clear();
+        self.docs().plans.iter_mut().for_each(|p| p.asked.clear());
     }
 
     pub(crate) fn plan_forget(&mut self) {
-        let h = self.docs();
-        h.asked.clear();
-        h.plan = None;
+        self.docs().plans.clear();
     }
 
     pub(crate) fn deal(&mut self, act: Act, verb: &str, args: Args, sheet: Option<&'static str>, chain: Option<u64>) -> crate::house::act::Said {
         if let Some(why) = self.write_why(chain.map_or(Write::Local, Write::Chain)) {
             self.desk.sh.toast(Toast { tone: Tone::Bad, head: why.clone(), next: String::new(), detail: None });
             return Err(why);
+        }
+        if self.proposes(&act, verb, &args, chain) {
+            return self.propose(act, verb, args, sheet, chain, false);
         }
         let (session, _, me, ..) = self.ctx_parts().ok_or_else(|| t(Key::PinLockedTitle))?;
         let req = self.asks(verb, &args);
@@ -494,14 +512,15 @@ pub(crate) fn looked_in(sh: &mut Shell, me: &str, id: &str, got: Arc<Looked>) {
         d.kin.contract = got.contract.clone();
     }
     d.seen = Some(got);
-    h.asked.clear();
+    sh.plan_again();
 }
 
 pub(crate) fn planned(sh: &mut Shell, me: &str, key: &str, body: &str) {
-    if mine(sh, me) && sh.docs().asked.key() == key {
+    if mine(sh, me) && sh.docs().plans.iter().any(|p| p.key == key) {
         let got = answer(body);
         let h = sh.docs();
-        h.asked.came(got.as_ref().is_err_and(Said::unread));
+        let Some(one) = h.plans.iter_mut().find(|p| p.key == key) else { return };
+        one.asked.came(got.as_ref().is_err_and(Said::unread));
         if let Ok(v) = &got {
             let fees = rows(v, "fees");
             if h.fees.is_empty() {
@@ -510,7 +529,7 @@ pub(crate) fn planned(sh: &mut Shell, me: &str, key: &str, body: &str) {
         }
         let v = read(body.as_bytes()).ok().filter(|_| got.as_ref().is_err_and(|s| matches!(s.name.as_str(), "E_FUND_SHORT" | "E_FUND_ALLOWANCE")));
         let purse = v.map(|v| (text(&v, "fund"), text(&v, "short")));
-        h.plan = Some(Plan { key: key.to_string(), got, purse });
+        one.plan = Some(Plan { key: key.to_string(), got, purse });
     }
 }
 
@@ -529,9 +548,14 @@ pub(crate) fn dealt(sh: &mut Shell, me: &str, a: &Act, body: &str) {
     }
     let got = read(body.as_bytes()).ok();
     let refused = crate::house::refusal::of_answer(crate::lang::lang(), body);
-    sh.docs().asked.clear();
+    sh.plan_again();
+    if crate::house::keys::is_keys(a.step) {
+        crate::house::keys::dealt(sh, a, body);
+        return;
+    }
     match a.step {
         Step::OfferSign => signed_in(sh, a, got.as_ref(), refused),
+        Step::MsgEvidence => crate::house::post::evidence_in(sh, a, refused),
         Step::EvidenceSend | Step::EvidenceSeal => crate::house::evidence::sent_in(sh, a, got.as_ref(), refused),
         _ => match refused {
             Some(s) => refused_in(sh, a, s),
@@ -548,7 +572,7 @@ fn refused_in(sh: &mut Shell, a: &Act, s: Said) {
         sh.stopped_said(&s);
         return;
     }
-    if matches!(a.step, Step::Activate | Step::ReceiptSign | Step::TextIn) {
+    if matches!(a.step, Step::Activate | Step::ReceiptSign | Step::TextIn | Step::DocsSave | Step::ComplaintWrite) {
         sh.desk.held.said = Some(s);
         return;
     }
@@ -586,6 +610,7 @@ fn done_in(sh: &mut Shell, a: &Act, v: &In) {
         }
         Step::Activate => activated_in(sh, a, v, title),
         Step::PackSave => note(sh, t(Key::AcPackSaved), text(v, "file")),
+        Step::DocsSave | Step::ComplaintWrite => crate::house::export::wrote(sh, a, v),
         _ => {}
     }
 }

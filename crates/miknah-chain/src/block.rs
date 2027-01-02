@@ -126,7 +126,7 @@ fn taken(got: Vec<(String, Result<Given, String>)>, hash: &str, alike: impl Fn(&
     if let Some(i) = got.iter().position(|(_, g)| g.as_ref().is_ok_and(|g| g.leaves.is_some())) {
         return got.into_iter().nth(i).and_then(|(_, g)| g.ok()).ok_or_else(|| Fault::Unread(hash.to_string()));
     }
-    let said: Vec<String> = got.iter().filter_map(|(u, g)| Some(format!("{} {}", zikaron_net::sayable(u), g.as_ref().err()?))).collect();
+    let said: Vec<String> = got.iter().filter_map(|(u, g)| Some(format!("{} {}", crate::deploy::said(u), g.as_ref().err()?))).collect();
     let given: Vec<(String, Given)> = got.into_iter().filter_map(|(u, g)| Some((u, g.ok()?))).collect();
     for i in 0..given.len() {
         let same = given.iter().filter(|(_, g)| alike(&g.rows, &given[i].1.rows)).map(|(u, _)| u.as_str());

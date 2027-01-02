@@ -224,10 +224,12 @@ pub const CONTRACTS: [Contract; 5] = [
     Contract { name: "Miknah", salt: crate::literals::SALT_LOGIC, initcode_hash: LOGIC_INITCODE_HASH, address: LOGIC, code_hash: None },
 ];
 
+#[cfg(test)]
 const NOT_DEPLOYED: &str = "the standard has no deployment on this chain yet; the block is read off the deployment itself";
-const TEST_CHAINS: &str = "the deployment to the test chains";
+#[cfg(test)]
 const TRADE_CHAINS: &str = "the deployment to the trading chains";
 
+#[cfg(test)]
 const fn awaited(born_in: &'static str) -> Slot<u64> {
     Slot::Undetermined { born_in, why: NOT_DEPLOYED }
 }
@@ -292,9 +294,9 @@ pub const NETWORK_MAINNET: Network = Network {
     guild_lane: true,
     records_first_block: MAINNET_RECORDS_FIRST_BLOCK,
     native: crate::factory::MAINNET.native,
-    log_indexes: &[],
-    standard_first_block: awaited(TRADE_CHAINS),
-    panel_first_block: awaited(TRADE_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/mainnet"],
+    standard_first_block: Slot::Fixed(26_734_671),
+    panel_first_block: Slot::Fixed(26_734_667),
 };
 
 pub const NETWORK_SEPOLIA: Network = Network {
@@ -302,16 +304,16 @@ pub const NETWORK_SEPOLIA: Network = Network {
     word: "set.chainSepolia",
     kind: PresetKind::Test,
     chain_id: 11_155_111,
-    factory: &["https://sepolia.gateway.tenderly.co", "https://ethereum-sepolia-rpc.publicnode.com", "https://rpc.sepolia.ethpandaops.io"],
+    factory: &["https://rpc.sepolia.ethpandaops.io", "https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.drpc.org", "https://sepolia.gateway.tenderly.co"],
     registries: Slot::Fixed(JUDGE_REGISTRIES_SEPOLIA),
     tokens: SETTLEMENT_TOKENS_SEPOLIA,
     block_ms: 12_000,
     guild_lane: true,
     records_first_block: SEPOLIA_RECORDS_FIRST_BLOCK,
     native: NATIVE_SYMBOL,
-    log_indexes: &[],
-    standard_first_block: awaited(TEST_CHAINS),
-    panel_first_block: awaited(TEST_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/sepolia"],
+    standard_first_block: Slot::Fixed(12_435_348),
+    panel_first_block: Slot::Fixed(12_435_343),
 };
 
 pub const MAINNET_RECORDS_FIRST_BLOCK: u64 = 26_387_027;
@@ -323,16 +325,16 @@ pub const NETWORK_OP_SEPOLIA: Network = Network {
     word: "set.chainOpSepolia",
     kind: PresetKind::Test,
     chain_id: 11_155_420,
-    factory: &["https://sepolia.optimism.io", "https://optimism-sepolia.gateway.tenderly.co", "https://optimism-sepolia-rpc.publicnode.com"],
+    factory: &["https://sepolia.optimism.io", "https://optimism-sepolia-rpc.publicnode.com", "https://optimism-sepolia.drpc.org", "https://optimism-sepolia.gateway.tenderly.co"],
     registries: Slot::Fixed(JUDGE_REGISTRIES_OP_SEPOLIA),
     tokens: SETTLEMENT_TOKENS_OP_SEPOLIA,
     block_ms: 2_000,
     guild_lane: true,
     records_first_block: OP_SEPOLIA_RECORDS_FIRST_BLOCK,
     native: NATIVE_SYMBOL,
-    log_indexes: &[],
-    standard_first_block: awaited(TEST_CHAINS),
-    panel_first_block: awaited(TEST_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/op-sepolia"],
+    standard_first_block: Slot::Fixed(53_364_225),
+    panel_first_block: Slot::Fixed(53_364_214),
 };
 
 pub const OP_SEPOLIA_RECORDS_FIRST_BLOCK: u64 = 52_436_766;
@@ -355,9 +357,9 @@ pub const NETWORK_OP: Network = Network {
     guild_lane: true,
     records_first_block: OP_RECORDS_FIRST_BLOCK,
     native: crate::factory::OP.native,
-    log_indexes: &[],
-    standard_first_block: awaited(TRADE_CHAINS),
-    panel_first_block: awaited(TRADE_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/optimism"],
+    standard_first_block: Slot::Fixed(161_466_285),
+    panel_first_block: Slot::Fixed(161_466_274),
 };
 
 pub const NETWORK_BASE: Network = Network {
@@ -372,9 +374,9 @@ pub const NETWORK_BASE: Network = Network {
     guild_lane: true,
     records_first_block: BASE_RECORDS_FIRST_BLOCK,
     native: crate::factory::BASE.native,
-    log_indexes: &[],
-    standard_first_block: awaited(TRADE_CHAINS),
-    panel_first_block: awaited(TRADE_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/base"],
+    standard_first_block: Slot::Fixed(76_705_027),
+    panel_first_block: Slot::Fixed(76_704_940),
 };
 
 pub const BASE_RECORDS_FIRST_BLOCK: u64 = 70_877_371;
@@ -407,16 +409,16 @@ pub const NETWORK_BASE_SEPOLIA: Network = Network {
     word: "set.chainBaseSepolia",
     kind: PresetKind::Test,
     chain_id: 84_532,
-    factory: &["https://sepolia.base.org", "https://base-sepolia.gateway.tenderly.co"],
+    factory: &["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com", "https://84532.rpc.thirdweb.com", "https://base-sepolia.gateway.tenderly.co"],
     registries: Slot::Fixed(JUDGE_REGISTRIES_BASE_SEPOLIA),
     tokens: SETTLEMENT_TOKENS_BASE_SEPOLIA,
     block_ms: 200,
     guild_lane: true,
     records_first_block: BASE_SEPOLIA_RECORDS_FIRST_BLOCK,
     native: NATIVE_SYMBOL,
-    log_indexes: &[],
-    standard_first_block: awaited(TEST_CHAINS),
-    panel_first_block: awaited(TEST_CHAINS),
+    log_indexes: &["https://logs.galeed.xyz/base-sepolia"],
+    standard_first_block: Slot::Fixed(78_045_705),
+    panel_first_block: Slot::Fixed(78_045_672),
 };
 
 pub const PRESETS: [Network; 7] = [NETWORK_MAINNET, NETWORK_SEPOLIA, NETWORK_OP_SEPOLIA, NETWORK_OP, NETWORK_BASE, NETWORK_ARBITRUM, NETWORK_BASE_SEPOLIA];
@@ -884,12 +886,15 @@ pub const NATIVE_SYMBOL: &str = "ETH";
 pub const UNITS_ZH: crate::units::Words<'static> = crate::units::Words { smallest: "最小单位", unlisted: "未登载" };
 pub const UNITS_EN: crate::units::Words<'static> = crate::units::Words { smallest: "smallest units", unlisted: "Not listed" };
 
+pub fn ether(wei: &str) -> String {
+    crate::units::amount(wei, Some(NATIVE_DECIMALS), NATIVE_SYMBOL, crate::units::Form::Full, &UNITS_ZH)
+}
+
 pub const READ_REFRESH_SECS: u64 = 60;
 pub const DETAIL_READ_SECS: u64 = 15;
 pub const READ_STALE_SECS: u64 = 600;
 pub const READ_FLOOR_SECS: u64 = 120;
 pub const LOG_ASKS_MAX: u64 = 256;
-pub const LOG_FIRST_WALK_BLOCKS: u64 = 128_000;
 pub const TX_GAS_MAX: u64 = 16_777_216;
 pub const PUSH_ROOM_GAS: u64 = 1_015_873;
 pub const ROUTE_ROOM_GAS: u64 = 1_035_873;
@@ -946,12 +951,18 @@ pub struct ChelekIdentity {
     pub proxy_code_hash: &'static str,
     pub wallet_code_hash: &'static str,
     pub ledger_code_hash: &'static str,
+    pub logic: &'static str,
+    pub wallet_logic: &'static str,
+    pub ledger_logic: &'static str,
 }
 
 pub const CHELEK_IDENTITY: ChelekIdentity = ChelekIdentity {
     proxy_code_hash: crate::chelek::PROXY_CODE_HASH,
     wallet_code_hash: crate::chelek::WALLET_CODE_HASH,
     ledger_code_hash: crate::chelek::LEDGER_CODE_HASH,
+    logic: crate::chelek::LOGIC,
+    wallet_logic: crate::chelek::WALLET_LOGIC,
+    ledger_logic: crate::chelek::LEDGER_LOGIC,
 };
 
 pub const CHELEK_SOURCE_COMMIT: &str = crate::chelek::SOURCE_COMMIT;
@@ -961,12 +972,14 @@ pub struct ChelekAbi {
     pub wallet: &'static str,
     pub ledger: &'static str,
     pub company_views: &'static str,
+    pub company_acts: &'static str,
 }
 
 pub const CHELEK_ABI: ChelekAbi = ChelekAbi {
     wallet: crate::chelek::WALLET_ABI,
     ledger: crate::chelek::LEDGER_ABI,
     company_views: crate::chelek::COMPANY_VIEWS_ABI,
+    company_acts: crate::chelek::COMPANY_ACTS_ABI,
 };
 
 pub fn abi_signatures(abi: &str) -> Result<Vec<String>, &'static str> {
@@ -1022,7 +1035,10 @@ fn slot_row<T>(name: &str, s: &Slot<T>) -> Option<UnfilledSlot> {
 fn first_blocks(nets: &[Network]) -> Vec<(String, Slot<u64>)> {
     nets.iter()
         .filter(|n| n.kind.trades())
-        .flat_map(|n| [(format!("STANDARD_FIRST_BLOCK.{}", n.name), n.standard_first_block), (format!("PANEL_FIRST_BLOCK.{}", n.name), n.panel_first_block)])
+        .flat_map(|n| {
+            let panel = n.panel_first_block;
+            [(format!("STANDARD_FIRST_BLOCK.{}", n.name), n.standard_first_block), (format!("PANEL_FIRST_BLOCK.{}", n.name), panel)]
+        })
         .collect()
 }
 
@@ -1235,7 +1251,7 @@ mod tests {
         for n in PRESETS {
             assert!(names.insert(n.name), "行名 {} 重了", n.name);
             assert!(chains.insert(n.chain_id), "链号 {} 重了", n.chain_id);
-            assert!(n.factory.len() >= 2, "{} 至少两家出厂节点", n.name);
+            assert_eq!(n.factory.len(), 4, "{} 四处出厂节点", n.name);
             for e in n.factory {
                 assert!(e.starts_with("https://"), "{e} 不是 https");
                 assert!(nodes.insert(*e), "{e} 在表里出现两次");
@@ -1278,7 +1294,7 @@ mod tests {
     fn the_op_sepolia_row_is_the_one_read_off_its_chain_and_no_floor_is_above_a_deployment() {
         let n = network_of(11_155_420).expect("OP Sepolia is a preset");
         assert_eq!((n.name, n.kind, n.chain_id, n.block_ms, n.guild_lane, n.native), ("op-sepolia", PresetKind::Test, 11_155_420, 2_000, true, NATIVE_SYMBOL));
-        assert_eq!(n.factory, &["https://sepolia.optimism.io", "https://optimism-sepolia.gateway.tenderly.co", "https://optimism-sepolia-rpc.publicnode.com"]);
+        assert_eq!(n.factory, &["https://sepolia.optimism.io", "https://optimism-sepolia-rpc.publicnode.com", "https://optimism-sepolia.drpc.org", "https://optimism-sepolia.gateway.tenderly.co"]);
         let deployed: [(&str, u64); 2] = [(SUCCESSION_BOOK, 52_436_766), (JUDGE_REGISTRIES_MAINNET[0].address, 52_436_772)];
         let earliest = deployed.iter().map(|(_, b)| *b).min().unwrap_or(0);
         assert_eq!((n.records_first_block, n.lowest_block()), (earliest, earliest), "victim: one whose OP Sepolia record is read from above the block the first contract landed in");
@@ -1317,7 +1333,7 @@ mod tests {
     fn the_op_mainnet_row_is_the_one_read_off_its_chain_and_no_floor_is_above_a_deployment() {
         let op = network_of(10).expect("OP Mainnet is a preset");
         assert_eq!((op.name, op.kind, op.chain_id, op.block_ms, op.guild_lane), ("op-mainnet", PresetKind::Factory, 10, 2_000, true));
-        assert_eq!(op.factory, &["https://mainnet.optimism.io", "https://optimism.gateway.tenderly.co", "https://optimism.drpc.org"]);
+        assert_eq!(op.factory, &["https://mainnet.optimism.io", "https://optimism-rpc.publicnode.com", "https://1rpc.io/op", "https://optimism.gateway.tenderly.co"]);
         assert_eq!(op.records_first_block, 159_372_716);
         assert_eq!(op.registry_from(judge_registry()), Some(160_086_536));
         assert_eq!(op.lowest_block(), 159_372_716);
@@ -1361,8 +1377,31 @@ mod tests {
     }
 
     #[test]
+    fn the_six_rows_start_the_standards_logs_and_the_panel_books_at_the_blocks_they_were_deployed_in() {
+        let deployed: [(u64, u64, u64); 6] = [
+            (1, 26_734_671, 26_734_667),
+            (10, 161_466_285, 161_466_274),
+            (8453, 76_705_027, 76_704_940),
+            (11_155_111, 12_435_348, 12_435_343),
+            (11_155_420, 53_364_225, 53_364_214),
+            (84_532, 78_045_705, 78_045_672),
+        ];
+        assert_eq!(PRESETS.iter().filter(|n| n.kind.trades()).count(), deployed.len());
+        for (chain, standard, panel) in deployed {
+            let n = network_of(chain).expect("a preset");
+            assert_eq!((n.standard_first_block, n.panel_first_block), (Slot::Fixed(standard), Slot::Fixed(panel)), "{}: victim: one whose contract, or whose guild's roster, lies below the block the reading starts from", n.name);
+            assert!(n.lowest_block() < panel && panel < standard, "{}: the registries were there first, and the standard was deployed last of the five", n.name);
+        }
+        assert_eq!(release_check(&unfilled_slots()), Ok(()), "{:?}", unfilled_slots());
+    }
+
+    #[test]
     fn a_chain_the_standard_is_not_deployed_on_leaves_both_its_first_blocks_open_and_a_release_stops() {
-        let open = unfilled_slots();
+        let mut nets = PRESETS;
+        for n in nets.iter_mut().filter(|n| n.kind.trades()) {
+            (n.standard_first_block, n.panel_first_block) = (awaited(TRADE_CHAINS), awaited(TRADE_CHAINS));
+        }
+        let open = unfilled_among(&nets);
         let names: Vec<&str> = open.iter().map(|s| s.name.as_str()).collect();
         let mut want = Vec::new();
         for n in PRESETS.iter().filter(|n| n.kind.trades()) {
@@ -1372,6 +1411,22 @@ mod tests {
         assert_eq!(names, want, "each trading chain has two blocks, one for the standard's logs and one for the panel book's; a wallet chain has none");
         assert!(open.iter().all(|s| !s.born_in.is_empty() && !s.why.is_empty()));
         assert_eq!(release_check(&open), Err("E_CONSTANTS_UNFILLED"), "victim: one given a release that reads no contract on a chain because its first block was never written");
+    }
+
+    #[test]
+    fn each_trading_chain_has_its_one_log_index_and_the_wallet_chain_has_none() {
+        let have: Vec<(u64, &[&str])> = PRESETS.iter().map(|n| (n.chain_id, n.log_indexes)).collect();
+        let want: [(u64, &[&str]); 7] = [
+            (1, &["https://logs.galeed.xyz/mainnet"]),
+            (11_155_111, &["https://logs.galeed.xyz/sepolia"]),
+            (11_155_420, &["https://logs.galeed.xyz/op-sepolia"]),
+            (10, &["https://logs.galeed.xyz/optimism"]),
+            (8453, &["https://logs.galeed.xyz/base"]),
+            (42_161, &[]),
+            (84_532, &["https://logs.galeed.xyz/base-sepolia"]),
+        ];
+        assert_eq!(have, want, "victim: one whose contracts are looked for on another chain's logs, or on public nodes that refuse so wide a read");
+        assert!(PRESETS.iter().all(|n| n.log_indexes.iter().all(|u| !n.factory.contains(u))), "a log index is never one of the nodes");
     }
 
     #[test]
@@ -1428,7 +1483,7 @@ mod tests {
     fn the_base_sepolia_row_reads_off_its_nodes_coins_and_floors() {
         let n = network_of(84_532).expect("Base Sepolia is a preset");
         assert_eq!((n.name, n.kind, n.block_ms, n.guild_lane, n.native), ("base-sepolia", PresetKind::Test, 200, true, NATIVE_SYMBOL));
-        assert_eq!(n.factory, &["https://sepolia.base.org", "https://base-sepolia.gateway.tenderly.co"]);
+        assert_eq!(n.factory, &["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com", "https://84532.rpc.thirdweb.com", "https://base-sepolia.gateway.tenderly.co"]);
         let tokens: Vec<(&str, &str, u8)> = n.tokens.iter().map(|t| (t.symbol, t.address, t.decimals)).collect();
         assert_eq!(tokens, vec![("USDC", "0x036CbD53842c5426634e7929541eC2318f3dCF7e", 6), ("WETH", "0x4200000000000000000000000000000000000006", 18)]);
         assert_eq!((n.records_first_block, n.registry_from(judge_registry())), (74_004_544, Some(74_004_562)));

@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 
 use zikaron_anchor::action;
+use zikaron_anchor::endpoints::distinct_places;
 use zikaron_anchor::node;
 use zikaron_anchor::rpc;
 use zikaron_anchor::trouble::{Trouble, Why};
@@ -233,10 +234,17 @@ pub fn preview(net: &Net, from: &str, to: &str, data: &str, at: u64) -> R<Result
             let hex = reading_of(r).as_text()?;
             miknah::hexfmt::decode(&hex).map(Ok).ok_or_else(|| Fault::Endpoint(format!("预演的答不是十六进制:{hex:.80}")))
         }
-        Err((t, _)) => match refused_by_two(&t) {
-            Refused::Agreed { raw } => revert_of(&raw).map(Err).ok_or_else(|| of_trouble(&t)),
-            _ => Err(refused(&t)),
+        Err((t, _)) => match agreed_refusal(&t) {
+            Some(why) => Ok(Err(why)),
+            None => Err(if matches!(refused_by_two(&t), Refused::Agreed { .. }) { of_trouble(&t) } else { refused(&t) }),
         },
+    }
+}
+
+pub(crate) fn agreed_refusal(t: &Trouble) -> Option<Revert> {
+    match refused_by_two(t) {
+        Refused::Agreed { raw } => revert_of(&raw),
+        _ => None,
     }
 }
 
@@ -250,6 +258,11 @@ pub fn holds_ahead(_net: &Net) -> bool {
     action::current().is_some() && book::current().is_none()
 }
 
+fn known_at_enough(net: &Net, (method, params): &(&'static str, Value)) -> bool {
+    let known: Vec<String> = net.urls().iter().filter(|u| action::held_ahead(u.for_transport(), method, params)).map(|u| u.for_transport().to_string()).collect();
+    distinct_places(known.iter().map(String::as_str)) >= needed(net.places())
+}
+
 pub(crate) fn ask_ahead(net: &Net, asks: Asks) -> bool {
     if asks.is_empty() || !holds_ahead(net) {
         return false;
@@ -260,9 +273,12 @@ pub(crate) fn ask_ahead(net: &Net, asks: Asks) -> bool {
     }
     let mut each: Asks = Vec::new();
     for a in asks {
-        if !each.contains(&a) {
+        if !each.contains(&a) && !known_at_enough(net, &a) {
             each.push(a);
         }
+    }
+    if each.is_empty() {
+        return true;
     }
     node::ask_ahead(net.eps(), net.chain(), &|_: &mut dyn rpc::Endpoint, _, _| each.clone());
     true

@@ -339,9 +339,13 @@ const FULL_ENTRIES: &[Entry] = &[
     e("miknah-key-", "miknah_vault::seam::KEYFILE_PREFIX", Role::ProductName, S_PRODUCT),
     e("miknah:", "app::house::openurl::SCHEME", Role::ProductName, S_PRODUCT),
     e("miknah-app", "app::house::WRITER", Role::ProductName, S_PRODUCT),
-    e("Miknah", "app::app_name::APP_NAME", Role::ProductName, S_PRODUCT),
+    e_at("Miknah", "app::app_name::APP_NAME", &["miknah_os::house::CAME_BY", "miknah_export::flow::BRAND"], Role::ProductName, S_PRODUCT),
+    e("miknah-logic.abi.json", "miknah_standard::proposal::LOGIC_ABI_NAME", Role::FileName, S_PRODUCT),
+    e("miknah-instance.abi.json", "miknah_standard::proposal::INSTANCE_ABI_NAME", Role::FileName, S_PRODUCT),
+    e("miknah.statement/1", "miknah_statement::V_STATEMENT", Role::DocumentVersion, S_PRODUCT),
     e("kaptonia/miknah", "app::own::UPDATE_REPO", Role::ProductName, S_PRODUCT),
     e("crates/miknah-ui/fonts", "miknah_pack::notices::FONTS", Role::FileName, S_PRODUCT),
+    e("Miknah.app", "app::house::bundle::APP_DIR", Role::FileName, S_PRODUCT),
     e("miknah-window", "miknah_os::unix::TOOLBAR_ID", Role::ProductName, S_PRODUCT),
     e("miknah-entry-key", "miknah_ui::nav::ENTRY_KEY", Role::ProductName, S_PRODUCT),
     e("miknah-mdedit", "miknah_ui::mdedit::ID_HEAD", Role::ProductName, S_PRODUCT),
@@ -404,6 +408,11 @@ const FULL_ENTRIES: &[Entry] = &[
     e(crate::trace::CAP_ENV, "miknah_literals::trace::CAP_ENV", Role::Environment, S_ENV),
     e("MIKNAH_DESK_HOME", "miknah_vault::home::HOME_ENV", Role::Environment, S_ENV),
     e("MIKNAH_LAUNCH", "app::house::seam::ENV_LAUNCH", Role::Environment, S_ENV),
+    e("MIKNAH_NOTIFY_FILE", "app::notifier::NOTIFY_FILE_ENV", Role::Environment, S_ENV),
+    e("notify.log", "app::notifier::NOTIFY_FILE", Role::FileName, S_LOCAL),
+    e("real-notify", "app::notifier::FEATURE", Role::ProductName, S_PRODUCT),
+    e("MIKNAH_TOAST_TITLE", "app::notifier::program::TOAST_TITLE", Role::Environment, S_ENV),
+    e("MIKNAH_TOAST_BODY", "app::notifier::program::TOAST_BODY", Role::Environment, S_ENV),
     e("MIKNAH_REST_KEYS", "miknah_vault::chainx::REST_KEYS_ENV", Role::Environment, S_ENV),
     e("MIKNAH_CLI_LINK_DIR", "miknah_os::cli_path::ENV_DIR", Role::Environment, S_ENV),
     e(crate::constants::ATTEST_HOST_VAR, "miknah_literals::constants::ATTEST_HOST_VAR", Role::Environment, S_ENV),
@@ -532,7 +541,7 @@ mod tests {
     #[test]
     fn counts_match_the_claim() {
         let n = |r: Role| ENTRIES.iter().filter(|x| x.role == r).count();
-        assert_eq!(n(Role::DocumentVersion), 11, "nine documents of the four laws, the company proposal file and the complaint file");
+        assert_eq!(n(Role::DocumentVersion), 12, "nine documents of the four laws, the company proposal file, the complaint file and the statement");
         assert_eq!(n(Role::TypedDataType), 15, "six of the terms, seven actions, two of the amendment");
         assert_eq!(n(Role::TransportPrefix), 5, "the five prefixes a text may open with");
         assert_eq!(n(Role::TransactionKind), 25, "the twenty-one the standard lists and four more this product sends or meets");

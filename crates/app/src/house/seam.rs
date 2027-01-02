@@ -4,6 +4,7 @@ pub const V_SKIN: &str = "skin";
 pub const V_I18N: &str = "i18n";
 pub const V_DRIVE: &str = "drive";
 pub const V_WINDOW: &str = "window";
+pub const V_BUNDLE: &str = "bundle";
 pub const OPEN: &str = "--open";
 
 pub const ENV_LAUNCH: &str = "MIKNAH_LAUNCH";
@@ -19,8 +20,10 @@ pub const PAGE_CANDS: &str = "cands";
 pub const PAGE_PAPERS: &str = "offers";
 pub const PAGE_DUES: &str = "dues";
 pub const PAGE_QUEUE: &str = "queue";
+pub const PAGE_ALERTS: &str = "alerts";
 pub const PAGE_SETTINGS: &str = "settings";
 pub const PAGE_WALLET: &str = "wallet";
+pub const PAGE_EXPORT: &str = "export";
 
 pub const ROUTE_WORDS: &str = "words";
 pub const ROUTE_BACKUP: &str = "backup";

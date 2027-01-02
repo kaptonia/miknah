@@ -33,12 +33,18 @@ impl From<miknah_cands::fault::Fault> for Fault {
 
 pub const E_CANDS_NOT_CHOOSABLE: &str = "E_CANDS_NOT_CHOOSABLE";
 
-fn chains(c: &Ctx) -> R<Vec<u64>> {
-    if let Some(x) = c.asked_chain {
-        return Ok(vec![x]);
-    }
+fn added(c: &Ctx, first: Option<u64>) -> R<Vec<u64>> {
     let held = miknah_vault::store::home_settings(&c.data, &c.who()?)?.unwrap_or_default();
-    Ok(miknah_vault::chains::trade_chains(&held))
+    let more = miknah_vault::chains::trade_chains(&held).into_iter().filter(|x| Some(*x) != first);
+    Ok(first.into_iter().chain(more).collect())
+}
+
+fn opened(c: &Ctx, first: Option<u64>) -> R<Vec<Reach>> {
+    let typed = ["--endpoint", "--table"].iter().any(|k| c.flags.one(k).is_some());
+    Ok(match first.filter(|_| typed) {
+        Some(one) => reach(c, &[one]),
+        None => reach(c, &added(c, first)?),
+    })
 }
 
 fn reach(c: &Ctx, chains: &[u64]) -> Vec<Reach> {
@@ -147,11 +153,13 @@ pub fn read(c: &Ctx, rows: Vec<Row>) -> R<Book> {
 }
 
 pub fn read_bound(c: &Ctx, rows: Vec<Row>, seat: Option<&Seated>) -> R<(Book, Option<Bound>)> {
-    let own = chains(c)?;
-    let more = seat.map(|x| x.chain).filter(|x| !own.contains(x));
-    let nets = reach(c, &own.iter().copied().chain(more).collect::<Vec<_>>());
+    let mut nets = opened(c, c.asked_chain)?;
+    let own: Vec<u64> = c.asked_chain.map_or_else(|| nets.iter().map(|(x, _)| *x).collect(), |x| vec![x]);
+    if let Some(x) = seat.map(|x| x.chain).filter(|x| nets.iter().all(|(n, _)| n != x)) {
+        nets.extend(reach(c, &[x]));
+    }
     at_once(c, &nets, || {
-        let seen = view::read(&nets[..own.len()], rows);
+        let seen = view::read(&nets, &own, rows);
         let (signed, titles) = signed(c, &nets, &seen)?;
         Ok((Book { seen, signed, titles }, seat.map(|x| law_of(&nets, x))))
     })?
@@ -346,7 +354,7 @@ fn address(f: &Flags) -> R<String> {
 
 fn add(c: &Ctx, f: &Flags) -> R<Out> {
     let side = Side::of(f.need("--kind")?).ok_or_else(|| Fault::Arg("--kind 只收 judge 或 guild".into()))?;
-    let row = table::add(&c.data, &c.writer, c.now, &c.who()?, &chains(c)?, side, f.need("--candidate")?, f.need("--label")?)?;
+    let row = table::add(&c.data, &c.writer, c.now, &c.who()?, &added(c, c.asked_chain)?, side, f.need("--candidate")?, f.need("--label")?)?;
     Ok(ok(vec![("candidate", s(row.address)), ("count", count(listed(c)?.len())), ("kind", s(row.kind))]))
 }
 
@@ -376,11 +384,7 @@ pub fn used(c: &Ctx, address: &str) -> R<usize> {
 }
 
 fn beside(c: &Ctx, chain: u64) -> Vec<Reach> {
-    let typed = ["--endpoint", "--table"].iter().any(|k| c.flags.one(k).is_some());
-    let held = c.who().ok().and_then(|me| miknah_vault::store::home_settings(&c.data, &me).ok().flatten());
-    let more = held.filter(|_| !typed).map(|h| miknah_vault::chains::trade_chains(&h)).unwrap_or_default();
-    let all: Vec<u64> = std::iter::once(chain).chain(more.into_iter().filter(|x| *x != chain)).collect();
-    reach(c, &all)
+    opened(c, Some(chain)).unwrap_or_else(|_| reach(c, &[chain]))
 }
 
 pub fn with_kin<X>(c: &Ctx, chain: u64, run: impl FnOnce(&miknah_chain::Net, &[miknah_chain::Net]) -> X) -> R<X> {
@@ -390,7 +394,7 @@ pub fn with_kin<X>(c: &Ctx, chain: u64, run: impl FnOnce(&miknah_chain::Net, &[m
     at_once(c, &nets, || run(net, &kin))
 }
 
-fn on_one(c: &Ctx, chain: u64, who: &[(Side, String)]) -> Vec<Got> {
+pub(crate) fn on_one(c: &Ctx, chain: u64, who: &[(Side, String)]) -> Vec<Got> {
     let away = |why: String| who.iter().map(|_| Err(miknah_cands::fault::Absent::Unreachable(why.clone()))).collect();
     let nets = beside(c, chain);
     let net = match &nets[0].1 {
@@ -402,10 +406,14 @@ fn on_one(c: &Ctx, chain: u64, who: &[(Side, String)]) -> Vec<Got> {
 }
 
 pub fn fits(c: &Ctx, t: &Terms, parties: &[&str]) -> Vec<Fit> {
+    fits_beside(c, t, parties).into_iter().map(|(f, _)| f).collect()
+}
+
+pub fn fits_beside(c: &Ctx, t: &Terms, parties: &[&str]) -> Vec<(Fit, usize)> {
     let side = |x: &miknah_terms::doc::Candidate| if matches!(x.who, Who::Judge(_)) { Side::Judge } else { Side::Guild };
     let who: Vec<(Side, String)> = t.candidates.iter().map(|x| (side(x), x.who.address().to_ascii_lowercase())).collect();
     let got = on_one(c, t.chain_id, &who);
-    let one = |(x, g): (&miknah_terms::doc::Candidate, &Got)| fit(g, &Asks { token: &t.token, fee: Some(t.fee), parties, signed: Some((&x.amanah_hash, &x.quote.bytes)) });
+    let one = |(x, g): (&miknah_terms::doc::Candidate, &Got)| (fit(g, &Asks { token: &t.token, fee: Some(t.fee), parties, signed: Some((&x.amanah_hash, &x.quote.bytes)) }), g.as_ref().map_or(0, |d| members_of(d).len()));
     t.candidates.iter().zip(&got).map(one).collect()
 }
 
@@ -432,7 +440,7 @@ pub fn taken_up(c: &Ctx, said: &str, p: &Pick<'_>) -> R<miknah_galeed::Value> {
     let side = kept.unwrap_or(side);
     let at = match side {
         Side::Guild if kept.is_some() => said.to_ascii_lowercase(),
-        _ => table::target(side, &[p.chain], said)?,
+        _ => table::target(side, &added(c, Some(p.chain))?, said)?,
     };
     let got = on_one(c, p.chain, &[(side, at.clone())]).pop().ok_or_else(|| Fault::State("一位也没有".into()))?;
     match fit(&got, &Asks { token: p.token, fee: p.fee, parties: p.parties, signed: None }) {
@@ -446,35 +454,69 @@ pub fn taken_up(c: &Ctx, said: &str, p: &Pick<'_>) -> R<miknah_galeed::Value> {
 }
 
 pub struct Fresh {
+    pub address: String,
     pub value: miknah_galeed::Value,
-    pub members: usize,
+    pub members: Vec<String>,
+}
+
+fn members_of(d: &Detail) -> Vec<String> {
+    if let Detail::Guild(g) = d { g.panel.as_ref().map(|x| x.members.iter().map(|m| m.to_ascii_lowercase()).collect()).unwrap_or_default() } else { Vec::new() }
+}
+
+pub fn panel_kept(rows: &[(String, Vec<String>)]) -> String {
+    rows.iter().filter(|(_, m)| !m.is_empty()).map(|(g, m)| format!("{}={}", g.to_ascii_lowercase(), m.join(","))).collect::<Vec<_>>().join(";")
+}
+
+pub fn panel_moved(kept: &str, guild: &str, now: &[String]) -> Option<(Vec<String>, Vec<String>)> {
+    let was: Vec<String> = kept.split(';').filter_map(|x| x.split_once('=')).find(|(g, _)| g.eq_ignore_ascii_case(guild)).map(|(_, m)| m.split(',').map(str::to_string).collect())?;
+    let not_in = |a: &[String], b: &[String]| a.iter().filter(|x| !b.iter().any(|y| y.eq_ignore_ascii_case(x))).map(|x| x.to_ascii_lowercase()).collect::<Vec<_>>();
+    let (added, gone) = (not_in(now, &was), not_in(&was, now));
+    (!added.is_empty() || !gone.is_empty()).then_some((added, gone))
 }
 
 fn side_of(guild: bool) -> Side {
     if guild { Side::Guild } else { Side::Judge }
 }
 
-pub fn fresh(c: &Ctx, held: &[miknah_draft::picks::Pick], p: &Pick<'_>) -> R<Vec<Fresh>> {
+pub enum Again {
+    Now(Fresh),
+    No(&'static str),
+    Unread(String),
+}
+
+pub fn each_again(c: &Ctx, held: &[miknah_draft::picks::Pick], p: &Pick<'_>, anew: bool) -> Vec<Again> {
     use miknah_galeed::Value as V;
     let who: Vec<(Side, String)> = held.iter().map(|x| (side_of(x.guild), x.address.to_ascii_lowercase())).collect();
     let got = on_one(c, p.chain, &who);
-    let (mut out, mut no, mut unread) = (Vec::new(), Vec::new(), Vec::new());
+    let mut out = Vec::new();
     for (x, g) in held.iter().zip(&got) {
         let quote = miknah_galeed::hexform::decode_digits(x.quote.trim_start_matches("0x").as_bytes()).unwrap_or_default();
         let signed = Asks { token: p.token, fee: p.fee, parties: p.parties, signed: Some((&x.amanah, &quote)) };
         let fit = match fit(g, &signed) {
             Fit::Not(miknah_cands::fit::Why::QuoteMoved) => fit(g, &Asks { signed: None, ..signed }),
+            Fit::Not(miknah_cands::fit::Why::CovenantMoved) if anew => fit(g, &Asks { signed: None, ..signed }),
             f => f,
         };
         match (&fit, g.as_ref().ok().and_then(|d| Some((d, d.quote_in(p.token)?)))) {
             (Fit::Choosable, Some((d, q))) => {
-                let members = if let Detail::Guild(g) = d { g.panel.as_ref().map_or(0, |x| x.members.len()) } else { 0 };
                 let now = q.spelling.clone();
                 let value = V::Obj(vec![("amanahHash".into(), V::Str(d.amanah().to_ascii_lowercase())), (side_of(x.guild).word().into(), V::Str(x.address.clone())), ("quote".into(), V::Str(now))]);
-                out.push(Fresh { value, members });
+                out.push(Again::Now(Fresh { address: x.address.to_ascii_lowercase(), value, members: members_of(d) }));
             }
-            (Fit::Unread(why), _) => unread.push((x.address.clone(), why.clone())),
-            (f, _) => no.push((x.address.clone(), f.why().unwrap_or("quoteNone").to_string())),
+            (Fit::Unread(why), _) => out.push(Again::Unread(why.clone())),
+            (f, _) => out.push(Again::No(f.why().unwrap_or("quoteNone"))),
+        }
+    }
+    out
+}
+
+pub fn fresh(c: &Ctx, held: &[miknah_draft::picks::Pick], p: &Pick<'_>) -> R<Vec<Fresh>> {
+    let (mut out, mut no, mut unread) = (Vec::new(), Vec::new(), Vec::new());
+    for (x, got) in held.iter().zip(each_again(c, held, p, false)) {
+        match got {
+            Again::Now(f) => out.push(f),
+            Again::Unread(why) => unread.push((x.address.clone(), why)),
+            Again::No(why) => no.push((x.address.clone(), why.to_string())),
         }
     }
     let told = |rows: &[(String, String)]| rows.iter().map(|(a, w)| format!("{a}:{w}")).collect::<Vec<_>>().join(", ");
@@ -492,21 +534,44 @@ pub fn fresh(c: &Ctx, held: &[miknah_draft::picks::Pick], p: &Pick<'_>) -> R<Vec
 pub const E_OFFER_CAND_OUT: &str = "E_OFFER_CAND_OUT";
 pub const E_OFFER_CAND_UNREAD: &str = "E_OFFER_CAND_UNREAD";
 
-pub fn standing_still(c: &Ctx, t: &Terms, pick: u64, parties: &[&str]) -> R<()> {
+pub fn standing_still(c: &Ctx, t: &Terms, pick: u64, parties: &[&str]) -> R<Vec<String>> {
     let x = &t.candidates[pick as usize];
     let side = side_of(matches!(x.who, Who::Guild(_)));
     let at = x.who.address().to_ascii_lowercase();
     let got = on_one(c, t.chain_id, &[(side, at.clone())]);
     let g = got.first().ok_or_else(|| Fault::State("一位也没有".into()))?;
     match fit(g, &Asks { token: &t.token, fee: Some(t.fee), parties, signed: Some((&x.amanah_hash, &x.quote.bytes)) }) {
-        Fit::Choosable => Ok(()),
+        Fit::Choosable => Ok(g.as_ref().map(members_of).unwrap_or_default()),
         Fit::Unread(why) => Err(Fault::down("C8", E_OFFER_CAND_UNREAD, format!("{at}:{why}"))),
         Fit::Not(w) => Err(Fault::down("C8", E_OFFER_CAND_OUT, format!("{at}:{}", w.word()))),
     }
 }
 
+pub fn seated(chain: u64, d: &miknah_standard::order::Deal) -> Seated {
+    let (guild, picked) = (d.by_guild(), d.picked());
+    let (side, who) = if guild { (Side::Guild, &picked.guild) } else { (Side::Judge, &picked.judge) };
+    Seated { side, address: who.to_ascii_lowercase(), chain, word: hex_of(&picked.amanah_hash) }
+}
+
+fn covenant(c: &Ctx) -> R<Out> {
+    let o = book::asked(c)?;
+    let x = seated(o.contract.chain, &o.contract.deal);
+    let got = with_kin(c, x.chain, |net, kin| bound::on(net, kin, x.side, &x.address, &x.word))?;
+    let mut m = o.triple();
+    m.extend([("address", s(&x.address)), ("amanahHash", s(&x.word)), ("kind", s(x.side.word()))]);
+    let v = match got {
+        Bound::Held(v) => v,
+        Bound::Missing => return Err(Fault::down("C8", "E_CANDS_NO_DOCUMENT", "公开的约法里没有合同绑定的那一份").with(m)),
+        Bound::Discarded => return Err(Fault::down("C8", "E_CANDS_UNVERIFIED", "合同绑定的那一份约法没有通过校验").with(m)),
+        Bound::Unread(why) => return Err(Fault::down("C8", "E_CANDS_UNREACHABLE", why).with(m)),
+    };
+    m.extend([("published", v.published.map_or(Out::Null, Out::N)), ("version", v.version.map_or(Out::Null, Out::N)), theirs(x.side, vec![("covenant", s(v.text))])]);
+    Ok(ok(m))
+}
+
 pub fn run(verb: &str, c: &Ctx, f: &Flags) -> Option<R<Out>> {
     Some(match verb {
+        "contract-covenant" => covenant(c),
         "candidate-add" => add(c, f),
         "candidate-list" => list(c),
         "candidate-show" => show(c, f),

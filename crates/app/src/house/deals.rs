@@ -226,7 +226,14 @@ pub(crate) fn listed(sh: &mut Shell, me: &str, got: Result<Arc<Table>, Said>) {
         return;
     }
     let h = sh.deals();
-    let got = bychain::over(&h.table, got);
+    let got = bychain::over(&h.table, got).map(|t| match &h.table {
+        Some(Ok(was)) if !t.told.unread.is_empty() => {
+            let mut t = Table::clone(&t);
+            t.keeps_what_was_told(was);
+            Arc::new(t)
+        }
+        _ => t,
+    });
     let names = got.as_ref().ok().map(|t| t.names.clone());
     if let Ok(t) = &got {
         h.watch(t);

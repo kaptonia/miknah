@@ -5,10 +5,12 @@ use std::time::Duration;
 use zikaron_anchor::action;
 use zikaron_anchor::endpoints::{self, Each, Got};
 use zikaron_anchor::node::{self, IndexTable};
+use zikaron_anchor::rpc;
 use zikaron_anchor::settled::Keep;
+use zikaron_anchor::wire::{Body, W};
 
 use crate::floor::{self, Floor};
-use crate::nodes::Net;
+use crate::nodes::{Net, NetSettings};
 use crate::said::{Fault, R};
 use crate::view::book;
 
@@ -16,6 +18,7 @@ pub struct Home {
     pub machine: PathBuf,
     pub keeper: Option<Arc<dyn Keep>>,
     floors: Mutex<Vec<Floor>>,
+    indexes: Mutex<Vec<(u64, String)>>,
     _by: Option<Given>,
 }
 
@@ -53,7 +56,21 @@ pub(crate) fn way_of_this_action() -> Option<zikaron_net::Choice> {
 
 impl Home {
     pub fn new(machine: impl Into<PathBuf>, keeper: Option<Arc<dyn Keep>>, floors: Vec<Floor>) -> Home {
-        Home { machine: machine.into(), keeper, floors: Mutex::new(floors), _by: None }
+        Home { machine: machine.into(), keeper, floors: Mutex::new(floors), indexes: Mutex::default(), _by: None }
+    }
+
+    pub fn reading(self, settings: &NetSettings) -> Home {
+        let rows = settings.chains.iter().flat_map(|c| c.indexes.iter().map(|i| (c.chain, i.clone()))).collect();
+        Home { indexes: Mutex::new(rows), ..self }
+    }
+
+    fn index_table(&self, opened: &[Net]) -> Vec<(u64, String)> {
+        let mut held = self.indexes.lock().unwrap_or_else(|e| e.into_inner());
+        for net in opened {
+            held.retain(|(chain, _)| *chain != net.chain());
+            held.extend(net.index_nodes());
+        }
+        held.clone()
     }
 
     pub fn by(mut self, way: Option<zikaron_net::Choice>) -> Home {
@@ -80,29 +97,69 @@ impl Home {
     }
 }
 
-pub struct Act {
-    _open: action::Opened,
+static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+struct Silent(Vec<(String, Option<rpc::Trouble>)>);
+
+impl Silent {
+    fn here() -> Silent {
+        let places = ASKED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        Silent(places.into_iter().map(|p| (p.clone(), action::unnamed(&p))).collect())
+    }
+
+    fn goes_on(self) {
+        for (place, said) in self.0 {
+            match said {
+                Some(t) => action::chain_asked(&place, &Err(t)),
+                None if action::unnamed(&place).is_some() => action::chain_asked(&place, &Ok(W::of(Body::Null))),
+                None => {}
+            }
+        }
+    }
 }
 
-fn stand(home: &Home, nets: &[Net], indexes: bool, open: action::Opened) -> Act {
-    let nodes = if indexes { nets.iter().flat_map(Net::index_nodes).collect() } else { Vec::new() };
-    node::read_index_table(IndexTable { nodes, seeded: Vec::new() });
+pub fn asks_again(net: &Net) {
+    for place in net.urls().iter().map(|u| u.place()).filter(|p| action::unnamed(p).is_some()) {
+        action::chain_asked(&place, &Ok(W::of(Body::Null)));
+    }
+}
+
+pub struct Act {
+    open: Option<action::Opened>,
+}
+
+impl Drop for Act {
+    fn drop(&mut self) {
+        let silent = Silent::here();
+        drop(self.open.take());
+        silent.goes_on();
+    }
+}
+
+fn stand(home: &Home, nets: &[Net], begin: impl FnOnce() -> action::Opened) -> Act {
+    let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    for place in nets.iter().flat_map(Net::urls).map(|u| u.place()) {
+        if !asked.contains(&place) {
+            asked.push(place);
+        }
+    }
+    drop(asked);
+    let silent = Silent::here();
+    let open = begin();
+    silent.goes_on();
+    node::read_index_table(IndexTable { nodes: home.index_table(nets), seeded: Vec::new() });
     for net in nets {
         floor::seed(home, net);
     }
-    Act { _open: open }
+    Act { open: Some(open) }
 }
 
 pub fn open(home: &Home, nets: &[Net]) -> Act {
-    stand(home, nets, true, action::open(home.keeper.clone()))
+    stand(home, nets, || action::open(home.keeper.clone()))
 }
 
 pub fn open_behind(home: &Home, nets: &[Net]) -> Act {
-    stand(home, nets, true, action::open_behind(home.keeper.clone()))
-}
-
-pub(crate) fn open_without_index(home: &Home, net: &Net) -> Act {
-    stand(home, std::slice::from_ref(net), false, action::open(home.keeper.clone()))
+    stand(home, nets, || action::open_behind(home.keeper.clone()))
 }
 
 pub fn entry<X>(home: &Home, nets: &[Net], run: impl FnOnce() -> X) -> X {
@@ -115,9 +172,17 @@ where
     P: Send + 'static,
     X: Send + 'static,
 {
+    each_number(parts.into_iter().map(|(net, p)| (net.chain(), (net, p))).collect(), within, move |_, (net, p)| work(net, p), land)
+}
+
+pub fn each_number<P, X>(parts: Vec<(u64, P)>, within: Option<Duration>, work: impl Fn(u64, P) -> R<X> + Send + Sync + 'static, land: impl FnMut(u64, &Got<X, Fault>)) -> Vec<(u64, Got<X, Fault>)>
+where
+    P: Send + 'static,
+    X: Send + 'static,
+{
     let scope = book::scope();
-    let chains = parts.into_iter().map(|(net, p)| Each { chain: net.chain(), part: (net, p), within }).collect();
-    endpoints::each_chain(chains, move |_, (net, p)| book::within_all(&scope, || work(net, p)), land)
+    let chains = parts.into_iter().map(|(chain, part)| Each { chain, part, within }).collect();
+    endpoints::each_chain(chains, move |chain, p| book::within_all(&scope, || work(chain, p)), land)
 }
 
 pub fn side_by_side<I: Send + 'static, X: Send + 'static>(items: Vec<I>, work: impl Fn(I) -> X + Send + Sync + 'static) -> Vec<X> {

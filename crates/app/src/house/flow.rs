@@ -17,6 +17,7 @@ impl Shell {
         match crate::action::spawn_for(self, kind, work) {
             Spawned::Started => {
                 self.desk.stops.retain(|(k, ..)| *k != kind);
+                self.desk.sheets_left.retain(|k| *k != kind);
                 self.desk.stops.push((kind, self.desk.sheet_top.clone().filter(|_| act), stop));
                 self.desk.flying.retain(|(k, _)| *k != kind);
                 self.desk.flying.push((kind, Flying { site, act, shown: act, word: kind.doing(act, false) }));
@@ -59,6 +60,7 @@ impl Shell {
         let mut gone = false;
         for (k, site, s) in self.desk.stops.iter_mut().filter(|(_, site, _)| site.as_deref() == Some(sheet)) {
             gone |= self.tasks.in_flight(*k) && !s.ask();
+            self.desk.sheets_left.push(*k);
             *site = None;
         }
         if gone {
@@ -156,6 +158,7 @@ impl Shell {
         }
         let keyed = self.take_addr();
         self.queue_read();
+        self.mail_again();
         if keyed || moved {
             self.refresh_for(if keyed { Cause::Switch } else { Cause::Endpoints });
         }
@@ -239,12 +242,16 @@ impl Shell {
         }
         self.funds_forget(false);
         self.keys_again();
+        self.ways_turn();
         let failed: Vec<(u64, String)> = r.heads.iter().filter_map(|h| h.got.as_ref().err().map(|(n, _)| (h.chain, n.clone()))).collect();
         crate::house::refresh::note(&mut self.desk.sh.refreshes, crate::house::refresh::Seen { cause: r.cause, read: r.heads.len() - failed.len(), failed, rows: r.rows.as_ref().map_or(0, Vec::len) });
         for h in &r.heads {
             crate::house::sync::land(&mut self.desk.sh, h, r.at);
         }
         self.queue_rows(r.rows);
+        if r.local.is_some() {
+            self.home_held().local = r.local;
+        }
         let asked = std::mem::take(&mut self.desk.sync_asked);
         match self.desk.sh.failed_any().and_then(|o| o.failed.clone().map(|f| (o.chain, f))) {
             Some((chain, (name, why))) if asked => {
@@ -259,7 +266,10 @@ impl Shell {
                 }
             }
         }
+        self.autos_ask();
         self.term_turn(None);
+        self.slow_turn();
+        self.home_held().again();
         self.desk.flush();
     }
 
@@ -411,6 +421,7 @@ impl Shell {
         self.desk.first_until = Some(std::time::Instant::now() + crate::cli_port::FIRST_READ_WAIT);
         self.hold_data();
         self.home_landed();
+        self.mail_unlocked();
         self.queue_read();
         self.book_read();
         self.refresh_for(Cause::Unlock);
@@ -427,10 +438,11 @@ impl Shell {
     }
 
     pub(crate) fn lock_house(&mut self) {
+        self.mail_locked();
         crate::cli_port::locking(self);
         self.desk.consent = None;
         self.desk.layered = false;
-        if self.lock_pending {
+        if self.lock_waits() {
             return;
         }
         self.desk.session.lock();
@@ -456,8 +468,9 @@ impl Shell {
         let said = self.desk.sync_said_at.map(|at| at.saturating_add(SYNC_SAID_SECS)).filter(|end| *end > wall).map(|end| end - wall);
         let clock = self.clock_due().filter(|_| self.period_may());
         let h = &self.desk.held;
-        let again = [&h.docs.asked, &h.docs.look, &h.docs.evidence.asked, &h.term.again, &h.leaves.asked, &h.cands.asked].into_iter().chain(h.allow.as_ref().map(|a| &a.asked)).filter_map(crate::house::docs::Asked::due).min();
-        [period, door, said, clock, again].into_iter().flatten().min().map(|s| std::time::Duration::from_secs(s.max(1)))
+        let again = [&h.docs.look, &h.docs.evidence.asked, &h.term.again, &h.leaves.asked, &h.cands.asked, &h.keys.asked, &h.keys.updates.asked, &h.company.left].into_iter().chain(h.docs.plans.iter().map(|p| &p.asked)).chain(h.allow.as_ref().map(|a| &a.asked)).filter_map(crate::house::docs::Asked::due).min();
+        let watch = if self.house_in_flight(Kind::Watch) { None } else { self.keys_wait() };
+        [period, door, said, clock, again, watch].into_iter().flatten().min().map(|s| std::time::Duration::from_secs(s.max(1)))
     }
 
     pub(crate) fn sending(&self) -> bool {
@@ -472,6 +485,7 @@ impl Shell {
     }
 
     fn open_turn(&mut self) {
+        self.keys_turn();
         if !self.unlocked() || self.desk.addr.is_empty() {
             return;
         }
@@ -513,6 +527,8 @@ impl Shell {
             self.clock_turn();
             self.draw_turn();
         }
+        self.post_turn();
+        self.home_turn();
         if self.desk.sync_said_at.is_some_and(|at| wall_now() >= at.saturating_add(SYNC_SAID_SECS)) {
             self.desk.sync_said_at = None;
         }
@@ -527,7 +543,14 @@ impl Shell {
         if !self.tasks.in_flight(kind) {
             self.desk.flying.retain(|(k, _)| *k != kind);
         }
+        let gone = self.desk.sheets_left.contains(&kind);
+        let shown = if gone && fl.act { Some(self.desk.held.said.take()) } else { None };
         crate::house::landed::land(self, got, stale, fl);
+        if let Some(shown) = shown {
+            if let Some(s) = std::mem::replace(&mut self.desk.held.said, shown) {
+                self.desk.sh.toast(Toast { next: crate::house::docs::refused_line(&s), ..Toast::refused(&s) });
+            }
+        }
     }
 
     pub(crate) fn house_failed(&mut self, kind: Kind, f: &crate::fault::Fault) {

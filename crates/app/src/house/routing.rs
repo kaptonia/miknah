@@ -12,7 +12,9 @@ pub fn place_of(p: Option<Page>) -> Place {
         Some(Page::Dues) => Place::View(View::Dues, 0),
         Some(Page::Cands) => Place::View(View::Cands, 0),
         Some(Page::Wallet) => Place::View(View::Wallet, 0),
+        Some(Page::Export) => Place::View(View::Export, 0),
         Some(Page::Queue) => Place::View(View::Queue, 0),
+        Some(Page::Alerts) => Place::View(View::Alerts, 0),
         Some(Page::Settings) => Place::SettingsHome,
     }
 }
@@ -26,7 +28,9 @@ pub fn page_of(place: Place) -> Option<Option<Page>> {
         Place::View(View::Dues, _) => Some(Some(Page::Dues)),
         Place::View(View::Cands, _) => Some(Some(Page::Cands)),
         Place::View(View::Wallet, _) => Some(Some(Page::Wallet)),
+        Place::View(View::Export, _) => Some(Some(Page::Export)),
         Place::View(View::Queue, _) => Some(Some(Page::Queue)),
+        Place::View(View::Alerts, _) => Some(Some(Page::Alerts)),
         Place::SettingsHome | Place::Settings(_) => Some(Some(Page::Settings)),
         Place::Page(_) => None,
     }
@@ -51,7 +55,8 @@ pub fn details(sh: &Shell) -> Vec<Route> {
             let claim = kind.map(|k| Detail::Claim(id.clone(), k.at.map_or_else(|| "new".to_string(), |i| i.to_string())));
             [Some(Detail::Paper(id.clone())), claim].into_iter().flatten().collect()
         }).unwrap_or_default(),
-        None | Some(Page::Contracts | Page::Book | Page::Dues | Page::Wallet | Page::Settings) => Vec::new(),
+        Some(Page::Alerts) => held.post.talks_open.then_some(Detail::Talks).into_iter().collect(),
+        None | Some(Page::Contracts | Page::Book | Page::Dues | Page::Wallet | Page::Export | Page::Settings) => Vec::new(),
     };
     all.into_iter().map(Route::House).collect()
 }
@@ -72,6 +77,7 @@ pub fn up_step(top: &Route) -> Option<Closing> {
     let Route::House(d) = top else { return None };
     let step = match d {
         Detail::Sent(_) => Step::QueueOpen,
+        Detail::Talks => Step::MsgTalks,
         Detail::Cand(_) | Detail::Member(..) | Detail::Lapse(..) => Step::CandOpen,
         Detail::Doc(..) => Step::DocOpen,
         Detail::Term(..) => Step::TermOpen,
@@ -102,6 +108,7 @@ pub fn turned(layers: &[Route], to: &Route) -> Turned {
 
 pub fn open_step(d: &Detail) -> (Step, Vec<(&'static str, String)>) {
     match d {
+        Detail::Talks => (Step::MsgTalks, vec![("open", "true".to_string())]),
         Detail::Sent(tx) => (Step::QueueOpen, vec![("tx", tx.clone())]),
         Detail::Cand(a) => (Step::CandOpen, vec![("a", a.clone())]),
         Detail::Member(a, m) => (Step::CandOpen, vec![("a", a.clone()), ("member", m.clone())]),
@@ -117,7 +124,7 @@ pub fn open_step(d: &Detail) -> (Step, Vec<(&'static str, String)>) {
 }
 
 pub fn section_of(name: &str) -> Option<Section> {
-    crate::nav::sections(crate::roles::Role::Author).into_iter().find(|s| s.as_str() == name)
+    crate::nav::sections(crate::roles::Role::Author).into_iter().chain(crate::nav::Own::ALL.map(Section::House)).find(|s| s.as_str() == name)
 }
 
 #[cfg(test)]
@@ -139,9 +146,10 @@ mod tests {
 
     #[test]
     fn every_page_has_a_place_and_the_place_leads_back_to_it() {
-        for p in [None, Some(Page::Contracts), Some(Page::Book), Some(Page::Papers), Some(Page::Dues), Some(Page::Cands), Some(Page::Wallet), Some(Page::Queue), Some(Page::Settings)] {
+        for p in [None, Some(Page::Contracts), Some(Page::Book), Some(Page::Papers), Some(Page::Dues), Some(Page::Cands), Some(Page::Wallet), Some(Page::Export), Some(Page::Queue), Some(Page::Settings)] {
             assert_eq!(page_of(place_of(p)), Some(p));
         }
-        assert!(["identity", "network", "tokens", "about"].iter().all(|n| section_of(n).is_some()) && section_of("company").is_none());
+        assert!(["identity", "network", "tokens", "about", "company"].iter().all(|n| section_of(n).is_some()) && section_of("judge").is_none());
+        assert!(crate::nav::sections(crate::roles::Role::Author).iter().all(|s| s.as_str() != "company"), "victim: one offered a setting not yet open to anyone");
     }
 }

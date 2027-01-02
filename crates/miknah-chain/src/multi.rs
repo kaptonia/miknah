@@ -1,7 +1,9 @@
 use miknah_literals::constants::MULTICALL3;
 use zikaron_anchor::node;
 use zikaron_anchor::trouble::Code;
+use zikaron_core::json::Value;
 
+use crate::form::{row, text};
 use crate::nodes::Net;
 use crate::said::{of_trouble, Fault, R};
 use crate::seam;
@@ -96,6 +98,16 @@ fn whole(net: &Net, asks: &[Ask], block: u64) -> Result<Read<Answers>, (Fault, b
 pub fn read_as_one(net: &Net, asks: &[Ask], at: u64) -> R<Read<Answers>> {
     crate::seam();
     whole(net, asks, at).map_err(|(f, _)| f)
+}
+
+pub fn read_as_one_by(net: &Net, who: &str, asks: &[Ask], at: u64) -> R<Answers> {
+    crate::seam();
+    view::off_the_book(seam::M_CALL)?;
+    let code = miknah::hexfmt::encode(&view::code(net, aggregator()?, at)?.0);
+    let Value::Arr(mut params) = view::call_params(None, who, &encoded(asks)?, at)? else { return Err(Fault::Usage("只读调用的参数该是一列".into())) };
+    params.push(row(vec![(who, row(vec![("code", text(code))]))]));
+    let r = node::ask_call(&net.serving()?, seam::M_CALL, &Value::Arr(params)).map(view::reading_of).map_err(|(t, _)| of_trouble(&t))?;
+    miknah::hexfmt::decode(&r.as_text()?).and_then(|b| decoded(&b, asks.len())).ok_or_else(|| Fault::Endpoint(format!("合批的答读不成({} 件)", asks.len())))
 }
 
 fn part(net: &Net, asks: &[Ask], block: u64) -> R<Read<Answers>> {

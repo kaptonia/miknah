@@ -111,7 +111,7 @@ pub fn law_word(d: &Detail) -> String {
 pub fn absent_words(a: &Absent, guild: bool) -> (String, String) {
     match a {
         Absent::Unreachable(why) => (t(Key::CandsAbsentUnreachable), crate::fill!(Key::CdCannotReach; crate::house::refusal::line(crate::lang::lang(), why.split(':').next().unwrap_or_default(), why))),
-        Absent::NoDocument => (t(Key::CandsAbsentUnreachable), t(if guild { Key::CdNoDocGuild } else { Key::CdNoDoc })),
+        Absent::NoDocument => (t(Key::CandsAbsentUnreachable), t(if guild { Key::CdNoDocGuild } else { Key::ErrECANDSNODOCUMENT })),
         Absent::Malformed(why) => (t(Key::CandsFlawed), crate::fill!(Key::CdCheckFailed; why)),
         Absent::Unverified(why) => (t(Key::CandsAvailBad), crate::fill!(Key::CdCheckFailed; why)),
         Absent::Retired => (t(Key::CdRetired), t(Key::CdRetired)),
@@ -187,9 +187,7 @@ impl Shell {
     pub(crate) fn bench_chosen(&self) -> Option<Seated> {
         let crate::house::term::At::Bench(k) = self.desk.held.term.at.last()? else { return None };
         let s = self.desk.held.term.stands(k)?;
-        let (guild, picked) = (s.deal.by_guild(), s.deal.picked());
-        let (side, who) = if guild { (miknah_cands::table::Side::Guild, &picked.guild) } else { (miknah_cands::table::Side::Judge, &picked.judge) };
-        Some(Seated { side, address: who.to_ascii_lowercase(), chain: k.chain, word: miknah_standard::order::hex_of(&picked.amanah_hash) })
+        Some(miknah_cli::cands::seated(k.chain, &s.deal))
     }
 
     pub(crate) fn bench_reads(&mut self) {
@@ -255,8 +253,11 @@ pub(crate) fn landed(sh: &mut Shell, me: &str, got: Result<Arc<Came>, Said>, sta
     if !me.eq_ignore_ascii_case(&sh.desk.addr) {
         return;
     }
+    let told = std::mem::take(&mut sh.cands().told);
+    if told {
+        sh.autos_ask();
+    }
     let h = sh.cands();
-    let told = std::mem::take(&mut h.told);
     match got {
         Ok(c) => {
             let listed = miknah_cands::table::read(&sh.desk.data, &sh.desk.addr).map(|r| r.len());

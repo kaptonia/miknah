@@ -17,20 +17,8 @@ const fn of_preset(n: k7::Network, kind: crate::deploy::Kind, label: Key, at: &'
     Deployment { name: n.name, label, kind, chain_id: n.chain_id, registry: at[0].address, from_block: at[0].from_block, nodes: n.factory, log_indexes: n.log_indexes, own: () }
 }
 
-#[cfg(not(test))]
 pub fn given_indexes(chain: u64) -> &'static [&'static str] {
     miknah_chain::deploy::log_indexes_of(chain)
-}
-
-#[cfg(test)]
-pub fn given_indexes(chain: u64) -> &'static [&'static str] {
-    match chain {
-        1 => &["https://logs.galeed.xyz/mainnet"],
-        10 => &["https://logs.galeed.xyz/optimism"],
-        8_453 => &["https://logs.galeed.xyz/base"],
-        11_155_111 => &["https://logs.galeed.xyz/sepolia"],
-        other => miknah_chain::deploy::log_indexes_of(other),
-    }
 }
 
 pub fn why_said(w: &miknah_send::Why) -> String {
@@ -42,6 +30,7 @@ pub fn why_said(w: &miknah_send::Why) -> String {
         Why::GasNotQty(x) => say(format!("气的估算不是数字:{x}"), format!("Gas estimate is not a number: {x}")),
         Why::NoAddress => say("缺发送者地址".into(), "No sender address".into()),
         Why::NonceUnread { node } => say(format!("{node}:交易序号读不成"), format!("{node}: the transaction count could not be read")),
+        Why::NonceGap { next, nonce } => say(format!("交易序号 {next} 还空着,序号 {nonce} 的这一笔暂时上不了链"), format!("Transaction nonce {next} is still empty, so this one, nonce {nonce}, cannot go on chain yet")),
         Why::OnChain { tx, block, .. } => say(format!("已在链上:{tx},区块 {block}"), format!("Already on chain: {tx}, block {block}")),
         Why::TooEarly { chain, head_time, after } => say(format!("链 {chain} 的最新块时刻是 {head_time},要晚于 {after}"), format!("The latest block on chain {chain} is at {head_time}; it must be later than {after}")),
         other => miknah_send::said(other),

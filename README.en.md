@@ -6,11 +6,11 @@ Miknah is a desktop client for standing service contracts. A provider and a paye
 
 ## Status
 
-The client is under development and has not been released. The standard contracts are not deployed on any chain.
+The client is under development and has not been released. The standard contracts are deployed on six chains: Ethereum mainnet, OP Mainnet and Base, and the test networks Sepolia, OP Sepolia and Base Sepolia; their identities are in [`base/miknah-standard/CODEHASH.md`](base/miknah-standard/CODEHASH.md).
 
-This repository holds the client's source and what it is built against: the specification texts, reference implementations, conformance corpora and standard contracts. What works today is the main path of a contract from start to end: the desktop application with a window and the command-line program `miknah` can both draft, sign an offer, import, activate, pay, submit evidence, sign amendments, terminate and release. The command line can also serve AI assistants over MCP.
+This repository holds the client's source and what it is built against: the specification texts, reference implementations, conformance corpora and standard contracts. The desktop application with a window and the command-line program `miknah` both take a contract from start to end: drafting, signing an offer, importing, activating, paying each period, signing amendments, claims and settlement, submitting evidence and the dossier, messages within a contract, ending and release; there are also key changes, the wallet and crossing chains, notifications and export, and a company can be a party. The command line can also serve AI assistants over MCP. The [user manual](docs/manual.en.md) says how.
 
-Still to come: claims in the window (filing, answering and settling a claim are on the command line only for now), the home page and notifications, messages within a contract, key changes, the wallet and swaps, and companies as parties. The application with a window has only been run on macOS so far.
+There are no packages to install yet; to use it, build it. The application with a window has only been run on macOS so far; on Linux and Windows it has been built and tested, and its window has not yet been opened and looked at.
 
 ## What is in this repository
 
@@ -19,8 +19,11 @@ Still to come: claims in the window (filing, answering and settling a claim are 
 | `crates/` | The client's Rust source: implementations of the four document specifications, chain reading and sending, encrypted local storage and the key store, the desktop window, the command line |
 | `vendor/` | Libraries from [Galeed](https://github.com/kaptonia/galeed) and [Zikaron](https://github.com/kaptonia/zikaron), included as they publish them |
 | `tools/` | Small tools for development and testing |
+| `docs/` | The user manual ([中文](docs/manual.zh.md), [English](docs/manual.en.md)) and the format of a complaint file |
+| `packaging/` | The packaging scripts for macOS, Linux and Windows, and the icon |
 | `base/` | Specification texts, reference implementations, conformance corpora and standard contracts; see the next section |
 | `CLI-SCHEMA.md` | Every command, flag, exit code and refusal of the command line |
+| `BASE-LOCK.json`, `VENDOR-LOCK.json` | The SHA-256 of every file under `base/` and under `vendor/` |
 
 ## Building
 
@@ -49,7 +52,7 @@ sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon
 |---|---|
 | `base/docs/` | Specification texts. Miknah's four document specifications, `miknah.terms/1` (terms), `miknah.link/1` (transport), `miknah.amendment/1` (amendments) and `miknah.dossier/1` (dossiers), and the standard document `miknah-standard-v1.md`, which describes behaviour on chain; also the Galeed specifications and the evidence specifications they rest on |
 | `base/miknah-conformance/` | A reference implementation (Python) of each of the four specifications, the harness contracts, the conformance corpora (881 cases for terms, 728 for transport, 395 for amendments, 416 for dossiers) and the comparison tool. An implementation conforms when it answers byte for byte as these do |
-| `base/miknah-standard/` | Solidity source of the standard contracts and their Foundry tests (385); contract identities are in `CODEHASH.md` |
+| `base/miknah-standard/` | Solidity source of the standard contracts and their Foundry tests (973); contract identities are in `CODEHASH.md` |
 | `base/galeed-conformance/`, `base/galeed-core/` | Reference implementations and corpora for the Galeed specifications; the judge registry, succession book and router contracts |
 | `base/contracts/lib/forge-std/` | The Foundry test library (third party, under its own license) |
 

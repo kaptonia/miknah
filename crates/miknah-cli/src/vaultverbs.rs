@@ -31,6 +31,13 @@ fn dest<'a>(f: &'a Flags, flag: &str) -> R<Dest<'a>> {
     Ok(Dest::File(out))
 }
 
+pub const E_PHRASE_BY_PROGRAM: &str = "E_PHRASE_BY_PROGRAM";
+
+fn looks(c: &Ctx) -> R<miknah_vault::acts::Desk> {
+    c.session()?;
+    Ok(miknah_vault::acts::Desk { lent: true, ..c.desk() })
+}
+
 fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
     let d = c.desk();
     let (address, a) = (f.one("--address"), asked(c, f));
@@ -55,7 +62,7 @@ fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
         "vault-import" => d.import(&a, c.passcode()?)?,
         "vault-import-words" => d.import_words(f.need("--phrase")?, &a, c.passcode()?)?,
         "vault-new-key" => d.new_key(&paper(f)?, &a, c.passcode()?)?,
-        "vault-derive" => d.derive(address, f.one("--role"), c.passcode()?)?,
+        "vault-derive" => looks(c)?.derive(address, f.one("--role"), "")?,
         "vault-lock" => d.lock()?,
         "vault-unlock" => d.unlock(c.passcode()?)?,
         "vault-passcode" => d.passcode(c.passcode()?, f.need("--new-passcode")?, f.need("--again")?)?,
@@ -64,9 +71,14 @@ fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
             let open = f.one("--passcode");
             d.list(open)?.into_iter().filter(|(k, _)| open.is_some() || *k != "count").collect()
         }
-        "vault-accounts" => d.accounts(c.passcode()?)?,
+        "vault-accounts" => looks(c)?.accounts("")?,
         "vault-backup" => d.backup(address, dest(f, "--out")?, f.need("--file-passcode")?, f.need("--again")?, c.passcode()?)?,
-        "vault-phrase" => d.phrase(address, &paper(f)?, c.passcode()?)?,
+        "vault-phrase" => {
+            if c.by_program() {
+                return Err(Fault::named(E_PHRASE_BY_PROGRAM, "凭程序钥不给助记词"));
+            }
+            d.phrase(address, &paper(f)?, c.passcode()?)?
+        }
         "vault-rebuild" => {
             let next = f.need("--new-passcode")?;
             let mut rows = d.rebuild(&file("--file")?, f.need("--file-passcode")?, next, f.need("--again")?)?;
@@ -85,7 +97,7 @@ fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
         "vault-switch" => d.switch(f.need("--address")?, c.passcode()?)?,
         "vault-rename" => d.rename(address, f.need("--label")?, c.passcode()?)?,
         "home-stand" => d.stand()?,
-        "home-measure" => d.measure(address, c.passcode()?)?,
+        "home-measure" => looks(c)?.measure(address, "")?,
         "home-change" => match f.one("--forget") {
             Some(at) => d.forget_home(at, c.passcode()?)?,
             None => d.change_home(address, f.need("--new-home")?, c.passcode()?)?,
@@ -100,8 +112,7 @@ fn vault(verb: &str, c: &Ctx, f: &Flags) -> R<Out> {
             }
             let (identity, passcode) = (f.need("--identity")?, c.passcode()?);
             c.left_to_the_desktop()?;
-            c.session()?;
-            miknah_vault::acts::Desk { lent: true, ..c.desk() }.consent(address, identity, passcode)?
+            looks(c)?.consent(address, identity, passcode)?
         }
         _ => return Err(Fault::State(format!("{verb} 没有接上"))),
     };

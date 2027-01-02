@@ -116,6 +116,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-drive"
+version = "0.1.0"
+dependencies = [
+ "app",
+ "doorword",
+ "eframe",
+ "rustls",
+ "zikaron",
+ "zikaron-anchor",
+ "zikaron-cli",
+ "zikaron-ethbridge",
+ "zikaron-glue",
+ "zikaron-kit",
+ "zikaron-net",
+ "zikaron-os",
+ "zikaron-seal",
+ "zikaron-send",
+ "zikaron-store",
+ "zikaron-ui",
+]
+
+[[package]]
 name = "arboard"
 version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -391,6 +413,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chain-guest"
+version = "0.1.0"
+dependencies = [
+ "zikaron",
+ "zikaron-anchor",
+ "zikaron-net",
+]
+
+[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -630,6 +661,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "doorword"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zikaron-store",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -858,6 +897,10 @@ checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
 dependencies = [
  "num-traits",
 ]
+
+[[package]]
+name = "family-reg"
+version = "0.1.0"
 
 [[package]]
 name = "fax"
@@ -1346,6 +1389,12 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "generic-array",
 ]
+
+[[package]]
+name = "itoa"
+version = "1.0.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jni"
@@ -2587,6 +2636,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_json"
+version = "1.0.151"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3807,6 +3870,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zikaron-campaign"
+version = "0.2.5"
+dependencies = [
+ "zikaron",
+ "zikaron-anchor",
+ "zikaron-seal",
+]
+
+[[package]]
 name = "zikaron-cli"
 version = "0.2.5"
 dependencies = [
@@ -3926,6 +3998,12 @@ dependencies = [
  "egui",
  "zikaron-os",
 ]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zune-core"

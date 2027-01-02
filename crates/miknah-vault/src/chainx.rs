@@ -6,7 +6,7 @@ pub use miknah_send::Why;
 pub use miknah_send::behind as audit;
 pub use miknah_send::checked::{audit_file, FailSaid, Room};
 
-pub use miknah_send::node::{forget_serving, refusal_of, route_of, said, wei, Endpoint, Got, Https, Kind, Layer, NodeAddr, Refusal, Said, Wire, FEE_FACTS, MAX_HEAD_LAG, SEND_BACKOFF, TIP_FACTS, TX_FACTS};
+pub use miknah_send::node::{forget_serving, refusal_of, route_of, said, wei, Endpoint, Kind, Layer, NodeAddr, Refusal, Said, Wire, FEE_FACTS, MAX_HEAD_LAG, SEND_BACKOFF, TIP_FACTS, TX_FACTS};
 
 pub fn is_checked_logs(rel: &str) -> bool {
     rel.strip_prefix(&format!("{}/", miknah_send::checked::DIR)).is_some_and(miknah_send::checked::is_logs)
@@ -294,8 +294,9 @@ pub fn said_of(w: &Why) -> String {
         Why::BalanceNotQty(s) => filln(Key::Tail100, &[s]),
         Why::Funds { need, have } => funds_tail(*need, *have),
         Why::NoNodes => t(Key::Tail084).to_string(),
+        Why::InTheWay { tx, why } => format!("{} · {tx}", said_of(why)),
         Why::Scan { unanswered, .. } => unanswered.iter().map(said_of).collect::<Vec<_>>().join(" · "),
-        Why::GasNotText(_) | Why::GasNotQty(_) | Why::NoAddress | Why::OnChain { .. } | Why::TooEarly { .. } | Why::NonceUnread { .. } => crate::own::why_said(w),
+        Why::GasNotText(_) | Why::GasNotQty(_) | Why::NoAddress | Why::OnChain { .. } | Why::TooEarly { .. } | Why::NonceUnread { .. } | Why::NonceGap { .. } => crate::own::why_said(w),
     }
 }
 
@@ -304,7 +305,7 @@ pub fn funds_tail(need: u128, have: u128) -> String {
 }
 
 pub fn trouble_said(url: &str, t: &rpc::Trouble) -> String {
-    node_words(&miknah_net::sayable(url), t)
+    node_words(&miknah_chain::deploy::said(url), t)
 }
 
 fn node_words(url: &str, t: &rpc::Trouble) -> String {
@@ -350,11 +351,6 @@ pub fn fee_source_line(fees: Option<&miknah_chain::send::Fees>) -> Option<crate:
 pub fn endpoint_at(url: &str) -> Option<Box<dyn rpc::Endpoint + Send>> {
     speak();
     miknah_send::node::endpoint_at(url)
-}
-
-pub fn https(url: &str) -> Option<Https> {
-    speak();
-    Https::new(url)
 }
 
 pub use miknah_send::node::OneRead;

@@ -166,7 +166,6 @@ pub fn no_words(no: &No, party: Seat) -> (String, String) {
         No::Names(Sort::Draft, a) => (crate::fill!(Key::ImDraftNames; short(a)), t(Key::ImSwitchFirst)),
         No::Names(_, a) => (crate::fill!(Key::ImOfferNames; short(a)), t(Key::ImSwitchFirst)),
         No::NotParty(_) => (t(Key::ImNotParty), t(Key::ImSwitchFirst)),
-        No::ByCommandLine(verb) => (crate::fill!(Key::ImTextByCli; format!("{}-{verb}", party.name())), String::new()),
         No::ContractLink => (t(Key::HereContractLink), String::new()),
         No::Stranger => (t(Key::ImStranger), t(Key::ImWholeText)),
     }
@@ -280,13 +279,44 @@ impl Shell {
         self.desk.held.done += 1;
         let of = crate::house::term::Of::new(r.chain_id, &r.instance);
         self.contract_page_of(crate::house::term::At::Contract(of.clone()));
+        self.text_kept(&of, said.trim(), miknah_cli::settles::release_received);
         self.term_sheet(crate::house::term::Sheet::Release { of, theirs: Some(said.trim().to_string()) });
         Ok("放行".into())
+    }
+
+    fn settle_in(&mut self, x: miknah_link::action::Settle, said: &str) -> crate::house::act::Said {
+        if x.by == crate::house::deals::party(self.desk.seat()) {
+            self.desk.held.said = Some(Said::bad("E_TEXT_OWN", ""));
+            return Err(crate::house::refusal::line(crate::lang::lang(), "E_TEXT_OWN", ""));
+        }
+        self.desk.held.done += 1;
+        let of = crate::house::term::Of::new(x.chain_id, &x.instance);
+        self.contract_page_of(crate::house::term::At::Contract(of.clone()));
+        self.term_sheet(crate::house::term::Sheet::Accept { of, text: said.trim().to_string() });
+        Ok("和解".into())
+    }
+
+    pub(crate) fn settle_kept(&mut self, of: &crate::house::term::Of, text: &str) {
+        self.text_kept(of, text, |c, text| miknah_cli::settles::received(c, text).map(|_| ()));
+    }
+
+    fn text_kept(&mut self, of: &crate::house::term::Of, text: &str, keep: impl FnOnce(&miknah_cli::home::Ctx, &str) -> miknah_cli::fault::R<()>) {
+        if self.term().settled_in.as_deref() == Some(text) || self.write_why(crate::house::shell::Write::Local).is_some() {
+            return;
+        }
+        let Ok(session) = self.desk.session.fork() else { return };
+        self.term().settled_in = Some(text.to_string());
+        let kept = crate::house::refresh::ctx_of(session, &self.desk.data, &self.desk.addr, self.desk.seat(), self.desk.pace_now()).and_then(|c| keep(&c, text).map_err(|f| Said::bad(f.token(), f.detail())));
+        match kept {
+            Ok(_) => drop(self.term_look(of)),
+            Err(s) => self.desk.sh.toast(Toast::refused(&s)),
+        }
     }
 
     pub(crate) fn text_in(&mut self, said: &str) -> crate::house::act::Said {
         match came::text(said) {
             Ok(Came::Release(r)) => self.release_in(r, said),
+            Ok(Came::Settle(x)) => self.settle_in(x, said),
             Ok(Came::Receipt(r)) => {
                 if self.spent_receipt(&r)? {
                     return Ok("回执".into());
@@ -415,17 +445,4 @@ fn land(sh: &mut Shell) {
     sh.desk.goto = Some(Some(crate::house::parts::Page::Papers));
     let _ = crate::house::act::apply(sh, Act::with(Step::Page, &[("to", crate::house::seam::PAGE_PAPERS)]));
     sh.term_back(true);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_settlement_offer_names_the_verb_that_answers_it() {
-        for seat in Seat::ALL {
-            let (head, next) = no_words(&No::ByCommandLine("settle"), seat);
-            assert!(head.ends_with(&format!("{}-settle", seat.name())) && next.is_empty(), "victim: one sent to the command line and not told what to type there: {head} {next}");
-        }
-    }
 }

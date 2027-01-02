@@ -305,7 +305,7 @@ impl Desk {
     pub fn bring_back(&self, file: &str, file_password: &str, passcode: &str) -> R<Rows> {
         use crate::whole::Was;
         let (got, was) = crate::whole::bring_back(&self.data, file, file_password, passcode, self.now)?;
-        let say = |(zh, en): (&str, &str)| s(if crate::lang::lang() == crate::lang::Lang::Zh { zh } else { en });
+        let say = |(zh, en): (&str, &str)| s(if miknah_literals::misuse::lang() == miknah_literals::misuse::Lang::Zh { zh } else { en });
         let mut after: Vec<Out> = crate::whole::restored_says().into_iter().map(say).collect();
         let mut rows = vec![("count", n(got.summary.records)), ("file", s(file))];
         match was {
@@ -362,7 +362,7 @@ impl Desk {
         let open = self.open(passcode)?;
         let at = crate::rooms::forget(&open, at)?;
         let (zh, en) = FORGOTTEN;
-        let after = if crate::lang::lang() == crate::lang::Lang::Zh { zh } else { en };
+        let after = if miknah_literals::misuse::lang() == miknah_literals::misuse::Lang::Zh { zh } else { en };
         let mut rows = vec![("after", Out::A(vec![s(after)])), ("forgotten", s(at.display().to_string()))];
         rows.extend(kept_rows());
         Ok(rows)

@@ -88,8 +88,9 @@ pub fn release(serving: Vec<u8>, paying: Vec<u8>) -> Act {
     Act::Release { serving, paying }
 }
 
-pub fn addresses(d: &Deal, l: &Live, me: Party, key: &str) -> Vec<String> {
-    let mut all = vec![key.to_string(), consent::fund_now(d, l, me).to_string()];
+pub fn addresses(d: &Deal, l: &Live, me: Party, keys: &[String]) -> Vec<String> {
+    let mut all = keys.to_vec();
+    all.extend([l.current(me).to_string(), consent::fund_now(d, l, me).to_string()]);
     if me == Party::Serving {
         all.push(consent::payout_now(d, l).to_string());
     }

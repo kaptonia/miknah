@@ -1,4 +1,4 @@
-use miknah_chain::read::{both, logs_asked_ahead, logs_asked_whole, records_from, side_by_side, LogAsk};
+use miknah_chain::read::{both, logs_asked_whole, records_from, side_by_side, LogAsk};
 use miknah_chain::seam::Upto;
 use miknah_chain::Net;
 use miknah_literals::constants as k7;
@@ -84,7 +84,6 @@ fn rows_of(net: &Net, at: u64, who: &[String]) -> Result<Vec<In>, Absent> {
     let events = vec![hex_of(&sol::PUBLISHED.topic0()), hex_of(&sol::STATUS_CHANGED.topic0())];
     let named = who.iter().map(|a| miknah_scan::log::address_topic(a)).collect::<Result<Vec<String>, _>>().map_err(|e| Absent::Unverified(e.detail()))?;
     let asks: Vec<LogAsk> = named.into_iter().map(|n| LogAsk::named(Some(reg), vec![events.clone(), vec![n]], 1, from, Upto::Block(at))).collect();
-    logs_asked_ahead(net, &asks);
     let own = net.clone();
     let mut rows = Vec::new();
     for got in side_by_side(asks, move |a| logs_asked_whole(&own, &a)) {

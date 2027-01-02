@@ -5,8 +5,17 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "A local relay and file server for case post, and a judge actor that sets up, pulls, fetches and answers receipts, for tests on this machine"
 
 [dependencies]
 miknah = { path = "../miknah" }
 miknah-casepost = { path = "../miknah-casepost" }
 miknah-net = { path = "../miknah-net" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+miknah-casepost = { path = "../miknah-casepost", features = ["testing"] }
+
+[[bin]]
+name = "casepost-stand"
+path = "src/main.rs"

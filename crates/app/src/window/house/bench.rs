@@ -187,12 +187,11 @@ impl Win {
     }
 
     fn bench_quote(&mut self, ui: &mut egui::Ui, k: &Of, s: &Standing, chosen: &str, guild: bool) {
-        let c = self.term_coin(s);
         let listed = self.shell.desk.held.cands.rows.as_ref().and_then(|r| r.as_ref().ok()).is_some_and(|r| r.iter().any(|r| r.row.address.eq_ignore_ascii_case(chosen)));
         let mut open = false;
         card::section(ui, t(Key::BnQuotesAt), "", |ui| {
             card::form(ui, |ui, f| {
-                super::contracts::quote_rows(ui, f, s, &c);
+                super::contracts::quote_rows(ui, f, s, &self.shell.desk.data);
                 let word = t(if guild && !miknah_standard::state::spent(&s.live) { Key::CdRedraw } else { Key::CdNoJudgeLeft });
                 if listed {
                     open = f.go(ui, t(Key::CdNoJudge), word, true, "").clicked();

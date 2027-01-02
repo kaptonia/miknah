@@ -189,7 +189,7 @@ pub fn stands_on(h: &crate::settings::Settings, ground: crate::chains::Ground, t
     match ground {
         crate::chains::Ground::Factory => crate::chains::is_factory_set(h, testing),
         crate::chains::Ground::On(_) if testing => crate::chains::is_factory_set(h, true),
-        crate::chains::Ground::On(chain) => h.testing == testing && crate::chains::all_chains(h) == [chain],
+        crate::chains::Ground::On(chain) => h.testing == testing && crate::chains::all_chains(h) == [chain] && h.chain(chain).is_some_and(|c| !c.nodes.is_empty()),
     }
 }
 

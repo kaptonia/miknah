@@ -64,6 +64,7 @@ pub struct Size {
     pub rungs: u64,
     pub members: u64,
     pub routed: bool,
+    pub state: u64,
 }
 
 const APPROVE: u64 = 60_000;
@@ -81,7 +82,13 @@ pub fn room(step: Step, s: &Size) -> u64 {
         Step::Draw => (DRAW.saturating_add(DRAW_PER_MEMBER.saturating_mul(s.members)).saturating_add(if s.routed { ROUTED } else { 0 }), 2, s.routed),
         Step::Dossier => (DOSSIER, 0, false),
     };
-    miknah_chain::send::limit_of(gas, pushes, routed).unwrap_or(miknah_literals::constants::TX_GAS_MAX)
+    let new = match step {
+        Step::Approve | Step::Dossier => 1,
+        Step::Deploy => 2,
+        Step::Init => s.types.saturating_add(s.rungs).saturating_mul(2).saturating_add(s.members).saturating_add(8),
+        Step::Draw => 4,
+    };
+    miknah_chain::send::limit_of(gas.saturating_add(s.state.saturating_mul(new)), pushes, routed).unwrap_or(miknah_literals::constants::TX_GAS_MAX)
 }
 
 pub fn most(all: &[(Step, bool)], s: &Size) -> u64 {
@@ -98,13 +105,15 @@ mod tests {
 
     #[test]
     fn the_most_it_takes_is_the_sum_of_what_is_left_to_send() {
-        let size = Size { types: 2, rungs: 6, members: 3, routed: false };
+        let size = Size { types: 2, rungs: 6, members: 3, routed: false, state: 0 };
         let all = |begun, by_hand| of(&At { approvals: 1, stands: false, begun, by_guild: true, by_hand, owes: Owes { draw: begun, dossier: false } });
         let sum = |steps: &[Step]| steps.iter().map(|x| room(*x, &size)).sum::<u64>();
         assert_eq!(most(&all(false, true), &size), sum(&Step::ALL), "victim: one who keeps the most said at hand and is short of the last send");
         assert_eq!(most(&all(false, false), &size), sum(&Step::ALL[..4]));
         assert_eq!(most(&[(Step::Approve, true), (Step::Init, true)], &size), 0);
         assert!(room(Step::Draw, &Size { routed: true, ..size }) > room(Step::Draw, &size));
+        let dear = Size { types: 2, rungs: 5, members: 0, routed: false, state: 186_391 };
+        assert!(room(Step::Approve, &dear) >= 139_993 && room(Step::Init, &dear) >= 5_559_196, "victim: one told a fee that a chain charging more for new state never keeps to");
     }
 
     #[test]

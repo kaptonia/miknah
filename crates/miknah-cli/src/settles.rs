@@ -1,12 +1,15 @@
+use miknah_claims::settle;
 use miknah_file::texts::{self, Text};
+use miknah_link::action::Settle;
 use miknah_link::compose as link;
 use miknah_link::transport::encode;
 use miknah_literals::json::Out;
 use miknah_literals::literals as lit;
 use miknah_standard::chain::{Asked, Live};
-use miknah_standard::consent::{act_digest, fund_now, payout_now};
-use miknah_standard::gate::Act;
+use miknah_standard::consent::{act_digest, fund_now, payout_now, Whose};
 use miknah_standard::order::{bytes_of, hex_of, Deal};
+use miknah_standard::company::Item;
+use miknah_standard::proposal::{self, Original};
 use miknah_standard::{ladder, named};
 use miknah_term::end;
 use miknah_store::record::Kind;
@@ -20,8 +23,6 @@ use crate::home::Ctx;
 use crate::offers::Digest;
 use crate::send::{Sending, Sent, Then};
 use crate::shared::Flags;
-
-const DAY: u64 = 86_400;
 
 impl From<named::Told> for Fault {
     fn from(t: named::Told) -> Fault {
@@ -58,44 +59,139 @@ fn sig_or_consent(c: &Ctx, f: &Flags, o: &Opening, digest: [u8; 32], id: &str, m
             told => Ok((String::new(), told.err())),
         };
     }
-    let sig = c.agrees(&digest)?;
+    let sig = c.agrees(o.contract.chain, &digest)?;
     m.push(("sig", s(&sig)));
     Ok((sig, None))
+}
+
+type Agreed = (&'static str, [u8; 32], Original, Vec<Item>, String);
+
+fn consented_out(c: &Ctx, o: &Opening, mut m: Rows, (verb, digest, original, items, note): Agreed, (id, part, prefix): (&str, &str, &str)) -> R<Out> {
+    let run = Sending::on(c, o.contract.chain)?;
+    let text = encode(prefix, &original.bytes);
+    let doc = format!("{}-{id}", book::contract_record(o.contract.chain, &o.contract.instance));
+    m.extend(crate::company::consent_in(&run, o, verb, digest, original, items, note, (Kind::Claim, doc))?);
+    keep_text(c, o, id, part, &text)?;
+    m.push(("text", s(text)));
+    Ok(ok(m))
+}
+
+fn no_company(c: &Ctx, o: &Opening) -> R<()> {
+    if !c.flags.sends() || crate::company::stands_for(&Sending::on(c, o.contract.chain)?, &o.contract.deal)?.is_none() {
+        return Ok(());
+    }
+    Err(crate::company::proposes(None))
+}
+
+fn terms_rows(t: &settle::Terms) -> Rows {
+    let mut m = vec![("amount", s(t.amount.to_dec())), ("claim", Out::N(t.claim + 1)), ("demand", s(t.demand.to_dec())), ("executable", t.executable.map_or(Out::Null, |x| s(x.to_dec()))), ("expiry", Out::N(t.expiry))];
+    m.extend(t.writes_off.map(|w| ("writesOff", Out::O(vec![("amount", s(w.amount.to_dec())), ("periods", Out::N(w.periods))]))));
+    m
 }
 
 fn settle_offer(c: &Ctx, f: &Flags) -> R<Out> {
     let o = book::asked(c)?;
     crate::contracts::need_begun(&o.live)?;
     let n = f.place("--claim")?.ok_or_else(|| Fault::Arg("要 --claim".into()))?;
-    let claim = named::claim(&o.live, n).map_err(Fault::from)?.clone();
+    let demand = named::claim(&o.live, n).map_err(Fault::from)?.demand;
     let token = o.contract.deal.offer().token.clone();
     let amount = f.amount(|| c.decimals(o.contract.chain, &token))?.ok_or_else(|| Fault::Arg("要 --amount 或 --amount-text".into()))?;
-    if amount.cmp_u(&claim.demand) == core::cmp::Ordering::Greater {
-        return Err(Fault::Arg(format!("和解数额至多请求额 {}", claim.demand.to_dec())));
-    }
     let expiry = match (f.int("--expiry")?, f.int("--valid-days")?) {
         (Some(e), _) => e,
-        (None, Some(d)) if (1..=7).contains(&d) => o.live.now.timestamp.saturating_add(d * DAY),
-        _ => return Err(Fault::Arg("--valid-days 取 1 至 7".into())),
+        (None, days) => days.and_then(|d| settle::until(&o.live, d)).ok_or_else(|| Fault::Arg("--valid-days 取 1 至 7".into()))?,
     };
-    if expiry <= o.live.now.timestamp {
-        return Err(Fault::down("A1", "E_SETTLE_EXPIRED", "有效期已经过了"));
-    }
-    let digest = act_digest(&o.contract.deal, &Action::Settle { claim: n, amount, expiry });
-    let executable = ladder::settled_at(&o.contract.deal, &o.live, &claim, &amount);
+    let t = settle::terms(&o.contract.deal, &o.live, n, amount, expiry).map_err(|t| if t.name == settle::E_OVER { Fault::Arg(format!("和解数额至多请求额 {}", book::sum_said(c, o.contract.chain, &token, &demand))) } else { t.into() })?;
+    let digest = t.digest(&o.contract.deal);
     let mut m = o.triple();
-    m.extend([("amount", s(amount.to_dec())), ("claim", Out::N(n + 1)), ("digest", s(hex_of(&digest))), ("executable", executable.map_or(Out::Null, |x| s(x.to_dec()))), ("expiry", Out::N(expiry))]);
+    m.extend(terms_rows(&t));
+    m.push(("digest", s(hex_of(&digest))));
+    let paper = |sig: &str| link::settle_bytes(&site(&o), c.party, n, &amount, expiry, sig, o.live.current(c.party));
+    if crate::company::exporting(c) {
+        let original = Original { kind: lit::DOC_SETTLE.into(), name: proposal::SETTLE_NAME.into(), bytes: paper("")? };
+        let sum = book::sum_said(c, o.contract.chain, &token, &amount);
+        let note = crate::company::note(format!("登记同意第 {} 项索赔以 {sum} 和解。对方在有效期内提交即执行。", n + 1), format!("Register consent to settle claim {} at {sum}. It takes effect if the other party submits it in time.", n + 1));
+        return consented_out(c, &o, m, ("settle-offer", digest, original, vec![Item::until("settleExpiry", expiry)], note), (&format!("c{n}"), book::SETTLE_OFFER, lit::PREFIX_SETTLE));
+    }
+    no_company(c, &o)?;
     if !c.flags.sends() {
         m.extend([("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
         m.extend(consent_looked(c, f, &o, digest, if f.one("--expiry").is_some() { Digest::Same } else { Digest::Anew })?);
         return Ok(ok(m));
     }
     let (sig, lost) = sig_or_consent(c, f, &o, digest, &format!("c{n}"), &mut m)?;
-    let bytes = link::settle_bytes(&site(&o), c.party, n, &amount, expiry, &sig, o.live.current(c.party))?;
+    let bytes = paper(&sig)?;
     let text = encode(lit::PREFIX_SETTLE, &bytes);
     keep_text(c, &o, &format!("c{n}"), book::SETTLE_OFFER, &text)?;
     m.extend([("sent", Out::B(true)), ("text", s(text))]);
     lost.map_or_else(|| Ok(ok(m.clone())), |e| Err(e.with(m.clone())))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offered {
+    pub mine: bool,
+    pub terms: Settle,
+    pub text: String,
+}
+
+pub const THEIRS: &str = "settle-theirs";
+
+fn offer_record(chain: u64, instance: &str, claim: u64) -> String {
+    format!("{}-c{claim}", book::contract_record(chain, instance))
+}
+
+pub fn offers(c: &Ctx, o: &Opening) -> R<Vec<Offered>> {
+    let mut out = Vec::new();
+    for n in 0..o.live.claims.len() as u64  {
+        let id = offer_record(o.contract.chain, &o.contract.instance, n);
+        let Some(r) = crate::fault::present(book::get(c, Kind::Claim, &id))? else { continue };
+        for (part, mine) in [(book::SETTLE_OFFER, true), (THEIRS, false)] {
+            if r.part(part).is_none() {
+                continue;
+            }
+            let text = String::from_utf8(book::part(c, miknah_store::seam::Box_::Contracts, &id, part)?).unwrap_or_default();
+            if let Ok(Text::Settle(terms)) = texts::read(&text)
+                && (mine || settle::signed_now(&o.contract.deal, &o.live, &terms))
+            {
+                out.push(Offered { mine, terms, text });
+            }
+        }
+    }
+    Ok(out)
+}
+
+pub const RELEASE_THEIRS: &str = "release-theirs";
+
+fn release_record(chain: u64, instance: &str) -> String {
+    format!("{}-{RELEASE_THEIRS}", book::contract_record(chain, instance))
+}
+
+pub fn release_theirs(c: &Ctx, o: &Opening) -> R<Option<String>> {
+    let id = release_record(o.contract.chain, &o.contract.instance);
+    if crate::fault::present(book::get(c, Kind::Claim, &id))?.is_none() || o.live.status.phase != 2 {
+        return Ok(None);
+    }
+    let text = String::from_utf8(book::part(c, miknah_store::seam::Box_::Contracts, &id, RELEASE_THEIRS)?).unwrap_or_default();
+    let Ok(Text::Release(x)) = texts::read(&text) else { return Ok(None) };
+    let digest = act_digest(&o.contract.deal, &Action::Release);
+    let sig = bytes_of("签名", &x.sig).unwrap_or_default();
+    let stands = x.sig.is_empty() || miknah_standard::consent::signed_by(&digest, &sig, o.live.current(x.by));
+    Ok(stands.then_some(text))
+}
+
+pub fn release_received(c: &Ctx, text: &str) -> R<()> {
+    let Text::Release(x) = texts::read(text)? else { return Err(Fault::named("E_TEXT_KIND", "这不是放行要约")) };
+    from_other(c, x.by)?;
+    let id = release_record(x.chain_id, &x.instance);
+    book::put(c, Kind::Claim, &id, &[], &[(RELEASE_THEIRS.to_string(), text.trim().as_bytes().to_vec())])?;
+    Ok(())
+}
+
+pub fn received(c: &Ctx, text: &str) -> R<Settle> {
+    let Text::Settle(x) = texts::read(text)? else { return Err(Fault::named("E_TEXT_KIND", "这不是和解要约")) };
+    from_other(c, x.by)?;
+    let id = offer_record(x.chain_id, &x.instance, x.claim);
+    book::put(c, Kind::Claim, &id, &[], &[(THEIRS.to_string(), text.trim().as_bytes().to_vec())])?;
+    Ok(x)
 }
 
 fn read(f: &Flags, flag: &str) -> R<Text> {
@@ -104,6 +200,21 @@ fn read(f: &Flags, flag: &str) -> R<Text> {
 
 fn from_other(c: &Ctx, by: Party) -> R<()> {
     if by == c.party { Err(Fault::named("E_TEXT_OWN", "这是本方发出的要约,请交给对方")) } else { Ok(()) }
+}
+
+pub fn by_other(o: &Opening, by: Party, digest: &[u8; 32], sig: &str) -> R<()> {
+    if sig.is_empty() {
+        return Ok(());
+    }
+    signed_by_now(&Asked { net: &o.net, at: o.at }, digest, sig, o.live.current(by))
+}
+
+pub fn signed_by_now(asked: &Asked<'_>, digest: &[u8; 32], sig: &str, current: &str) -> R<()> {
+    match miknah_standard::consent::whose(asked, digest, sig, current)? {
+        Whose::Current => Ok(()),
+        Whose::Former => Err(Fault::named("E_TEXT_KEY_RETIRED", "签名的是对方换下的钥")),
+        Whose::Nobody => Err(Fault::named("E_TEXT_NOT_THEIRS", "签名的不是对方历来的任何一把钥,或文字改动过")),
+    }
 }
 
 fn here(o: &Opening, chain: u64, instance: &str) -> R<()> {
@@ -123,13 +234,29 @@ fn settle(c: &Ctx, f: &Flags) -> R<Out> {
     from_other(c, x.by)?;
     let o = book::asked(c)?;
     here(&o, x.chain_id, &x.instance)?;
+    if !settle::signed_now(&o.contract.deal, &o.live, &x) {
+        by_other(&o, x.by, &act_digest(&o.contract.deal, &Action::Settle { claim: x.claim, amount: x.amount, expiry: x.expiry }), &x.sig)?;
+    }
     let (serving, paying) = slots(c, &x.sig)?;
     let run = Sending::on(c, o.contract.chain)?;
-    let executable = usize::try_from(x.claim).ok().and_then(|i| o.live.claims.get(i)).and_then(|k| ladder::settled_at(&o.contract.deal, &o.live, k, &x.amount));
-    let act = Act::Settle { claim: x.claim, amount: x.amount, expiry: x.expiry, serving, paying };
-    let (mut m, _) = run.single(&o.contract.deal, &act, &o.tag(), "E_SUIT_ENDED", Then::Done)?;
+    let terms = settle::terms(&o.contract.deal, &o.live, x.claim, x.amount, x.expiry).ok();
+    if let Some(t) = &terms {
+        crate::seen::agreed(c, &t.figures(), || terms_rows(t))?;
+    }
+    if crate::company::exporting(c) {
+        let bytes = link::settle_bytes(&site(&o), x.by, x.claim, &x.amount, x.expiry, &x.sig, o.live.current(x.by))?;
+        c.papers.borrow_mut().push(Original { kind: lit::DOC_SETTLE.into(), name: proposal::SETTLE_NAME.into(), bytes });
+    }
+    let (mut m, _) = run.single(&o.contract.deal, &settle::accept(&x, serving, paying), &o.tag(), "E_SUIT_ENDED", Then::Done)?;
     m.extend(o.triple());
-    m.extend([("amount", s(x.amount.to_dec())), ("claim", Out::N(x.claim + 1)), ("executable", executable.map_or(Out::Null, |x| s(x.to_dec()))), ("expiry", Out::N(x.expiry))]);
+    m.push(("by", s(x.by.name())));
+    match &terms {
+        Some(t) => {
+            m.extend(terms_rows(t));
+            m.push(crate::seen::told(&t.figures()));
+        }
+        None => m.extend([("amount", s(x.amount.to_dec())), ("claim", Out::N(x.claim + 1)), ("executable", Out::Null), ("expiry", Out::N(x.expiry))]),
+    }
     Ok(ok(m))
 }
 
@@ -163,6 +290,12 @@ fn release_offer(c: &Ctx, f: &Flags) -> R<Out> {
     let mut m = o.triple();
     m.extend(back);
     m.push(("digest", s(hex_of(&digest))));
+    if crate::company::exporting(c) {
+        let original = Original { kind: lit::DOC_RELEASE.into(), name: proposal::RELEASE_NAME.into(), bytes: link::release_bytes(&site(&o), c.party, "", o.live.current(c.party))? };
+        let note = crate::company::note("登记同意提前放行。对方提交之后合同即结束,登记之后收不回。", "Register consent to an early release. The contract ends once the other party submits it; the registration cannot be withdrawn.");
+        return consented_out(c, &o, m, ("release-offer", digest, original, Vec::new(), note), ("release", book::RELEASE_OFFER, lit::PREFIX_RELEASE));
+    }
+    no_company(c, &o)?;
     if !c.flags.sends() {
         m.extend([("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
         m.extend(consent_looked(c, f, &o, digest, Digest::Same)?);
@@ -188,6 +321,7 @@ fn release(c: &Ctx, f: &Flags) -> R<Out> {
     let o = book::asked(c)?;
     if let Some(x) = &given {
         here(&o, x.chain_id, &x.instance)?;
+        by_other(&o, x.by, &act_digest(&o.contract.deal, &Action::Release), &x.sig)?;
     }
     let (serving, paying) = slots(c, given.as_ref().map_or("", |x| x.sig.as_str()))?;
     let run = Sending::on(c, o.contract.chain)?;
@@ -195,6 +329,9 @@ fn release(c: &Ctx, f: &Flags) -> R<Out> {
     let closes = if due { Vec::new() } else { end::abandoned(&o.live, c.party) };
     let (back, figures) = returned(&o, &closes)?;
     crate::seen::agreed(c, &figures, || back.clone())?;
+    if let Some(x) = given.as_ref().filter(|_| crate::company::exporting(c)) {
+        c.papers.borrow_mut().push(Original { kind: lit::DOC_RELEASE.into(), name: proposal::RELEASE_NAME.into(), bytes: link::release_bytes(&site(&o), x.by, &x.sig, o.live.current(x.by))? });
+    }
     let (mut m, sent) = run.single(&o.contract.deal, &end::release(serving, paying), &o.tag(), "E_RELEASE_NOT_YET", Then::Done)?;
     m.extend(o.triple());
     m.extend(back);

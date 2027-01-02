@@ -388,6 +388,22 @@ pub fn holder(f: &Fun, b: &[u8]) -> R<String> {
     who(&returned(f, b)?[0])
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyAt {
+    pub current: String,
+    pub pending: Option<String>,
+    pub entered: bool,
+    pub coins: Vec<(String, U256)>,
+}
+
+fn coin(token: &str, said: &[u8], by: Agreement) -> R<Option<U256>> {
+    match (said.is_empty(), by) {
+        (false, _) => number(&sol::ERC20_BALANCE_OF, said).map(Some),
+        (true, Agreement::Single) => Err(miknah_chain::Fault::Unread(format!("single 只有一处节点说 {token} 没有代码")).into()),
+        (true, _) => Ok(None),
+    }
+}
+
 pub struct Asked<'a> {
     pub net: &'a Net,
     pub at: u64,
@@ -406,8 +422,40 @@ impl Asked<'_> {
         rows.pop().ok_or_else(|| Fault::Form("合批的答是空的".into()))
     }
 
+    pub fn keys_at(&self, keys: &[String], tokens: &[String]) -> R<Vec<KeyAt>> {
+        let mut asks = Vec::new();
+        for k in keys {
+            let book = [call::succession_current(k)?, call::succession_pending(k)?, call::view(&sol::SUCCESSION_ENTERED, &[address("钥", k)?])?];
+            asks.extend(book.into_iter().map(|data| (k7::SUCCESSION_BOOK.to_string(), data)));
+            for t in tokens {
+                asks.push((t.clone(), call::balance_of(k)?));
+            }
+        }
+        let (said, by) = self.all(&asks)?;
+        let of = |one: &[Vec<u8>]| {
+            let pending = holder(&sol::SUCCESSION_PENDING, &one[1])?;
+            let held = tokens.iter().zip(&one[3..]).filter_map(|(t, b)| coin(t, b, by).transpose().map(|x| x.map(|n| (t.clone(), n))));
+            Ok(KeyAt { current: holder(&sol::SUCCESSION_CURRENT, &one[0])?, pending: Some(pending).filter(|t| !crate::order::is_zero(t)), entered: flag(&sol::SUCCESSION_ENTERED, &one[2])?, coins: held.collect::<R<_>>()? })
+        };
+        said.chunks(3 + tokens.len()).map(of).collect()
+    }
+
     pub fn current(&self, key: &str) -> R<String> {
         holder(&sol::SUCCESSION_CURRENT, &self.one(k7::SUCCESSION_BOOK, call::succession_current(key)?)?)
+    }
+
+    pub fn entered(&self, key: &str) -> R<bool> {
+        flag(&sol::SUCCESSION_ENTERED, &self.one(k7::SUCCESSION_BOOK, call::view(&sol::SUCCESSION_ENTERED, &[address("钥", key)?])?)?)
+    }
+
+    pub fn held(&self, tokens: &[String], who: &str) -> R<Vec<R<Option<U256>>>> {
+        let asks = tokens.iter().map(|t| Ok(Ask { to: t.clone(), data: call::balance_of(who)? })).collect::<R<Vec<_>>>()?;
+        let got = multi::read(self.net, &asks, self.at)?;
+        Ok(got.value.into_iter().zip(tokens).map(|(b, t)| coin(t, &b.map_err(|bytes| refused_view(&bytes))?, got.agreement)).collect())
+    }
+
+    pub fn held_one(&self, token: &str, who: &str) -> R<Option<U256>> {
+        self.held(&[token.to_string()], who)?.pop().ok_or_else(|| Fault::Form("合批的答是空的".into()))?
     }
 
     pub fn balance(&self, token: &str, of: &str) -> R<U256> {
@@ -419,11 +467,7 @@ impl Asked<'_> {
     }
 
     pub fn on_logic(&self, f: &Fun, vals: &[Val]) -> R<bool> {
-        let said = self.one(k7::LOGIC, call::view(f, vals)?)?;
-        if said.is_empty() {
-            return Err(Fault::refused(STANDARD_ABSENT, None, None, f.name));
-        }
-        flag(f, &said)
+        recorded(f, &self.one(k7::LOGIC, call::view(f, vals)?)?)
     }
 
     pub fn consented(&self, key: &str, digest: &[u8; 32]) -> R<bool> {
@@ -438,9 +482,23 @@ impl Asked<'_> {
         self.on_logic(&sol::TAKEN, &[Val::B32(*offer_hash)])
     }
 
+    pub fn opened(&self, instances: &[String]) -> R<Vec<bool>> {
+        let asks = instances.iter().map(|i| Ok((k7::LOGIC.to_string(), call::view(&sol::IS_OPENED, &[address("合同", i)?])?))).collect::<R<Vec<_>>>()?;
+        let (said, _) = self.all(&asks)?;
+        said.iter().map(|b| recorded(&sol::IS_OPENED, b)).collect()
+    }
+
     pub fn standing(&self, addr: &str) -> R<Standing> {
         let (code, _) = view::code(self.net, addr, self.at)?;
         Ok(standing_of(&code))
+    }
+
+    pub fn instance(&self, addr: &str) -> R<Standing> {
+        let by_code = self.standing(addr)?;
+        if by_code != Standing::Ours {
+            return Ok(by_code);
+        }
+        Ok(if self.opened(&[addr.to_string()])?[0] { Standing::Ours } else { Standing::Other(NOT_OPENED.to_string()) })
     }
 
     pub fn outcome_of(&self, deal: &Deal, seat: u64, rung: u64) -> R<Outcome> {
@@ -462,6 +520,13 @@ impl Asked<'_> {
     }
 }
 
+fn recorded(f: &Fun, said: &[u8]) -> R<bool> {
+    if said.is_empty() {
+        return Err(Fault::refused(STANDARD_ABSENT, None, None, f.name));
+    }
+    flag(f, said)
+}
+
 fn refused_view(bytes: &[u8]) -> Fault {
     let r = Refusal::of(&miknah_chain::said::revert_in(bytes), None);
     Fault::refused(r.name, r.arg, None, "视图拒答")
@@ -473,6 +538,8 @@ pub enum Standing {
     Absent,
     Other(String),
 }
+
+pub const NOT_OPENED: &str = "这个地址上的合约不是由标准合约开出的";
 
 pub fn standing_of(code: &[u8]) -> Standing {
     let got = hex_of(&keccak(code));

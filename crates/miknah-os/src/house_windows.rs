@@ -6,6 +6,26 @@ pub fn make_executable(path: &Path) -> std::io::Result<()> {
     std::fs::metadata(path).map(|_| ())
 }
 
+fn zone_stream(file: &Path) -> std::path::PathBuf {
+    let mut at = file.as_os_str().to_os_string();
+    at.push(":Zone.Identifier");
+    at.into()
+}
+
+pub fn mark_received(file: &Path, _now: u64) -> std::io::Result<()> {
+    std::fs::metadata(file)?;
+    std::fs::write(zone_stream(file), b"[ZoneTransfer]\r\nZoneId=3\r\n")
+}
+
+pub fn received_mark(file: &Path) -> std::io::Result<Option<String>> {
+    std::fs::metadata(file)?;
+    match std::fs::read(zone_stream(file)) {
+        Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 pub fn at_exit(cb: extern "C" fn()) {
     unsafe extern "C" {
         fn atexit(cb: extern "C" fn()) -> std::os::raw::c_int;

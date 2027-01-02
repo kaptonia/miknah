@@ -10,12 +10,14 @@ pub enum Page {
     Cands,
     Wallet,
     Book,
+    Export,
     Queue,
+    Alerts,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 8] = [Page::Contracts, Page::Papers, Page::Dues, Page::Cands, Page::Wallet, Page::Book, Page::Queue, Page::Settings];
+    pub const ALL: [Page; 10] = [Page::Contracts, Page::Papers, Page::Dues, Page::Cands, Page::Wallet, Page::Book, Page::Export, Page::Queue, Page::Alerts, Page::Settings];
 
     pub const fn name(self) -> &'static str {
         match self {
@@ -25,7 +27,9 @@ impl Page {
             Page::Cands => seam::PAGE_CANDS,
             Page::Wallet => seam::PAGE_WALLET,
             Page::Book => seam::PAGE_BOOK,
+            Page::Export => seam::PAGE_EXPORT,
             Page::Queue => seam::PAGE_QUEUE,
+            Page::Alerts => seam::PAGE_ALERTS,
             Page::Settings => seam::PAGE_SETTINGS,
         }
     }

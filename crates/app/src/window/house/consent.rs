@@ -19,7 +19,7 @@ impl Win {
         let mine = self.shell.anchor.map(|a| a.hex()).unwrap_or_default();
         let out_text = c.text.clone();
         let trouble = c.trouble.clone();
-        let roles = miknah_literals::literals::CONSENT_ROLES;
+        let roles = crate::roles::Role::ALL;
         let words: Vec<&str> = vec![t(Key::IdSeatAuthor), t(Key::IdSeatGrantee)];
         let (mut go, mut close) = (false, false);
         let out = sheet::show(
@@ -83,9 +83,9 @@ impl Win {
         }
         if go {
             let Some(c) = self.shell.desk.consent.as_mut() else { return };
-            let Some(role) = c.role.and_then(|i| roles.get(i).copied()) else { return };
+            let Some(seat) = c.role.and_then(|i| roles.get(i).copied()) else { return };
             c.trouble = None;
-            let a = Action::FaceConsent { identity: c.identity.trim().to_string(), role: role.to_string(), pin: std::mem::take(&mut c.pin) };
+            let a = Action::FaceConsent { identity: c.identity.trim().to_string(), seat, pin: std::mem::take(&mut c.pin) };
             let r = self.act(a, now);
             self.vault_or(VaultSite::Consent, r, now);
         }
@@ -94,7 +94,7 @@ impl Win {
     pub(in crate::window) fn house_consent_back(&mut self, r: Applied, now: f64) {
         let Some(c) = self.shell.desk.consent.as_mut() else { return };
         match r {
-            Applied::Consented { text } => {
+            Applied::Consented { text, .. } => {
                 self.ux.pin_shake = None;
                 c.text = Some(text);
             }

@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "galeed"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "aes",
  "age",
@@ -1466,18 +1466,18 @@ dependencies = [
 
 [[package]]
 name = "galeed-evidence"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
 ]
 
 [[package]]
 name = "galeed-os"
-version = "0.1.4"
+version = "0.1.5"
 
 [[package]]
 name = "galeed-roster"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "galeed",
 ]
@@ -2342,6 +2342,7 @@ dependencies = [
  "miknah",
  "miknah-casepost",
  "miknah-net",
+ "rustls",
 ]
 
 [[package]]
@@ -2367,6 +2368,7 @@ dependencies = [
 name = "miknah-claims"
 version = "0.1.0"
 dependencies = [
+ "miknah",
  "miknah-amend",
  "miknah-cands",
  "miknah-casepost",
@@ -2381,6 +2383,7 @@ dependencies = [
  "miknah-scan",
  "miknah-standard",
  "miknah-store",
+ "miknah-term",
  "miknah-terms",
  "miknah-vault",
  "miknah-watch",
@@ -2396,6 +2399,7 @@ dependencies = [
  "miknah-addrbook",
  "miknah-amend",
  "miknah-cands",
+ "miknah-casepost",
  "miknah-chain",
  "miknah-claims",
  "miknah-contracts",
@@ -2519,8 +2523,13 @@ dependencies = [
  "miknah-standard",
  "miknah-store",
  "miknah-terms",
+ "miknah-ui",
  "miknah-vault",
  "miknah-watch",
+ "pdf-writer",
+ "serde_json",
+ "skrifa",
+ "subsetter",
 ]
 
 [[package]]
@@ -2763,6 +2772,7 @@ name = "miknah-statement"
 version = "0.1.0"
 dependencies = [
  "miknah-chain",
+ "miknah-contracts",
  "miknah-dossier",
  "miknah-export",
  "miknah-galeed",
@@ -2772,6 +2782,8 @@ dependencies = [
  "miknah-scan",
  "miknah-standard",
  "miknah-terms",
+ "miknah-ui",
+ "miknah-vault",
  "miknah-watch",
 ]
 
@@ -2854,6 +2866,7 @@ dependencies = [
  "miknah-addrbook",
  "miknah-chain",
  "miknah-cli",
+ "miknah-contracts",
  "miknah-ethbridge",
  "miknah-literals",
  "miknah-qr",
@@ -3481,6 +3494,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-writer"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5e456864a7a304047bff84977dc6fb162bd956475d40ba50b2dcecaada7f753"
+dependencies = [
+ "bitflags 2.13.2",
+ "itoa",
+ "memchr",
+ "ryu",
+]
+
+[[package]]
 name = "peniko"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4052,6 +4077,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
 name = "salsa20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4449,6 +4480,15 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "subsetter"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
+dependencies = [
+ "rustc-hash 2.1.3",
+]
 
 [[package]]
 name = "subtle"

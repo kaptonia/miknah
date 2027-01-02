@@ -41,6 +41,7 @@ miknah-export = { path = "../miknah-export" }
 miknah-statement = { path = "../miknah-statement" }
 miknah-recheck = { path = "../miknah-recheck" }
 miknah-addrbook = { path = "../miknah-addrbook" }
+miknah-casepost = { path = "../miknah-casepost" }
 
 [dev-dependencies]
 serde_json = "1"

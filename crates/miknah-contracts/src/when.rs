@@ -94,6 +94,20 @@ pub fn clock_or_day(then: u64, now: u64) -> String {
     if day(then) == day(now) { hm(then) } else { short(then) }
 }
 
+const DAY: u64 = 86_400;
+
+pub fn month_start(at: u64) -> u64 {
+    let local = at.saturating_add_signed(offset_at(at));
+    let (_, _, d, h, m, s) = civil(local);
+    let into = u64::from(d - 1) * DAY + u64::from(h) * 3_600 + u64::from(m) * 60 + u64::from(s);
+    let start = local.saturating_sub(into);
+    start.saturating_add_signed(-offset_at(start))
+}
+
+pub fn month_end(at: u64) -> u64 {
+    month_start(month_start(at) + 32 * DAY)
+}
+
 pub fn within(at: u64, from: Option<&str>, to: Option<&str>) -> bool {
     within_at(at, from, to, offset_at(at))
 }

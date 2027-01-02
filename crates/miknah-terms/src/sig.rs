@@ -30,6 +30,14 @@ pub fn verify(digest: &[u8; 32], slot: &str, key: &str) -> Result<Answer, Fault>
     if slot.is_empty() {
         return Ok(Answer::ByCall);
     }
+    let signer = signer(digest, slot)?;
+    if signer != key {
+        return Err(Fault::new(Token::SigSigner));
+    }
+    Ok(Answer::Signed)
+}
+
+pub fn signer(digest: &[u8; 32], slot: &str) -> Result<String, Fault> {
     if !k1::hexform::is_hex65(slot) {
         return Err(Fault::new(Token::SigForm));
     }
@@ -47,11 +55,7 @@ pub fn verify(digest: &[u8; 32], slot: &str, key: &str) -> Result<Answer, Fault>
     if k1::sign::is_high_s(&s) {
         return Err(Fault::new(Token::SigHighS));
     }
-    let signer = k1::sign::recover(digest, &r, &s, v - 27).ok_or_else(|| Fault::new(Token::SigRecover))?;
-    if k1::hash::hex_encode(&signer) != key {
-        return Err(Fault::new(Token::SigSigner));
-    }
-    Ok(Answer::Signed)
+    k1::sign::recover(digest, &r, &s, v - 27).map(|a| k1::hash::hex_encode(&a)).ok_or_else(|| Fault::new(Token::SigRecover))
 }
 
 const ORDER: U256 = U256([0xbfd2_5e8c_d036_4141, 0xbaae_dce6_af48_a03b, 0xffff_ffff_ffff_fffe, 0xffff_ffff_ffff_ffff]);

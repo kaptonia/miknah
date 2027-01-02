@@ -14,6 +14,14 @@ pub fn told(a: &Arrived) -> Result<&'static str, Said> {
     }
 }
 
+fn answers(u: &str) -> Option<&'static str> {
+    match miknah_import::came::text(u).ok()? {
+        miknah_import::came::Came::Release(_) => Some("release"),
+        miknah_import::came::Came::Settle(_) => Some("settle"),
+        _ => None,
+    }
+}
+
 impl Shell {
     pub(crate) fn arrivals_wait(&self) -> bool {
         ((self.covered() || !self.unlocked() || self.desk.addr.is_empty())) || crate::house::approve::awaiting(self).is_some() || (self.desk.layered) || self.tasks.in_flight(crate::task::Kind::Deal)
@@ -41,9 +49,9 @@ impl Shell {
             self.take_files(vec![p.clone()]);
             return;
         }
-        if let Arrived::Url(u) = &a && self.takes_papers() && matches!(miknah_import::came::text(u), Ok(miknah_import::came::Came::Release(_))) {
-            self.desk.sh.taken.push(("release", u.len()));
-            self.desk.tr.push(Step::Url, miknah_import::mark::FEATURE, "release".to_string());
+        if let Arrived::Url(u) = &a && self.takes_papers() && let Some(word) = answers(u) {
+            self.desk.sh.taken.push((word, u.len()));
+            self.desk.tr.push(Step::Url, miknah_import::mark::FEATURE, word.to_string());
             if let Err(head) = self.text_in(u) {
                 self.desk.sh.toast(Toast { tone: Tone::Bad, head, next: String::new(), detail: None });
             }

@@ -164,8 +164,8 @@ impl Win {
             }
         };
         self.write_banner(ui, at.of().chain, s.gas.as_deref() == Some("0"));
-        if !matches!(at, At::Contract(_) | At::Bench(_) | At::Terms(_)) {
-            self.suit_banner(ui, &s);
+        if let At::Period(k, _) | At::Amend(k, _) | At::Draft(k) = &at {
+            self.suit_banner(ui, k, &s);
         }
         match &at {
             At::Contract(k) => self.contract_page(ui, k, &s),
@@ -174,31 +174,8 @@ impl Win {
             At::Period(k, n) => self.period_page(ui, k, *n, &s),
             At::Amend(k, seq) => self.amend_page(ui, k, *seq, &s),
             At::Draft(k) => self.amend_draft(ui, k, &s),
+            At::File(k) => self.file_page(ui, k, &s),
         }
-    }
-
-    fn suit_banner(&self, ui: &mut egui::Ui, s: &miknah_cli::standing::Standing) {
-        use miknah_standard::state::{Who, Word as At};
-        let (now, turn, _) = s.word_now(crate::house::deals::party(self.shell.desk.seat()));
-        let (word, late) = match now {
-            At::AwaitingResponse => (Key::TmSuitRespond, false),
-            At::AwaitingFollowUp => (Key::TmSuitFollow, false),
-            At::AwaitingRuling => (Key::TmSuitRuling, false),
-            At::ResponseOverdue => (Key::TmSuitRespondLate, true),
-            At::FollowUpOverdue => (Key::TmSuitFollowLate, true),
-            At::RulingOverdue => (Key::TmSuitRulingLate, true),
-            _ => return,
-        };
-        let seat = self.shell.desk.seat().name();
-        let verbs: Vec<String> = turn.acts.iter().filter(|a| !matches!(a, miknah_standard::gate::Name::Settle)).flat_map(|a| miknah_cli::contracts::verb_of(*a)).map(|v| format!("{seat}-{v}")).collect();
-        let (verbs, until) = (verbs.join(t(Key::ListJoin)), turn.until.map(at_word));
-        let said = match (turn.who, until) {
-            (Who::Me, Some(u)) => miknah_vault::lang::fill3(Key::TmSuitStep, t(word), &u, &verbs),
-            (Who::Me | Who::Anyone, _) if late => fill2(Key::TmSuitStepLate, t(word), &verbs),
-            (_, Some(u)) => fill2(Key::TmSuitWait, t(word), &u),
-            _ => t(word).to_string(),
-        };
-        states::banner(ui, states::Banner::Warn, &said, |_| ());
     }
 
     fn write_banner(&mut self, ui: &mut egui::Ui, chain: u64, no_gas: bool) {

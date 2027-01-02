@@ -3,7 +3,7 @@ use super::cands::state_tone;
 use super::paper::*;
 use super::*;
 use crate::house::cands::state_word;
-use crate::house::papers::{fault_words, lack_words, number, rows, text, Editor, File, Sort};
+use crate::house::papers::{fault_words, lack_words, number, resigns, rows, text, Editor, File, Sort};
 use crate::house::shell::Seat;
 use miknah_cands::state::State;
 use miknah_draft::form::{self, SPANS};
@@ -414,6 +414,15 @@ impl Win {
                 }
             });
         });
+        if ro {
+            return;
+        }
+        let auto = resigns(e.cells());
+        card::form(ui, |ui, f| {
+            if f.switch(ui, t(Key::TpAutoResign), t(Key::TpAutoResignSay), auto, !self.shell.tasks.in_flight(crate::task::Kind::Paper)) {
+                acts.steps.push((Step::TplSave, vec![("set", format!("autoResign={}", !auto))]));
+            }
+        });
     }
 
     fn tab_body(&mut self, ui: &mut egui::Ui, e: &mut Editor, ro: bool, acts: &mut Acts) {
@@ -596,8 +605,7 @@ impl Win {
             acts.steps.push((Step::TypeOpen, vec![("i", i)]));
         }
         let cells = e.cells().clone();
-        let int = |k: &str| miknah_draft::cells::int(&cells, k);
-        let warns = if ro { Vec::new() } else { warn::of(&types, compose::text_in(&cells, "bond").is_none_or(|b| b == "0"), int("responseWindow"), int("followUpWindow")) };
+        let warns = if ro { Vec::new() } else { warn::of(&types, compose::text_in(&cells, "bond").is_none_or(|b| b == "0"), &warn::Times::of(&cells)) };
         if !warns.is_empty() {
             let title = |k: usize| types.get(k).and_then(|x| x.title.clone()).unwrap_or_default();
             card::form(ui, |ui, f| {
@@ -606,6 +614,7 @@ impl Win {
                         warn::Warn::LowerUnpaid { kind, low, high } => (title(*kind), fill2(Key::WnLower, &low.to_string(), &high.to_string())),
                         warn::Warn::DefaultRung { kind, rung } => (title(*kind), fill1(Key::WnDefault, &rung.to_string())),
                         warn::Warn::NoClaimWindow { kind } => (title(*kind), t(Key::WnNoWindow).to_string()),
+                        warn::Warn::LastUnpaid { kind, window, needs } => (title(*kind), fill2(Key::WnLast, &lasts(*window), &lasts(*needs))),
                         warn::Warn::NoBond => (t(Key::WnNoBond).to_string(), t(Key::WnNoBondSay).to_string()),
                         warn::Warn::NoResponse => (t(Key::WnNoResp).to_string(), t(Key::WnNoRespSay).to_string()),
                         warn::Warn::NoFollowUp => (t(Key::WnNoFollow).to_string(), t(Key::WnNoFollowSay).to_string()),
@@ -634,7 +643,6 @@ impl Win {
                 all.push((p.address.clone(), short(&p.address), p.guild));
             }
         }
-        let coin = (e.coin.clone(), e.decimals);
         let busy = self.shell.tasks.in_flight(crate::task::Kind::Paper) || e.now.is_err();
         let info: Vec<(table::Row, bool)> = all
             .iter()
@@ -655,7 +663,7 @@ impl Win {
                     _ if !can && state != State::Selectable => cells.extend([table::Cell::Text(t(state_word(state)).to_string()), table::Cell::Empty, table::Cell::Empty]),
                     None => cells.extend([table::Cell::Text(t(Key::TpNoQuoteHere).to_string()), table::Cell::Empty, table::Cell::Empty]),
                     Some(q) => {
-                        cells.push(table::Cell::Two(fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, &coin)));
+                        cells.push(table::Cell::Two(fill1(Key::TpStandbyN, &percent(q.premium_bps)), fee_formula(q, e.chain(), &self.shell.desk.data)));
                         cells.push(table::Cell::Two(fill1(Key::TpRulingN, &lasts(q.ruling_window)), if q.auto_accept { String::new() } else { fill1(Key::TpAcceptN, &lasts(q.offer_window)) }));
                         cells.push(if moved { table::Cell::Key(t(Key::LeftRefresh).to_string()) } else if q.auto_accept { table::Cell::Pill(t(Key::TpAutoAccept).into(), state_tone(State::Selectable)) } else { table::Cell::Pill(t(Key::TpManual).into(), PillTone::Grey) });
                     }
@@ -697,11 +705,13 @@ pub(super) fn paper_state(word: &str, drafts: bool, serving: bool) -> (String, P
         ("superseded", _) => (Key::PpSuperseded, PillTone::Grey),
         (_, true) if serving => (Key::PpToReview, PillTone::Blue),
         (_, true) => (Key::PpAwaiting, PillTone::Blue),
-        ("activated" | "taken", _) => (if serving { Key::PpAccepted } else { Key::PpActivated }, PillTone::Ok),
+        ("activated", _) if !serving => (Key::PpActivated, PillTone::Ok),
+        ("activated" | "taken", _) => (Key::PpAccepted, PillTone::Ok),
         ("resigned", _) => (Key::PpResigned, PillTone::Grey),
         ("expired", _) => (Key::OrdersStateExpired, PillTone::Grey),
         ("needsResign", _) => (Key::PpNeedsResign, PillTone::Bad),
         ("candidatesMoved", _) => (Key::PpMoved, PillTone::Warn),
+        ("unregistered", _) => (Key::PpUnregistered, PillTone::Warn),
         ("voided", _) => (Key::QueueVoided, PillTone::Grey),
         ("open", _) => (Key::PpOpen, PillTone::Blue),
         _ => (Key::SetNotRead, PillTone::Grey),
@@ -741,6 +751,12 @@ fn tab_period(ui: &mut egui::Ui, e: &mut Editor, ro: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_payer_reads_one_word_for_the_offer_he_opened_and_another_for_the_one_somebody_else_took() {
+        assert_ne!(paper_state("activated", false, false).0, paper_state("taken", false, false).0, "victim: one who believes the contract is his and pays into nothing");
+        assert_eq!(paper_state("taken", false, true).0, t(Key::PpAccepted));
+    }
 
     #[test]
     fn a_state_the_list_does_not_know_is_never_said_as_accepted() {

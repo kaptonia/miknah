@@ -289,6 +289,10 @@ impl Tasks {
         self.waker = waker;
     }
 
+    pub fn waker(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        self.waker.clone()
+    }
+
     pub fn polled(&self) -> bool {
         self.waker.is_none() && !self.flying.is_empty()
     }

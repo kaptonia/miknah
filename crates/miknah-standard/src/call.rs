@@ -87,6 +87,10 @@ pub fn approve(amount: &U256) -> R<Vec<u8>> {
     args(&sol::ERC20_APPROVE, &[address("标准合约", miknah_literals::constants::LOGIC)?, uint(amount)])
 }
 
+pub fn transfer(to: &str, amount: &U256) -> R<Vec<u8>> {
+    args(&sol::ERC20_TRANSFER, &[address("收款", to)?, uint(amount)])
+}
+
 pub fn allowance(owner: &str) -> R<Vec<u8>> {
     args(&sol::ERC20_ALLOWANCE, &[address("金库", owner)?, address("标准合约", miknah_literals::constants::LOGIC)?])
 }

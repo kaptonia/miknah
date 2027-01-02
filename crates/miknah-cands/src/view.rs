@@ -155,13 +155,13 @@ fn kin_of(chain: u64, nets: &[Reach]) -> Vec<Net> {
     nets.iter().filter(|(c, _)| *c != chain).filter_map(|(_, n)| n.as_ref().ok().cloned()).collect()
 }
 
-pub fn read(nets: &[Reach], rows: Vec<table::Row>) -> Vec<Seen> {
+pub fn read(nets: &[Reach], on: &[u64], rows: Vec<table::Row>) -> Vec<Seen> {
     let who: Vec<(Side, String)> = rows.iter().filter_map(|r| Side::of(&r.row.kind).map(|s| (s, r.row.address.clone()))).collect();
     let mut out: Vec<Seen> = rows.into_iter().map(|r| Seen { row: r.row, flaw: r.flaw, on: Vec::new() }).collect();
     if who.is_empty() {
         return out;
     }
-    let jobs: Vec<(u64, Result<Net, String>, Vec<Net>)> = nets.iter().map(|(c, n)| (*c, n.clone(), kin_of(*c, nets))).collect();
+    let jobs: Vec<(u64, Result<Net, String>, Vec<Net>)> = nets.iter().filter(|(c, _)| on.contains(c)).map(|(c, n)| (*c, n.clone(), kin_of(*c, nets))).collect();
     let asked = who.clone();
     let got = side_by_side(jobs, move |(chain, net, kin)| match net {
         Ok(net) => (chain, on_chain(&net, &kin, &asked)),

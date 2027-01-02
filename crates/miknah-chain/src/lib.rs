@@ -8,7 +8,6 @@ pub mod deploy;
 pub mod fate;
 pub mod floor;
 mod form;
-pub mod input;
 pub mod kept;
 pub mod logs;
 pub mod multi;
@@ -25,7 +24,7 @@ pub use act::{Act, Home};
 pub use nodes::{ChainSettings, Net, NetSettings};
 pub use said::{Fault, R};
 pub use view::{Agreement, Read, Reading};
-pub use zikaron_anchor::{action, ahead, judge, oneread, patience, proofs, rest, revoke, rlp, rpc, scan, settled, trie, tx, wire};
+pub use zikaron_anchor::{action, ahead, input, judge, oneread, patience, proofs, rest, revoke, rlp, rpc, scan, settled, trie, tx, wire};
 
 pub fn seam() {
     mark::mark(mark::FEATURE);
@@ -49,7 +48,7 @@ pub mod json_in {
 }
 
 pub mod fault {
-    pub use crate::said::{contract_error_in, contract_of, contract_said, name_contract_errors, node_refusal, refusal, refusal_here, refusal_word, reverted, reverted_word, word, Contract, Fault, R, SAID_CONTRACT, SAID_NO_DATA};
+    pub use crate::said::{contract_error_in, contract_of, contract_said, name_contract_errors, node_refusal, over_cap_word, refusal, refusal_here, refusal_word, reverted, reverted_word, word, Contract, Fault, R, SAID_CONTRACT, SAID_NO_DATA};
 }
 
 pub mod endpoints {
@@ -60,7 +59,7 @@ pub mod endpoints {
 pub mod read {
     pub use crate::act::{both, side_by_side};
     pub use crate::block::{ahead_blocks, block_by_hash, block_by_number, block_receipts_proven, block_transactions_proven, block_transactions_whole, block_whole, HeaderForm, BESIDE_HEADER, HEADER_ALWAYS, HEADER_MEMBERS};
-    pub use crate::logs::{instance_from, logs_asked, logs_asked_ahead, logs_asked_whole, records_from, Deployed, LogAsk, Subject};
+    pub use crate::logs::{instance_from, logs_asked, logs_asked_whole, records_from, LogAsk, Subject};
     pub use crate::nodes::forget_checked;
     pub use crate::proof::storage_proof;
     pub use crate::txs::{ahead_anchors, ahead_receipts, ahead_transactions, proved_code, proved_time, proven_transaction, transaction};

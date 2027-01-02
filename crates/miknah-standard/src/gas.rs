@@ -5,7 +5,7 @@ use crate::gate::{Act, Name};
 use crate::state::{claimant, draw_lapsed, seat_due, Due};
 use crate::order::Deal;
 
-const BASE: u64 = 1_735_000;
+const BASE: u64 = 1_757_000;
 const PER_TYPE: u64 = 39_000;
 const PER_RUNG: u64 = 74_100;
 const PER_MEMBER: u64 = 7_800;

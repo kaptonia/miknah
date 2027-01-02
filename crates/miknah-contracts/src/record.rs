@@ -1,3 +1,4 @@
+use miknah_galeed::Value;
 use miknah_scan::scan::Moment;
 use miknah_standard::chain::Live;
 use miknah_standard::order::{amount, hex_of, who};
@@ -77,6 +78,75 @@ impl Name {
     }
 }
 
+impl Name {
+    fn kept(&self) -> Value {
+        let (tag, nums): (&str, Vec<u64>) = match self {
+            Name::Activated { in_force } => ("activated", vec![u64::from(*in_force)]),
+            Name::Released { no_judge } => ("released", vec![u64::from(*no_judge)]),
+            Name::Voided { declined } => ("voided", vec![u64::from(*declined)]),
+            Name::Paid { periods, credited } => ("paid", [vec![u64::from(*credited)], periods.clone()].concat()),
+            Name::Registered(v) => ("registered", v.clone()),
+            Name::Filed(v) => ("filed", v.clone()),
+            Name::Contested(v) => ("contested", v.clone()),
+            Name::FollowedUp(v) => ("followedUp", v.clone()),
+            Name::ClaimsEnded(v) => ("claimsEnded", v.iter().flat_map(|e| [e.claim, e.outcome, e.rung]).collect()),
+            Name::OnceCredited => ("onceCredited", Vec::new()),
+            Name::Noticed(p) => ("noticed", vec![p.number()]),
+            Name::Evidence => ("evidence", Vec::new()),
+            Name::NoJudge { left } => ("noJudge", vec![u64::from(*left)]),
+            Name::JudgeLeft { redraw } => ("judgeLeft", vec![u64::from(*redraw)]),
+            Name::InForce => ("inForce", Vec::new()),
+            Name::Seated => ("seated", Vec::new()),
+            Name::SeatedAsNamed => ("seatedAsNamed", Vec::new()),
+            Name::SeatedForFiled => ("seatedForFiled", Vec::new()),
+            Name::SeatedForClaims => ("seatedForClaims", Vec::new()),
+            Name::DrawArmed { declined } => ("drawArmed", vec![u64::from(*declined)]),
+            Name::ByDeposit => ("byDeposit", Vec::new()),
+            Name::NewJudge => ("newJudge", Vec::new()),
+            Name::Withdrawn => ("withdrawn", Vec::new()),
+            Name::StandbySettled => ("standbySettled", Vec::new()),
+            Name::TermStopped { no_judge } => ("termStopped", vec![u64::from(*no_judge)]),
+            Name::Other => ("other", Vec::new()),
+        };
+        Value::Arr(std::iter::once(Value::Str(tag.to_string())).chain(nums.into_iter().map(Value::Int)).collect())
+    }
+
+    fn of_kept(v: &Value) -> Option<Name> {
+        let (tag, nums) = v.as_arr()?.split_first()?;
+        let nums: Vec<u64> = nums.iter().map(|n| if let Value::Int(n) = n { Some(*n) } else { None }).collect::<Option<_>>()?;
+        let yes = || nums.first().map(|n| *n == 1);
+        Some(match tag.as_str()? {
+            "activated" => Name::Activated { in_force: yes()? },
+            "released" => Name::Released { no_judge: yes()? },
+            "voided" => Name::Voided { declined: yes()? },
+            "paid" => Name::Paid { credited: yes()?, periods: nums[1..].to_vec() },
+            "registered" => Name::Registered(nums),
+            "filed" => Name::Filed(nums),
+            "contested" => Name::Contested(nums),
+            "followedUp" => Name::FollowedUp(nums),
+            "claimsEnded" => Name::ClaimsEnded(nums.chunks_exact(3).map(|x| Ended { claim: x[0], outcome: x[1], rung: x[2] }).collect()),
+            "onceCredited" => Name::OnceCredited,
+            "noticed" => Name::Noticed(Party::ALL.into_iter().find(|p| Some(&p.number()) == nums.first())?),
+            "evidence" => Name::Evidence,
+            "noJudge" => Name::NoJudge { left: yes()? },
+            "judgeLeft" => Name::JudgeLeft { redraw: yes()? },
+            "inForce" => Name::InForce,
+            "seated" => Name::Seated,
+            "seatedAsNamed" => Name::SeatedAsNamed,
+            "seatedForFiled" => Name::SeatedForFiled,
+            "seatedForClaims" => Name::SeatedForClaims,
+            "drawArmed" => Name::DrawArmed { declined: yes()? },
+            "byDeposit" => Name::ByDeposit,
+            "newJudge" => Name::NewJudge,
+            "withdrawn" => Name::Withdrawn,
+            "standbySettled" => Name::StandbySettled,
+            "termStopped" => Name::TermStopped { no_judge: yes()? },
+            "other" => Name::Other,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub tx: Option<String>,
@@ -84,6 +154,22 @@ pub struct Line {
     pub at: Option<u64>,
     pub name: Name,
     pub also: Vec<Name>,
+}
+
+impl Line {
+    pub fn kept(&self) -> Value {
+        let mut m = vec![("also".to_string(), Value::Arr(self.also.iter().map(Name::kept).collect())), ("name".to_string(), self.name.kept())];
+        m.extend(self.at.map(|t| ("at".to_string(), Value::Int(t))));
+        m.extend(self.block.map(|b| ("block".to_string(), Value::Int(b))));
+        m.extend(self.tx.as_ref().map(|t| ("tx".to_string(), Value::Str(t.clone()))));
+        Value::Obj(m)
+    }
+
+    pub fn of_kept(v: &Value) -> Option<Line> {
+        let int = |k: &str| if let Some(Value::Int(n)) = v.get(k) { Some(*n) } else { None };
+        let also = v.get("also")?.as_arr()?.iter().map(Name::of_kept).collect::<Option<_>>()?;
+        Some(Line { tx: v.get("tx").and_then(Value::as_str).map(str::to_string), block: int("block"), at: int("at"), name: Name::of_kept(v.get("name")?)?, also })
+    }
 }
 
 macro_rules! kinds {
@@ -270,6 +356,10 @@ pub fn handed(serving: &[String], paying: &[String], events: &[Moment]) -> Vec<H
     events.iter().filter(|m| m.log.name == "Committed").filter_map(of).collect()
 }
 
+pub fn seated_at<'a>(judge: &str, events: &'a [Moment]) -> Option<&'a Moment> {
+    events.iter().find(|m| m.log.name == "Seated" && m.log.args.first().and_then(|a| who(a).ok()).is_some_and(|a| a.eq_ignore_ascii_case(judge)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,6 +383,18 @@ mod tests {
         assert_eq!(named(&[t("Closed", &[2, 0, 0, 0]), t("Anchored", &[])]).0, Name::Voided { declined: true }, "victim: one whose contract was voided and who reads that it was released");
         assert_eq!(named(&[t("JudgeLeft", &[]), t("NoJudge", &[]), t("TermStopped", &[1, 2, 2])]).0, Name::NoJudge { left: true });
         assert_eq!(named(&[t("Unheard", &[])]).0, Name::Other);
+    }
+
+    #[test]
+    fn every_line_is_kept_and_read_back_as_it_was() {
+        let ended = vec![Ended { claim: 0, outcome: 3, rung: 2 }, Ended { claim: 1, outcome: 1, rung: 0 }];
+        let both = |f: fn(bool) -> Name| [f(true), f(false)];
+        let mut all: Vec<Name> = [both(|x| Name::Activated { in_force: x }), both(|x| Name::Released { no_judge: x }), both(|x| Name::Voided { declined: x }), both(|x| Name::NoJudge { left: x }), both(|x| Name::JudgeLeft { redraw: x }), both(|x| Name::DrawArmed { declined: x }), both(|x| Name::TermStopped { no_judge: x }), both(|x| Name::Paid { periods: vec![3, 4], credited: x })].concat();
+        all.extend([Name::Registered(vec![1]), Name::Filed(vec![0, 1]), Name::Contested(vec![0]), Name::FollowedUp(vec![1]), Name::ClaimsEnded(ended), Name::OnceCredited, Name::Noticed(Party::Serving), Name::Noticed(Party::Paying), Name::Evidence, Name::InForce, Name::Seated, Name::SeatedAsNamed, Name::SeatedForFiled, Name::SeatedForClaims, Name::ByDeposit, Name::NewJudge, Name::Withdrawn, Name::StandbySettled, Name::Other]);
+        for (i, name) in all.iter().enumerate() {
+            let l = Line { tx: (i % 2 == 0).then(|| "0x01".into()), block: Some(7), at: (i % 3 == 0).then_some(9), name: name.clone(), also: vec![Name::Withdrawn, name.clone()] };
+            assert_eq!(Line::of_kept(&l.kept()), Some(l), "victim: one whose ended contract is told with another history the next day");
+        }
     }
 
     #[test]

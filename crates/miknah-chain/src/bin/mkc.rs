@@ -2,11 +2,9 @@
 
 use miknah_chain::fate::{self, Fate};
 use miknah_chain::floor::{self, Floor};
-use miknah_chain::logs::{self, Deployed, LogAsk};
 use miknah_chain::multi::{self, Ask};
 use miknah_chain::nodes::net_of;
 use miknah_chain::said::Revert;
-use miknah_chain::seam::Upto;
 use miknah_chain::send::{self, Again, Deed, Fees, Outcome, PlainSigner, Seal};
 use miknah_chain::trace::{self, Traced};
 use miknah_chain::{act, block, deploy, proof, txs, view, ChainSettings, Fault, Home, Net, NetSettings, R};
@@ -102,15 +100,6 @@ fn world(words: &[&str]) -> R<World> {
     Ok(World { home: Home::new(machine, None, floors), net: net_of(&NetSettings { chains: vec![row], proxy: None }, LOCAL)? })
 }
 
-fn blocks(rows: &[In]) -> Out {
-    let at = |r: &In| r.get("blockNumber").and_then(In::as_str).and_then(|b| miknah_chain::seam::read_quantity(b).ok());
-    Out::A(rows.iter().map(|r| at(r).map_or(Out::Null, Out::N)).collect())
-}
-
-fn way(rows: &R<Vec<In>>) -> Out {
-    rows.as_ref().map_or_else(|f| text(f.name()), |rows| blocks(rows))
-}
-
 fn of_fate(f: Option<Fate>) -> Members {
     let word = |w: &str| ("fate", text(w));
     match f {
@@ -170,15 +159,6 @@ fn asked(w: &World, verb: &[&str]) -> R<Option<Members>> {
             let got = multi::read(net, &asks, number(at)?)?;
             let one = |a: &Result<Vec<u8>, Vec<u8>>| Out::O(vec![("ok", Out::B(a.is_ok())), ("data", text(miknah::hexfmt::encode(a.as_ref().unwrap_or_else(|e| e))))]);
             vec![("answers", Out::A(got.value.iter().map(one).collect())), ("agreement", text(got.agreement.word()))]
-        }
-        ["instances", addrs @ ..] => {
-            let addrs: Vec<String> = addrs.iter().map(|a| a.to_string()).collect();
-            let (rows, r) = logs::logs_asked(net, &LogAsk::instances(&addrs, Deployed::Look, 0, Upto::Latest))?;
-            vec![("blocks", blocks(&rows)), ("left", Out::N(r.left.len() as u64))]
-        }
-        ["consented", key, to] => {
-            let two = logs::consented_both(&w.home, net, &[key.to_string()], number(to)?);
-            vec![("index", way(&two.index)), ("nodes", way(&two.nodes)), ("through", Out::N(two.nodes_through)), ("whole", Out::B(two.both_whole(number(to)?)))]
         }
         ["receipt", tx] => match txs::receipt(net, tx)? {
             Some(r) => vec![("block", Out::N(r.block)), ("status", Out::N(r.status)), ("logs", Out::N(r.logs.len() as u64)), ("agreement", text(r.agreement.word()))],

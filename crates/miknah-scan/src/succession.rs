@@ -50,7 +50,6 @@ pub fn lines(net: &Net, keys: &[String], at: u64) -> R<Logs> {
 fn read_named(net: &Net, to: u64, subjects: &[String], topics: impl Fn(Vec<String>) -> Vec<Vec<String>>, at: usize) -> R<Vec<Log>> {
     let from = book_from(net.chain());
     let asks: Vec<miknah_chain::read::LogAsk> = subjects.iter().map(|s| miknah_chain::read::LogAsk::named(Some(k7::SUCCESSION_BOOK), topics(vec![s.clone()]), at, from, Upto::Block(to))).collect();
-    miknah_chain::read::logs_asked_ahead(net, &asks);
     let own = net.clone();
     let mut out = Vec::new();
     for got in miknah_chain::read::side_by_side(asks, move |a| miknah_chain::read::logs_asked(&own, &a)) {

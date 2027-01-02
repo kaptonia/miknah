@@ -80,14 +80,24 @@ pub fn change(c: &Ctx, kind: Kind, id: &str, cells: &[(&str, Option<&str>)]) -> 
 
 pub const ANNEX_FILE: &str = "file";
 
-pub fn keep_annex(c: &Ctx, bytes: &[u8]) -> R<String> {
-    keep_annex_of(c, bytes, "")
+pub const CAME: &str = "came";
+
+pub fn keep_annex(c: &Ctx, bytes: &[u8], author: Party) -> R<String> {
+    annex_put(c, bytes, &[(CAME, if author == c.party { "" } else { "true" })])
+}
+
+pub fn annex_came(c: &Ctx, sha: &str) -> bool {
+    get(c, Kind::Annex, sha.trim_start_matches("0x")).is_ok_and(|r| crate::send::field(&r, CAME).is_some())
 }
 
 pub fn keep_annex_of(c: &Ctx, bytes: &[u8], file: &str) -> R<String> {
+    annex_put(c, bytes, &[(ANNEX_FILE, file)])
+}
+
+fn annex_put(c: &Ctx, bytes: &[u8], held: &[(&str, &str)]) -> R<String> {
     let id = miknah_store::annex::id_of(bytes);
     if c.read()?.get(&c.who()?, Box_::Annexes, &id).is_err() {
-        put(c, Kind::Annex, &id, &fields(&[(ANNEX_FILE, file)]), &[(ANNEX_BYTES.to_string(), bytes.to_vec())])?;
+        put(c, Kind::Annex, &id, &fields(held), &[(ANNEX_BYTES.to_string(), bytes.to_vec())])?;
     }
     Ok(format!("0x{id}"))
 }
@@ -126,10 +136,55 @@ pub fn title(document: &[u8]) -> String {
     compose::title_of(document).unwrap_or_default()
 }
 
+static LEARNED: std::sync::Mutex<std::collections::BTreeMap<(u64, String), u8>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub fn learn(chain: u64, token: &str, decimals: u8) {
+    LEARNED.lock().unwrap_or_else(|e| e.into_inner()).insert((chain, token.to_ascii_lowercase()), decimals);
+}
+
+pub fn learned(chain: u64, token: &str) -> Option<u8> {
+    LEARNED.lock().unwrap_or_else(|e| e.into_inner()).get(&(chain, token.to_ascii_lowercase())).copied()
+}
+
 pub fn coin(chain: u64, token: &str, data: &str) -> (String, Option<u8>) {
     let rows = miknah_vault::tokens::list(data);
     let name = miknah_vault::tokens::label_of(&rows, chain, token).unwrap_or_else(|| miknah_literals::units::short(token));
-    (name, miknah_vault::tokens::decimals_of(&rows, chain, token, None))
+    (name, miknah_vault::tokens::decimals_of(&rows, chain, token, None).or_else(|| learned(chain, token)))
+}
+
+pub fn coin_of(c: &Ctx, chain: u64, token: &str) -> (String, Option<u8>) {
+    let (name, d) = coin(chain, token, &c.data);
+    (name, d.or_else(|| c.decimals(chain, token).ok()))
+}
+
+pub fn sum_said(c: &Ctx, chain: u64, token: &str, sum: &miknah_terms::u256::U256) -> String {
+    raw_said(c, chain, token, &sum.to_dec())
+}
+
+pub fn raw_said(c: &Ctx, chain: u64, token: &str, raw: &str) -> String {
+    use miknah_literals::misuse::{lang, Lang};
+    if token.is_empty() {
+        return miknah_literals::constants::ether(raw);
+    }
+    let (name, d) = coin_of(c, chain, token);
+    let words = if lang() == Lang::En { &miknah_vault::tokens::EN } else { &miknah_vault::tokens::ZH };
+    miknah_literals::units::amount(raw, d, &name, miknah_literals::units::Form::Full, words)
+}
+
+const UNLIMITED_DIGITS: usize = 77;
+
+pub fn unlimited(raw: &str) -> bool {
+    raw.len() >= UNLIMITED_DIGITS
+}
+
+pub fn allowance_said(c: &Ctx, chain: u64, token: &str, sum: &miknah_terms::u256::U256) -> String {
+    use miknah_literals::misuse::{lang, Lang};
+    if !unlimited(&sum.to_dec()) {
+        return sum_said(c, chain, token, sum);
+    }
+    let (name, _) = coin_of(c, chain, token);
+    let words = miknah_vault::lang::both_of(|| miknah_vault::lang::t(miknah_vault::lang::Key::WlUnlimited));
+    if lang() == Lang::En { format!("{} {name}", words.en.to_lowercase()) } else { format!("{name} {}", words.zh) }
 }
 
 pub fn same_but_number(a: &Payload, b: &Payload) -> bool {
@@ -367,12 +422,33 @@ pub struct Opening {
     pub events: Vec<Moment>,
 }
 
+fn own_paper(c: &Ctx, terms_hash: &[u8; 32]) -> R<Option<(Record, Payload)>> {
+    let (kind, head) = if c.party == Party::Serving { (Kind::Offer, "o-") } else { (Kind::OfferReceived, "r-") };
+    let Some(r) = present(get(c, kind, &paper_id(head, terms_hash)))? else { return Ok(None) };
+    let p = payload(&part(c, r.kind.home(), &r.id, PAYLOAD)?)?;
+    Ok(Some((r, p)))
+}
+
+pub struct Named {
+    pub title: String,
+    pub token: String,
+    pub period: u64,
+}
+
+pub fn paper_held(c: &Ctx, k: Option<&Contract>, terms_hash: &[u8; 32]) -> R<Option<Named>> {
+    let of = |p: &Payload| Named { title: title(&p.document), token: p.terms.token.clone(), period: p.terms.period };
+    if let Some(p) = k.and_then(|k| k.pack.as_ref()) {
+        return Ok(Some(of(&p.payload)));
+    }
+    Ok(own_paper(c, terms_hash)?.map(|(_, p)| of(&p)))
+}
+
+pub fn title_held(c: &Ctx, k: Option<&Contract>, terms_hash: &[u8; 32]) -> R<Option<String>> {
+    Ok(paper_held(c, k, terms_hash)?.map(|p| p.title))
+}
+
 fn from_own_offer(c: &Ctx, o: &Opened, payer: (&str, &str)) -> R<Option<Vec<u8>>> {
-    let kind = if c.party == Party::Serving { Kind::Offer } else { Kind::OfferReceived };
-    let head = if c.party == Party::Serving { "o-" } else { "r-" };
-    let id = paper_id(head, &o.terms_hash);
-    let Some(r) = present(get(c, kind, &id))? else { return Ok(None) };
-    let p = payload(&part(c, r.kind.home(), &id, PAYLOAD)?)?;
+    let Some((r, p)) = own_paper(c, &o.terms_hash)? else { return Ok(None) };
     let own = crate::offers::stored_receipt(c, &r)?.filter(|x| x.pick == o.pick && x.paying_key.eq_ignore_ascii_case(payer.0) && x.paying_fund.eq_ignore_ascii_case(payer.1));
     Ok(paired(&p, payer.0, payer.1, o.pick, own.as_ref().map_or("", |x| x.sig.as_str())).ok())
 }
@@ -384,7 +460,7 @@ pub fn pack_as_signed(k: &Contract, init: &miknah_standard::order::Init) -> R<Op
 
 pub fn locate(c: &Ctx, net: &Net, instance: &str, at: u64) -> R<(Contract, Opened, Vec<Moment>)> {
     let (o, events) = scan::activated(net, instance, at).map_err(|f| if matches!(f, miknah_scan::fault::Fault::Form(_)) { Fault::named(E_CONTRACT_NONE, "这个地址上没有激活过的合同") } else { f.into() })?;
-    let keys = scan::record_keys(net, &c.keys()?, at)?;
+    let keys = scan::record_keys(net, &c.keys_on(net.chain())?, at)?;
     let mine = match c.party {
         Party::Serving => &o.serving,
         Party::Paying => &o.paying,
@@ -420,9 +496,17 @@ fn pending(c: &Ctx, k: &Contract) -> Rows {
 
 pub fn open(c: &Ctx, chain: u64, instance: &str) -> R<Opening> {
     let instance = instance.to_ascii_lowercase();
-    let net = c.net(chain)?;
-    let at = view::height(&net)?.0;
-    open_at(c, net, at, &instance)
+    open_now(c, c.net(chain)?, &instance)
+}
+
+pub fn open_now(c: &Ctx, net: Net, instance: &str) -> R<Opening> {
+    let (chain, at) = (net.chain(), view::height(&net)?.0);
+    let o = open_at(c, net, at, instance)?;
+    let mut stood = c.stood.borrow_mut();
+    stood.retain(|(x, _)| *x != chain);
+    stood.push((chain, at));
+    drop(stood);
+    Ok(o)
 }
 
 pub fn open_at(c: &Ctx, net: Net, at: u64, instance: &str) -> R<Opening> {
@@ -455,10 +539,11 @@ pub fn open_at(c: &Ctx, net: Net, at: u64, instance: &str) -> R<Opening> {
     if live.status.phase == 0 {
         return Err(Fault::named("E_CONTRACT_PENDING", "合同尚未上链").with(pending(c, &contract)));
     }
+    let _ = c.decimals(chain, &contract.deal.offer().token);
     Ok(Opening { contract, net, at, live, opened, events })
 }
 
-fn since(k: &Contract, net: &Net) -> u64 {
+pub fn since(k: &Contract, net: &Net) -> u64 {
     k.record.as_ref().and_then(|r| field(r, "block")).and_then(|b| b.parse().ok()).unwrap_or_else(|| net.standard_from())
 }
 

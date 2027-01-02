@@ -10,7 +10,7 @@ macro_rules! words {
         pub enum Word { $($at,)* }
 
         impl Word {
-            pub const ALL: [Word; 9] = [$(Word::$at,)*];
+            pub const ALL: [Word; 10] = [$(Word::$at,)*];
 
             pub const fn word(self) -> &'static str {
                 match self { $(Word::$at => $word,)* }
@@ -26,6 +26,7 @@ words! {
     Resigned => "resigned";
     Voided => "voided";
     Expired => "expired";
+    Unregistered => "unregistered";
     NeedsResign => "needsResign";
     CandidatesMoved => "candidatesMoved";
     Open => "open";
@@ -39,6 +40,7 @@ pub struct Facts {
     pub resigned: bool,
     pub voided: bool,
     pub expired: bool,
+    pub unregistered: bool,
     pub needs_resign: bool,
     pub candidates_moved: bool,
 }
@@ -52,6 +54,7 @@ pub fn state(f: &Facts, seat: Party) -> Word {
         (f.resigned, Word::Resigned),
         (f.voided, Word::Voided),
         (f.expired, Word::Expired),
+        (f.unregistered, Word::Unregistered),
         (f.needs_resign, Word::NeedsResign),
         (f.candidates_moved, Word::CandidatesMoved),
     ] {
@@ -85,6 +88,6 @@ mod tests {
         assert_eq!((state(&f, Party::Paying), state(&f, Party::Serving)), (Word::Activated, Word::Taken));
         assert_eq!(state(&Facts { voided: true, expired: true, ..Facts::default() }, Party::Serving), Word::Voided);
         assert_eq!(state(&Facts::default(), Party::Paying), Word::Open);
-        assert_eq!(Word::ALL.map(Word::word)[2..], ["taken", "resigned", "voided", "expired", "needsResign", "candidatesMoved", "open"]);
+        assert_eq!(Word::ALL.map(Word::word)[2..], ["taken", "resigned", "voided", "expired", "unregistered", "needsResign", "candidatesMoved", "open"]);
     }
 }

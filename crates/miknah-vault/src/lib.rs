@@ -13,7 +13,7 @@ pub mod keybox;
 pub mod keyfile;
 pub mod keystore;
 pub mod keyset;
-pub(crate) mod kept;
+pub mod kept;
 pub mod session;
 pub use miknah_store::lock;
 pub mod onboard;

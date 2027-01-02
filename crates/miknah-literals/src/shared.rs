@@ -53,6 +53,8 @@ pub const SHARED: &[(&str, Why)] = &[
     (".lock", Why::DiskNameWithNoProduct),
     (".writer-mark", Why::DiskNameWithNoProduct),
     (".mirror", Why::DiskNameWithNoProduct),
+    ("notify.log", Why::DiskNameWithNoProduct),
+    ("real-notify", Why::DiskNameWithNoProduct),
 ];
 
 pub fn why(literal: &str) -> Option<Why> {

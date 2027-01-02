@@ -68,6 +68,18 @@ fn ends(c: &Ctx, r: &Record, t: &Terms) -> (String, String) {
     if author(c, r) == Party::Serving { (t.serving_key.clone(), paying) } else { (paying, t.serving_key.clone()) }
 }
 
+pub fn to_review(c: &Ctx) -> R<Vec<miknah_home::facts::Draft>> {
+    if c.party != Party::Serving {
+        return Ok(Vec::new());
+    }
+    let all = held(c)?;
+    let due = all.iter().filter(|x| field(&x.record, WAY) == Some(IN) && c.asked_chain.is_none_or(|y| y == x.paper.payload.chain_id) && state(c, x, &all) == "toReview");
+    Ok(due.map(|x| {
+        let p = &x.paper.payload;
+        miknah_home::facts::Draft { chain: p.chain_id, id: x.record.id.clone(), title: book::title(&p.document), from: ends(c, &x.record, &p.terms).0, came: x.record.created }
+    }).collect())
+}
+
 fn list(c: &Ctx, f: &Flags) -> R<Out> {
     let mut rows = Vec::new();
     let all = held(c)?;
@@ -123,8 +135,9 @@ fn export(c: &Ctx, f: &Flags) -> R<Out> {
         m.extend([("id", s(id)), ("serving", s(&p.payload.terms.serving_key))]);
         return Ok(ok(vec![("files", Out::A(vec![Out::O(m)]))]));
     }
-    let who = c.who()?;
     let cells = crate::templates::cells(c, f.need("--template")?)?;
+    let chain = book::cell_int(&cells, "chainId");
+    let who = c.party_on(chain)?;
     let by = book::written_by(&book::get(c, Kind::Template, f.need("--template")?)?, c.party);
     let most = usize::MAX;
     let mut to: Vec<String> = f.many("--serving").into_iter().map(|a| a.to_ascii_lowercase()).take(most).collect();
@@ -152,9 +165,10 @@ fn export(c: &Ctx, f: &Flags) -> R<Out> {
         return Err(Fault::Arg("--serving 里有同一个地址给了两次".into()));
     }
     let out = f.one("--out");
-    let given = f.one("--paying").map(|p| p.split_once('=').map_or((p, p), |(k, v)| (k, v)));
-    let fund = if c.party == Party::Paying { c.ways()?.fund.set().map_or_else(|| who.clone(), str::to_string) } else { who.clone() };
-    let paying = given.or_else(|| miknah_draft::cells::payer(&cells)).or((c.party == Party::Paying).then_some((who.as_str(), fund.as_str())));
+    let given = f.one("--paying").map(|p| p.split_once('=').map_or((p, p), |(k, v)| (k, v))).map(|(k, v)| (k.to_ascii_lowercase(), v.to_ascii_lowercase()));
+    let given = given.map(|x| crate::company::purse_of(c, chain, x.clone()).unwrap_or(x));
+    let fund = if c.party == Party::Paying { c.ways_on(chain)?.fund.set().map_or_else(|| who.clone(), str::to_string) } else { who.clone() };
+    let paying = given.as_ref().map(|(k, v)| (k.as_str(), v.as_str())).or_else(|| miknah_draft::cells::payer(&cells)).or((c.party == Party::Paying).then_some((who.as_str(), fund.as_str())));
     let mut made = Vec::new();
     for serving in &to {
         let mut p = Parties::open(serving, serving, serving);
@@ -205,10 +219,10 @@ pub fn opened(c: &Ctx, path: &str, want: Sort) -> R<read::Opened> {
 fn import(c: &Ctx, f: &Flags) -> R<Out> {
     let o = opened(c, f.need("--file")?, Sort::Draft)?;
     let Document::Payload(p) = &o.document else { return Err(Fault::named("E_FILE_OTHER_KIND", o.document.kind().word())) };
-    let who = c.who()?;
     let t = &p.terms;
+    let who = c.party_on(t.chain_id)?;
     let mine = match c.party {
-        Party::Serving => c.keys()?.iter().any(|k| k.eq_ignore_ascii_case(&t.serving_key)),
+        Party::Serving => c.keys_on(t.chain_id)?.iter().any(|k| k.eq_ignore_ascii_case(&t.serving_key)),
         Party::Paying => t.paying_key.eq_ignore_ascii_case(&who),
     };
     if !mine {

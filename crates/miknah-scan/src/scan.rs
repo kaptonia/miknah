@@ -5,7 +5,7 @@ use miknah_amend::doc::Amendment;
 use miknah_chain as a2;
 use miknah_chain::logs::{self, Seat};
 use miknah_chain::seam::Upto;
-use miknah_chain::{Agreement, Home, Net};
+use miknah_chain::{Agreement, Net};
 use miknah_literals::constants as k7;
 use miknah_literals::json::In;
 use miknah_standard as a1;
@@ -141,7 +141,7 @@ fn seat_of(p: Party) -> Seat {
     }
 }
 
-pub fn by_keys(home: &Home, net: &Net, party: Party, keys: &[String], known: &[String], at: u64) -> R<Sweep> {
+pub fn by_keys(net: &Net, party: Party, keys: &[String], known: &[String], at: u64) -> R<Sweep> {
     crate::mark::mark(crate::mark::FEATURE);
     let keys = record_keys(net, keys, at)?;
     if keys.is_empty() {
@@ -150,23 +150,12 @@ pub fn by_keys(home: &Home, net: &Net, party: Party, keys: &[String], known: &[S
     let (rows, r) = logs::opened_by(net, seat_of(party), &keys, Upto::Block(at))?;
     let (contracts, foreign, single) = kept_of(net, &rows, known, at)?;
     let agreement = if single || r.single() { Agreement::Single } else { Agreement::Agreed };
-    if !contracts.is_empty() {
-        return Ok(Sweep { contracts, foreign, agreement, said: Said::Found });
-    }
-    if !net.has_index() {
-        let said = if r.single() { Said::NotFound } else { Said::Nothing };
-        return Ok(Sweep { contracts, foreign, agreement, said });
-    }
-    let Ok((rows, r)) = logs::opened_by_nodes(home, net, seat_of(party), &keys, Upto::Block(at)) else {
-        return Ok(Sweep { contracts, foreign, agreement, said: Said::NotFound });
-    };
-    let (contracts, more, single) = kept_of(net, &rows, known, at)?;
     let said = match (contracts.is_empty(), r.single()) {
         (false, _) => Said::Found,
         (true, false) => Said::Nothing,
         (true, true) => Said::NotFound,
     };
-    Ok(Sweep { contracts, foreign: foreign.max(more), agreement: if single || r.single() { Agreement::Single } else { agreement }, said })
+    Ok(Sweep { contracts, foreign, agreement, said })
 }
 
 #[derive(Debug, Default)]
@@ -183,11 +172,11 @@ impl Discovery {
     }
 }
 
-pub fn discover(home: &Home, nets: &[Net], party: Party, keys: &[String], known: &[(u64, String)]) -> Discovery {
+pub fn discover(nets: &[Net], party: Party, keys: &[String], known: &[(u64, String)]) -> Discovery {
     let mut out = Discovery::default();
     for net in nets {
         let own: Vec<String> = known.iter().filter(|(c, _)| *c == net.chain()).map(|(_, a)| a.clone()).collect();
-        let swept = a2::view::height(net).map_err(Fault::from).and_then(|(at, _)| by_keys(home, net, party, keys, &own, at));
+        let swept = a2::view::height(net).map_err(Fault::from).and_then(|(at, _)| by_keys(net, party, keys, &own, at));
         match swept {
             Ok(s) => {
                 out.foreign += s.foreign;
@@ -209,13 +198,8 @@ pub fn opened_under(net: &Net, offer: &Offer, at: u64) -> R<Option<(u64, String)
     let hash = offer.struct_hash();
     let instances: Vec<String> =
         (0..offer.candidates.len() as u64).map(|pick| instance_of(&k7::LOGIC.to_ascii_lowercase(), &miknah_terms::derive::contract_id(&hash, &offer.paying_key, &offer.paying_fund, pick))).collect();
-    a2::read::ahead_codes(net, &instances, at);
-    for (pick, i) in instances.into_iter().enumerate() {
-        if standing_of(&a2::view::code(net, &i, at)?.0) == Standing::Ours {
-            return Ok(Some((pick as u64, i)));
-        }
-    }
-    Ok(None)
+    let opened = a1::chain::Asked { net, at }.opened(&instances)?;
+    Ok((0..).zip(instances).zip(opened).find(|(_, is)| *is).map(|(x, _)| x))
 }
 
 pub const SAY_UNTRACED: &str = "未能读取调用追踪";
@@ -298,18 +282,28 @@ pub fn own_events(net: &Net, instance: &str, opened: u64, at: u64) -> R<Vec<Mome
     Ok(out)
 }
 
+pub fn events_of(net: &Net, all: &[(String, u64)], at: u64) -> R<BTreeMap<String, Vec<Moment>>> {
+    let mut out: BTreeMap<String, Vec<Moment>> = all.iter().map(|(k, _)| (k.to_ascii_lowercase(), Vec::new())).collect();
+    let Some(opened) = all.iter().map(|(_, from)| *from).min() else { return Ok(out) };
+    let asked: Vec<String> = out.keys().cloned().collect();
+    for row in logs::of_instances(net, &asked, opened, Upto::Block(at))? {
+        let m = moment(&Log::read(&row)?, None)?;
+        if let Some(own) = out.get_mut(&m.emitter.to_ascii_lowercase()) {
+            own.push(m);
+        }
+    }
+    out.values_mut().for_each(|v| in_order(v));
+    Ok(out)
+}
+
 pub fn activated(net: &Net, instance: &str, at: u64) -> R<(Opened, Vec<Moment>)> {
-    match (a1::chain::Asked { net, at }).standing(instance)? {
+    match (a1::chain::Asked { net, at }).instance(instance)? {
         Standing::Ours => {}
-        Standing::Absent => return Err(not_ours("没有代码")),
+        Standing::Absent => return Err(not_ours("这个地址上没有合约")),
         Standing::Other(got) => return Err(not_ours(&got)),
     }
     let events = own_events(net, instance, net.standard_from(), at)?;
     let o = opened_at(&events, instance)?;
-    let place = instance_of(&k7::LOGIC.to_ascii_lowercase(), &o.contract_id);
-    if !place.eq_ignore_ascii_case(instance) {
-        return Err(not_ours(&format!("这个编号的合同在 {place}")));
-    }
     Ok((o, events))
 }
 

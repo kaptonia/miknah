@@ -61,8 +61,8 @@ impl Shell {
         let chain: u64 = chain.parse().map_err(|_| format!("链号不是整数:{chain}"))?;
         let manifest = a.opt("manifest").unwrap_or_default().to_string();
         let sheet = match a.arg("form")?.as_str() {
-            "commit" => Sheet::Commit { chain, contract, only: false },
-            "dossier" => Sheet::Commit { chain, contract, only: true },
+            "commit" => Sheet::Commit { chain, contract, only: false, claim: a.opt("claim").and_then(|n| n.parse::<usize>().ok()).and_then(|n| n.checked_sub(1)) },
+            "dossier" => Sheet::Commit { chain, contract, only: true, claim: None },
             "one" => Sheet::EvOpen { chain, contract, manifest },
             "delivery" => Sheet::Delivery { chain, contract, manifest },
             "seal" => Sheet::Seal { chain, contract, manifest },

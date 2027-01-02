@@ -27,6 +27,26 @@ impl Need {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Takes {
+    Text,
+    Path,
+    Whole,
+    Moment { by_clock: bool },
+    OnOff,
+    Words(&'static [&'static str]),
+    Address,
+    Hash,
+}
+
+pub fn asked(verb: &str) -> &'static [Need] {
+    crate::verbs_own::asked(verb)
+}
+
+pub(crate) fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
 pub use crate::doorverbs::HOME;
 
 pub const HOME_FLAG: &str = "desktop";
@@ -138,20 +158,21 @@ pub(crate) fn entry_id_form(x: &str) -> String {
     }
 }
 
-pub const SUMS: [(&str, &[&str]); 27] = [
+pub const SUMS: [(&str, &[&str]); 28] = [
     ("amend-draft", &["net.paying", "net.serving"]),
     ("amend-import", &["net.paying", "net.serving"]),
     ("amend-register", &["net.paying", "net.serving"]),
     ("amend-show", &["amendments.net.paying", "amendments.net.serving"]),
     ("amend-sign", &["net.paying", "net.serving"]),
     ("claim-contest", &["lock"]),
+    ("claim-file", &["total"]),
     ("claim-follow", &["lock"]),
-    ("claim-pay", &["periods.total"]),
+    ("claim-pay", &["first.amount", "periods.total", "total"]),
     ("contract-activate", &["escrow.paying", "escrow.serving"]),
     ("contract-credit", &["total"]),
     ("contract-show", &["escrow.locked", "escrow.payingRow", "escrow.servingRow"]),
     ("fund-allow", &["inUse"]),
-    ("fund-show", &["exposed", "inUse"]),
+    ("fund-show", &["exposed", "inUse", "reserve"]),
     ("offer-choose", &["escrow.paying", "escrow.serving"]),
     ("offer-show", &["candidates.escrow.paying", "candidates.escrow.serving", "escrow"]),
     ("offer-sign", &["escrow.paying", "escrow.serving", "exposed"]),

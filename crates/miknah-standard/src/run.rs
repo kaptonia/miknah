@@ -2,18 +2,18 @@ use std::time::Duration;
 
 use miknah_chain::multi::{self, Ask};
 use miknah_chain::send::{self, Deed, Fell, Outcome, PlainSigner, Priced};
-use miknah_chain::{txs, view, Home, Net};
+use miknah_chain::{logs, txs, view, Home, Net};
 use miknah_literals::constants as k7;
 use miknah_literals::json::In;
 use miknah_terms::derive::Party;
 use miknah_terms::u256::U256;
 
 use crate::call;
-use crate::chain::{holder, Asked, Standing};
+use crate::chain::{Asked, Standing};
 use crate::event;
-use crate::fault::{self, Fault, Refusal, R};
+use crate::fault::{Fault, Refusal, R};
 use crate::gate::{Act, Name};
-use crate::order::{addr_of, bytes_of, hex_of, is_zero, Deal, Init};
+use crate::order::{addr_of, bytes_of, hex_of, Deal, Init};
 use crate::precheck::{check, Checked};
 use crate::sol;
 
@@ -36,16 +36,34 @@ pub fn rehearse(net: &Net, d: &Deal, i: &Init, at: u64) -> R<Rehearsal> {
             return Ok(Rehearsal::Skipped(p));
         }
     }
+    let asks = opening(&asked, d, i)?;
+    Ok(verdict(multi::read_as_one(net, &asks, at)?.value))
+}
+
+pub fn rehearse_by(net: &Net, d: &Deal, i: &Init, who: &str, at: u64) -> R<Rehearsal> {
+    match rehearse(net, d, i, at)? {
+        Rehearsal::Skipped(p) => {
+            let asks = opening(&Asked { net, at }, d, i)?;
+            Ok(multi::read_as_one_by(net, who, &asks, at).map_or(Rehearsal::Skipped(p), verdict))
+        }
+        said => Ok(said),
+    }
+}
+
+fn opening(asked: &Asked<'_>, d: &Deal, i: &Init) -> R<Vec<Ask>> {
     let mut asks = vec![Ask { to: d.instance.clone(), data: Act::Init(Box::new(i.clone())).data(d)? }];
     if asked.standing(&d.instance)? == Standing::Absent {
         asks.insert(0, Ask { to: k7::PUBLIC_DEPLOYER.to_string(), data: call::deploy(&d.id) });
     }
-    let mut got = multi::read_as_one(net, &asks, at)?.value;
-    Ok(match got.pop() {
+    Ok(asks)
+}
+
+fn verdict(mut got: multi::Answers) -> Rehearsal {
+    match got.pop() {
         Some(Ok(_)) => Rehearsal::Passes,
         Some(Err(bytes)) => Rehearsal::Refused(Refusal::of(&miknah_chain::said::revert_in(&bytes), Some(Name::Init))),
         _ => Rehearsal::Passes,
-    })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -59,31 +77,34 @@ pub struct Ready {
 pub fn preview(net: &Net, act: Name, from: &str, to: &str, data: &[u8], at: u64) -> R<Vec<u8>> {
     match view::preview(net, from, to, &hex_of(data), at)? {
         Ok(b) => Ok(b),
-        Err(r) => {
-            let r = Refusal::of(&r, Some(act));
-            Err(Fault::refused(r.name, r.arg, Some(act), "预演"))
-        }
+        Err(r) => Err(refused(&r, act)),
     }
 }
 
+fn refused(why: &miknah_chain::said::Revert, act: Name) -> Fault {
+    let r = Refusal::of(why, Some(act));
+    Fault::refused(r.name, r.arg, Some(act), "预演")
+}
+
 pub fn ready(net: &Net, d: &Deal, act: &Act, from: &str, at: u64) -> R<Ready> {
-    let asked = Asked { net, at };
-    let handing = holder(&sol::SUCCESSION_PENDING, &asked.one(k7::SUCCESSION_BOOK, call::succession_pending(from)?)?)?;
-    if !is_zero(&handing) {
-        return Err(Fault::refused(fault::ROTATION_OPEN, None, Some(act.name()), format!("{from} 已声明交给 {handing},还没有接任")));
-    }
     let checked = check(net, d, act, from, at)?;
     let deed = Deed { to: addr_of("收件", &act.to(d))?, value: 0, data: act.data(d)?, again: act.name().again(), pushes: checked.pushes, route: checked.route };
     if checked.idle {
         return Ok(Ready { at, checked, deed, priced: None });
     }
-    preview(net, act.name(), from, &act.to(d), &deed.data, at)?;
-    let priced = send::price(net, &addr_of("发送者", from)?, &deed, at)?;
+    let priced = match send::price_or(net, &addr_of("发送者", from)?, &deed, at) {
+        Ok(Ok(p)) => p,
+        Ok(Err(why)) => return Err(refused(&why, act.name())),
+        Err(e) => {
+            preview(net, act.name(), from, &act.to(d), &deed.data, at)?;
+            return Err(e.into());
+        }
+    };
     let (held, _) = view::balance(net, from, at)?;
     let held = U256::from_dec(&held).unwrap_or(U256::ZERO);
     let need = U256::from_dec(&priced.need_wei.to_string()).unwrap_or(U256::MAX);
     if held.cmp_u(&need) == core::cmp::Ordering::Less {
-        return Err(Fault::refused(fault::FEE_SHORT, None, Some(act.name()), format!("第 {} 条链上 {from} 有 {} wei,要 {}", net.chain(), held.to_dec(), need.to_dec())));
+        return Err(Fault::fee_short(net.chain(), from, &held.to_dec(), &need.to_dec(), Some(act.name())));
     }
     Ok(Ready { at, checked, deed, priced: Some(priced) })
 }
@@ -94,15 +115,20 @@ pub struct Seen {
     pub log: event::Log,
 }
 
-pub fn events_of(logs: &[In]) -> R<Vec<Seen>> {
+pub fn events_of(d: &Deal, logs: &[In]) -> R<Vec<Seen>> {
     let text = |l: &In, k: &str| l.get(k).and_then(In::as_str).map(str::to_string).ok_or_else(|| Fault::Form(format!("日志上没有 {k}")));
     let mut out = Vec::new();
+    let own = [d.instance.to_ascii_lowercase(), k7::LOGIC.to_ascii_lowercase()];
     for l in logs {
+        let emitter = text(l, "address")?.to_ascii_lowercase();
+        if !own.contains(&emitter) {
+            continue;
+        }
         let topics = l.get("topics").and_then(In::as_arr).unwrap_or(&[]).iter().map(|t| crate::order::b32_of("主题", t.as_str().unwrap_or_default())).collect::<R<Vec<_>>>()?;
         if topics.first().and_then(sol::event_by_topic).is_none() {
             continue;
         }
-        out.push(Seen { emitter: text(l, "address")?.to_ascii_lowercase(), log: event::decode(&topics, &bytes_of("日志的数据", &text(l, "data")?)?)? });
+        out.push(Seen { emitter, log: event::decode(&topics, &bytes_of("日志的数据", &text(l, "data")?)?)? });
     }
     Ok(out)
 }
@@ -140,7 +166,7 @@ pub fn did(d: &Deal, act: &Act, seen: &[Seen]) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Done {
     Idle { says: &'static str },
-    Landed { tx: String, block: u64, gas_used: u64, seen: Vec<Seen> },
+    Landed { tx: String, block: u64, gas_used: Option<u64>, seen: Vec<Seen>, unread: Option<String> },
     Quiet { tx: String, block: u64, says: &'static str },
     Reverted { tx: String, block: u64 },
     Out { tx: String },
@@ -177,12 +203,27 @@ pub fn send_ready(s: &Sender<'_>, d: &Deal, act: &Act, r: &Ready) -> R<Done> {
 }
 
 pub fn landed(net: &Net, d: &Deal, act: &Act, tx: String, block: u64) -> R<Done> {
-    let receipt = txs::receipt(net, &tx)?.ok_or_else(|| Fault::Form(format!("{tx} 已落在第 {block} 块,而回执还读不到")))?;
-    let seen = events_of(&receipt.logs)?;
+    let receipt = match txs::receipt(net, &tx) {
+        Ok(Some(r)) => Ok(r),
+        Ok(None) => Err(format!("{tx} 已落在第 {block} 块,而回执还读不到")),
+        Err(f) => Err(f.detail()),
+    };
+    let (gas_used, unread) = match &receipt {
+        Ok(r) => (Some(r.gas_used), None),
+        Err(why) => (None, Some(why.clone())),
+    };
+    let logs = match receipt {
+        Ok(r) => r.logs,
+        Err(_) => match logs::of_transaction(net, &[d.instance.clone(), k7::LOGIC.to_string()], &tx, block) {
+            Ok(logs) => logs,
+            Err(_) => return Ok(Done::Landed { tx, block, gas_used, seen: Vec::new(), unread }),
+        },
+    };
+    let seen = events_of(d, &logs)?;
     if !did(d, act, &seen) {
         return Ok(Done::Quiet { tx, block, says: idle_says(act) });
     }
-    Ok(Done::Landed { tx, block, gas_used: receipt.gas_used, seen })
+    Ok(Done::Landed { tx, block, gas_used, seen, unread })
 }
 
 pub fn send(s: &Sender<'_>, d: &Deal, act: &Act) -> R<Done> {

@@ -44,7 +44,7 @@ words! {
 }
 
 words! {
-    Key 29 {
+    Key 31 {
         Ok => "ok",
         Reason => "reason",
         Detail => "detail",
@@ -57,8 +57,10 @@ words! {
         Entries => "entries",
         EntryId => "entryId",
         Files => "files",
+        Held => "held",
         KitId => "kitId",
         Ledger => "ledger",
+        Owed => "owed",
         Path => "path",
         Seq => "seq",
         Written => "written",

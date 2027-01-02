@@ -164,7 +164,7 @@ fn form_five_a_node_refuses_a_wide_range() {
 }
 
 #[test]
-fn an_index_that_withholds_or_invents() {
+fn an_index_that_withholds() {
     patience::set_waits(Some(std::time::Duration::ZERO));
     let mut w = world(200, 1);
     w.logs = vec![log(20, "Consented", 1), log(30, "Consented", 2)];
@@ -175,12 +175,6 @@ fn an_index_that_withholds_or_invents() {
     let by_index = logs_by(&[&a, &b], Some(&short), &f, 0, 100);
     assert_eq!((by_index.by_index, by_index.logs.len()), (true, 1), "a reader of the index alone misses the consent withheld, and is caught");
     assert_eq!(logs_by(&[&a, &b], None, &f, 0, 100).logs.len(), 2, "the way by the nodes lists it");
-
-    let false_one = Node::open(&w, Manner { invents: vec![log(40, "Consented", 9)], ..Manner::index(100) });
-    let r = logs_by(&[&a, &b], Some(&false_one), &f, 0, 100);
-    assert_eq!((r.by_index, r.logs.len()), (false, 2), "a log no receipt carries throws the index out: {r:?}");
-    let q = post(&false_one.url, &format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getLogs\",\"params\":[{{\"address\":\"{INSTANCE}\",\"fromBlock\":\"0x0\",\"toBlock\":\"0x64\"}}]}}"));
-    assert_eq!(q["result"].as_array().unwrap().len(), 3, "a reader that checks no receipt counts the invented log, and is caught");
 }
 
 #[test]

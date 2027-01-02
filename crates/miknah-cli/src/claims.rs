@@ -1,9 +1,12 @@
+use miknah_claims::answer::{self, Dispute, Paying};
+use miknah_claims::file::{self, Pick};
+use miknah_claims::tick;
 use miknah_literals::json::Out;
 use miknah_standard::chain::{Claim, Live};
-use miknah_standard::gate::{Act, Filing};
+use miknah_standard::gate::Name;
 use miknah_standard::order::Deal;
 use miknah_standard::run::Seen;
-use miknah_standard::{ladder, named, periods, state};
+use miknah_standard::{ladder, state};
 use miknah_terms::derive::Party;
 use miknah_terms::u256::U256;
 
@@ -73,14 +76,14 @@ fn show(c: &Ctx, f: &Flags) -> R<Out> {
     Ok(ok(m))
 }
 
-fn filings(f: &Flags) -> R<Vec<Filing>> {
+fn picks(f: &Flags) -> R<Vec<Pick>> {
     let bad = || Fault::Arg("--type 的形是 类型=阶,类型从 1 起,阶从 0 起而第 0 阶不收".into());
     f.many("--type")
         .iter()
         .map(|x| {
             let (t, r) = x.split_once('=').ok_or_else(bad)?;
             let (t, r): (u64, u64) = (t.parse().map_err(|_| bad())?, r.parse().map_err(|_| bad())?);
-            if t == 0 || r == 0 { Err(bad()) } else { Ok(Filing { claim_type: t - 1, rung: r, sig: Vec::new() }) }
+            if t == 0 || r == 0 { Err(bad()) } else { Ok(Pick { ctype: t - 1, rung: r }) }
         })
         .collect()
 }
@@ -89,111 +92,180 @@ fn filed_in(seen: &[Seen]) -> Vec<(u64, u64, U256)> {
     seen.iter().filter(|x| x.log.name == "ClaimFiled").filter_map(|x| Some((x.log.args.first()?.small().ok()?, x.log.args.get(1)?.small().ok()?, miknah_standard::order::amount(x.log.args.get(3)?).ok()?))).collect()
 }
 
+fn filed_since(before: &Live, after: &Live, asked: &[Pick]) -> Vec<(u64, u64, U256)> {
+    let new = after.claims.iter().enumerate().skip(before.claims.len());
+    new.filter(|(_, x)| asked.iter().any(|p| p.ctype == x.ctype)).map(|(i, x)| (i as u64, x.ctype, x.demand)).collect()
+}
+
+fn bearer(b: u64) -> Out {
+    s(if b == 0 { "claimant" } else { "respondent" })
+}
+
 fn file(c: &Ctx, f: &Flags) -> R<Out> {
     let mut o = book::asked(c)?;
-    let asked = filings(f)?;
-    let evidence = crate::evidence::from_dir(c, f, &mut o)?;
+    let asked = picks(f)?;
+    let evidence = crate::evidence::given(c, f, &mut o, None)?;
     let (d, l) = (&o.contract.deal, &o.live);
-    let act = Act::FileClaim { filings: asked.clone() };
-    let run = Sending::on(c, o.contract.chain)?;
+    file::first(d, l, c.party, &asked)?;
     let lost = crate::amends::unregistered(c, &o)?;
-    let (mut m, sent) = run.single(d, &act, &o.tag(), "E_SUIT_TYPE_USED", Then::Done)?;
-    m.extend(sent.state());
-    let landed = filed_in(sent.seen());
-    let after = match &sent {
-        Sent::Landed(_) => miknah_standard::chain::live(&run.net, d, run.at()?)?,
-        Sent::No | Sent::Out(_) => ladder::landing(d, l, true).live,
+    let plan = file::plan(d, l, c.party, &asked);
+    let figures = plan.figures(&lost);
+    let said = |landed: &[(u64, u64, U256)], answers_by: &dyn Fn(Option<u64>) -> u64| {
+        let rows = plan.rows.iter().map(|x| {
+            let there = landed.iter().find(|(_, t, _)| *t == x.pick.ctype);
+            Out::O(vec![
+                ("claim", there.map_or(Out::Null, |(n, _, _)| Out::N(n + 1))),
+                ("default", Out::N(x.default)),
+                ("demand", figure(there.map(|(_, _, a)| *a).or(x.demand))),
+                ("fee", figure(x.fee)),
+                ("feeBearer", bearer(x.bearer)),
+                ("respondBy", Out::N(answers_by(there.map(|(n, _, _)| *n)))),
+                ("rung", Out::N(x.pick.rung)),
+                ("type", Out::N(x.pick.ctype + 1)),
+            ])
+        });
+        vec![("claims", Out::A(rows.collect())), ("held", s(plan.held.to_dec())), ("total", s(plan.total().to_dec())), ("lost", Out::A(lost.iter().map(|n| Out::N(*n)).collect())), crate::seen::told(&figures)]
     };
-    let answers_by = |n: Option<u64>| n.and_then(|n| after.claims.get(usize::try_from(n).ok()?)).map_or(l.now.timestamp.saturating_add(d.offer().response_window), |c| c.respond_by);
-    let claims = asked.iter().map(|x| {
-        let there = landed.iter().find(|(_, t, _)| *t == x.claim_type);
-        let demand = there.map(|(_, _, a)| *a).or_else(|| ladder::demand(d, l, x.claim_type, x.rung));
-        let default = ladder::default_rung(l, x.claim_type, x.rung);
-        let fee = demand.and_then(|a| ladder::lock(d, l, c.party.number(), &a)).map(|k| k.fee);
-        Out::O(vec![
-            ("claim", there.map_or(Out::Null, |(n, _, _)| Out::N(n + 1))),
-            ("default", default.map_or(Out::Null, Out::N)),
-            ("demand", figure(demand)),
-            ("fee", figure(fee)),
-            ("respondBy", Out::N(answers_by(there.map(|(n, _, _)| *n)))),
-            ("rung", Out::N(x.rung)),
-            ("type", Out::N(x.claim_type + 1)),
-        ])
-    });
-    m.push(("claims", Out::A(claims.collect())));
-    m.push(("lost", Out::A(lost.into_iter().map(Out::N).collect())));
+    let window = d.offer().response_window;
+    crate::seen::agreed(c, &figures, || said(&[], &|_| l.now.timestamp.saturating_add(window)))?;
+    let run = Sending::on(c, o.contract.chain)?;
+    let (mut m, sent) = run.single(d, &file::file(&asked), &o.tag(), "E_SUIT_TYPE_USED", Then::Done)?;
+    m.extend(sent.state());
+    let mut landed = filed_in(sent.seen());
+    let now = match &sent {
+        Sent::Landed(_) => run.at().ok().and_then(|at| miknah_standard::chain::live(&run.net, d, at).ok()),
+        Sent::No | Sent::Out(_) => None,
+    };
+    if let (Sent::Landed(one), Some(now)) = (&sent, &now) {
+        if one.blind() {
+            landed = filed_since(l, now, &asked);
+        }
+    }
+    let after = now.unwrap_or_else(|| ladder::landing(d, l, true).live);
+    m.extend(said(&landed, &|n| n.and_then(|n| after.claims.get(usize::try_from(n).ok()?)).map_or(l.now.timestamp.saturating_add(window), |c| c.respond_by)));
     m.push(("stops", Out::O(vec![("at", Out::N(after.status.t_stop)), ("lastPeriod", Out::N(after.status.last_period + 1))])));
     m.extend(o.triple());
-    crate::evidence::then_commit(&run, &o, evidence, m)
+    let about = if let [(n, _, _)] = landed[..] { Some(n) } else { None };
+    crate::evidence::after(&run, f, &mut o, evidence, &sent, about, m)
 }
 
 fn claim_no(f: &Flags) -> R<u64> {
     f.place("--claim")?.ok_or_else(|| Fault::Arg("要 --claim".into()))
 }
 
+fn claim_at(l: &Live, n: u64) -> Option<&Claim> {
+    usize::try_from(n).ok().and_then(|i| l.claims.get(i))
+}
+
+fn first_row(p: &Paying) -> Option<(&'static str, Out)> {
+    let (a, b) = (p.first.first()?, p.first.last()?);
+    Some(("first", Out::O(vec![("amount", s(p.periods().to_dec())), ("from", Out::N(a.n + 1)), ("through", Out::N(b.n + 1))])))
+}
+
 fn pay(c: &Ctx, f: &Flags) -> R<Out> {
     let mut o = book::asked(c)?;
     let n = claim_no(f)?;
     let run = Sending::on(c, o.contract.chain)?;
-    let mut paid = Vec::new();
-    if let Some(claim) = usize::try_from(n).ok().and_then(|i| o.live.claims.get(i)).filter(|x| x.step == 1).cloned() {
-        if named::periods_first(&o.contract.deal, &o.live, &claim) {
-            if !f.on("--pay-periods") {
-                return Err(Fault::down("A1", "E_SUIT_PERIODS_FIRST", "请先付足未付各期,再付清该项索赔;给 --pay-periods true 一并办"));
-            }
-            let first = periods::next_payable(&o.contract.deal, &o.live);
-            for p in first..=o.live.status.last_period {
-                if c.flags.sends() {
-                    crate::bench::one_period(&run, &o, p, Then::More)?;
-                }
-                paid.push(Out::N(p + 1));
-            }
-            if c.flags.sends() {
-                o = book::open_at(c, run.net.clone(), run.at()?, &o.contract.instance.clone())?;
-            } else {
-                let first = run.preview(&o.contract.deal, &miknah_term::pay::pay(first))?;
-                let approvals = first.iter().find_map(|(k, v)| if let (&"approvals", Out::A(a)) = (k, v) { Some(a.len()) } else { None }).unwrap_or(0);
-                let many = [(miknah_standard::gate::Name::Pay, paid.len()), (miknah_standard::gate::Name::RespondPay, 1)];
-                let mut m = o.triple();
-                m.push(crate::fees::network(&run, crate::fees::several(&run, &many, approvals * paid.len()), run.at()?));
-                m.extend([("action", s("respondPay")), ("claim", Out::N(n + 1)), ("periods", Out::A(paid)), ("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
-                return Ok(ok(m));
-            }
+    let open = claim_at(&o.live, n).filter(|x| x.step == 1).cloned();
+    let plan = open.as_ref().map(|x| answer::paying(&o.contract.deal, &o.live, x));
+    let first: Vec<u64> = plan.iter().flat_map(|p| p.first.iter().map(|r| r.n)).collect();
+    let mut tail: Rows = Vec::new();
+    if let Some(p) = &plan {
+        if !first.is_empty() && !f.on("--pay-periods") {
+            return Err(Fault::down("A1", "E_SUIT_PERIODS_FIRST", "请先付足未付各期,再付清该项索赔;给 --pay-periods true 一并办"));
         }
+        let figures = p.figures();
+        tail.extend([("total", s(p.total().to_dec())), crate::seen::told(&figures)]);
+        tail.extend(first_row(p));
+        crate::seen::agreed(c, &figures, || [vec![("amount", figure(p.amount)), ("claim", Out::N(n + 1))], tail.clone()].concat())?;
     }
-    let amount = usize::try_from(n).ok().and_then(|i| o.live.claims.get(i)).and_then(|x| ladder::pay_now(&o.contract.deal, &o.live, x));
-    let (mut m, _) = run.single(&o.contract.deal, &Act::RespondPay { claim: n, sig: Vec::new() }, &o.tag(), "E_SUIT_STEP", Then::Done)?;
+    let company = !crate::company::exporting(c) && crate::company::stands_for(&run, &o.contract.deal)?.is_some();
+    if company && c.flags.sends() {
+        return Err(crate::company::proposes(None));
+    }
+    if !c.flags.sends() && plan.is_some() {
+        tail.push(crate::fees::purse_row(&run, &o.contract.deal, &o.live, c.party)?);
+    }
+    let paid = || Out::A(first.iter().map(|p| Out::N(p + 1)).collect());
+    let amount = plan.as_ref().and_then(|p| p.amount);
+    if let (Some(_), false, true) = (&plan, first.is_empty(), crate::company::exporting(c)) {
+        let mut m = o.triple();
+        m.extend(crate::company::answered(&run, &o, n, &first, amount)?);
+        m.extend([("action", s("respondPay")), ("amount", figure(amount)), ("claim", Out::N(n + 1)), ("periods", paid())]);
+        m.extend(tail);
+        return Ok(ok(m));
+    }
+    if company && !first.is_empty() {
+        let mut m = o.triple();
+        m.extend([("action", s("respondPay")), ("amount", figure(amount)), ("claim", Out::N(n + 1)), ("periods", paid()), ("sent", Out::B(false)), ("why", s(crate::company::E_PROPOSES))]);
+        m.extend(tail);
+        return Ok(ok(m));
+    }
+    if let (Some(p), Some(next)) = (&plan, first.first()) {
+        let approvals = crate::bench::at_once(&run, &o, *next, &p.total())?;
+        if !c.flags.sends() {
+            let mut m = o.triple();
+            let many = [(Name::Pay, first.len()), (Name::RespondPay, 1)];
+            m.push(crate::fees::network(&run, crate::fees::several(&run, &many, approvals.len()), approvals.len() + first.len() + 1, true, run.at()?));
+            if !approvals.is_empty() {
+                m.push(("approvals", Out::A(approvals.iter().map(|(a, _)| crate::send::called(&miknah_standard::order::hex_of(&a.to), &a.data)).collect())));
+            }
+            m.extend([("action", s("respondPay")), ("amount", figure(amount)), ("claim", Out::N(n + 1)), ("periods", paid()), ("sent", Out::B(false)), ("why", s(crate::send::NOT_ASKED))]);
+            m.extend(tail);
+            return Ok(ok(m));
+        }
+        run.approve(&approvals, &o.tag(), Then::More)?;
+        for p in &first {
+            crate::bench::one_period(&run, &o, *p, Then::More)?;
+        }
+        o = book::open_now(c, run.net.clone(), &o.contract.instance.clone())?;
+    }
+    let (mut m, _) = run.single(&o.contract.deal, &answer::pay(n), &o.tag(), "E_SUIT_STEP", Then::Done)?;
     m.extend(o.triple());
     m.extend([("amount", figure(amount)), ("claim", Out::N(n + 1))]);
-    if !paid.is_empty() {
-        m.push(("periods", Out::A(paid)));
+    if !first.is_empty() {
+        m.push(("periods", paid()));
     }
+    m.extend(tail);
     Ok(ok(m))
 }
 
 fn dispute(c: &Ctx, f: &Flags, follow: bool) -> R<Out> {
     let mut o = book::asked(c)?;
     let n = claim_no(f)?;
-    let evidence = crate::evidence::from_dir(c, f, &mut o)?;
-    let act = if follow { Act::FollowUp { claim: n, sig: Vec::new() } } else { Act::Contest { claim: n, sig: Vec::new() } };
+    let evidence = crate::evidence::given(c, f, &mut o, Some(n))?;
     let run = Sending::on(c, o.contract.chain)?;
     let (d, l) = (&o.contract.deal, &o.live);
-    let claim = usize::try_from(n).ok().and_then(|i| l.claims.get(i));
+    let (act, at) = if follow { (answer::follow(n), 2) } else { (answer::contest(n), 1) };
+    let plan = claim_at(l, n).map(|x| if follow { answer::followed(d, l, x, c.party) } else { answer::contested(d, l, x, c.party) });
+    let rows = |x: &Dispute| match x {
+        Dispute::Ends { rung, executes } => vec![("default", Out::O(vec![("executes", figure(*executes)), ("rung", Out::N(*rung))]))],
+        Dispute::Locks { lock: None, .. } => Vec::new(),
+        Dispute::Locks { lock: Some(k), until } => vec![("fromFund", s(k.from_fund.to_dec())), ("fromRow", s(k.from_row.to_dec())), ("lock", s(k.fee.to_dec())), (if follow { "ruleBy" } else { "followBy" }, Out::N(*until))],
+    };
+    if let Some(p) = plan.as_ref().filter(|_| claim_at(l, n).is_some_and(|x| x.step == at)) {
+        crate::seen::agreed(c, &p.figures(), || rows(p))?;
+    }
     let (mut m, sent) = run.single(d, &act, &o.tag(), "E_SUIT_STEP", Then::Done)?;
     m.extend(o.triple());
     m.extend(sent.state());
     m.push(("claim", Out::N(n + 1)));
-    let ended = sent.seen().iter().find(|x| x.log.name == "ClaimEnded");
-    if let Some(x) = claim {
-        if l.status.no_judge || ended.is_some() {
-            let r = ladder::default_rung(l, x.ctype, x.rung);
-            m.push(("default", Out::O(vec![("executes", figure(r.and_then(|r| ladder::executed(d, l, x, r)))), ("rung", r.map_or(Out::Null, Out::N))])));
-        } else if let Some(k) = ladder::lock(d, l, c.party.number(), &x.demand) {
-            m.extend([("fromFund", s(k.from_fund.to_dec())), ("fromRow", s(k.from_row.to_dec())), ("lock", s(k.fee.to_dec()))]);
-            m.push(if follow { ("ruleBy", Out::N(l.now.timestamp.saturating_add(d.quote.ruling_window))) } else { ("followBy", Out::N(l.now.timestamp.saturating_add(d.offer().follow_up_window))) });
-        }
+    let ended = sent.seen().iter().any(|x| x.log.name == "ClaimEnded");
+    if let Some((x, p)) = claim_at(l, n).zip(plan) {
+        let told = match p {
+            Dispute::Locks { .. } if ended => {
+                let rung = ladder::default_rung(l, x.ctype, x.rung).unwrap_or(0);
+                Dispute::Ends { rung, executes: ladder::executed(d, l, x, rung) }
+            }
+            p => p,
+        };
+        m.extend(rows(&told));
+        m.push(crate::seen::told(&told.figures()));
     }
-    crate::evidence::then_commit(&run, &o, evidence, m)
+    if !c.flags.sends() {
+        m.push(crate::fees::purse_row(&run, d, l, c.party)?);
+    }
+    crate::evidence::after(&run, f, &mut o, evidence, &sent, Some(n), m)
 }
 
 pub fn ends(seen: &[Seen]) -> Vec<Out> {
@@ -208,7 +280,7 @@ pub fn ends(seen: &[Seen]) -> Vec<Out> {
 }
 
 pub fn would_end(d: &Deal, l: &Live, x: &Claim) -> Rows {
-    let end = ladder::ending(d, l, x);
+    let end = tick::ending(d, l, x);
     end.map_or_else(Vec::new, |e| vec![("executed", figure(e.executed)), ("outcome", s(outcome(e.outcome))), ("rung", Out::N(e.rung))])
 }
 
@@ -217,7 +289,7 @@ fn advance(c: &Ctx, f: &Flags) -> R<Out> {
     let n = claim_no(f)?;
     let run = Sending::on(c, o.contract.chain)?;
     let (d, l) = (&o.contract.deal, &o.live);
-    let (mut m, sent) = run.single(d, &Act::AdvanceClaim { claim: n }, &o.tag(), "E_SUIT_NOT_DUE", Then::Done)?;
+    let (mut m, sent) = run.single(d, &tick::advance(n), &o.tag(), "E_SUIT_NOT_DUE", Then::Done)?;
     m.extend(o.triple());
     m.push(("claim", Out::N(n + 1)));
     m.extend(sent.state());

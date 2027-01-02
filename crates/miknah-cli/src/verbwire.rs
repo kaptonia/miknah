@@ -12,11 +12,16 @@ pub use crate::verbs_own::split;
 
 type Group = fn(&str, &Ctx, &Flags) -> Option<R<Out>>;
 
-const GROUPS: [Group; 17] = [
+const GROUPS: [Group; 25] = [
+    crate::export::run,
+    crate::company::run,
     crate::labels::run,
     crate::deskport::run,
+    crate::rotate::verb,
     crate::vaultverbs::run,
+    crate::consents::run,
     crate::funds::run,
+    crate::walletport::run,
     crate::settings::run,
     crate::chains::run,
     crate::direct::run,
@@ -24,12 +29,15 @@ const GROUPS: [Group; 17] = [
     crate::templates::run,
     crate::drafts::run,
     crate::offers::run,
+    crate::renew::run,
     crate::contracts::run,
     crate::amends::run,
     crate::claims::run,
     crate::settles::run,
     crate::bench::run,
     crate::evidence::run,
+    crate::post::run,
+    crate::notes::run,
 ];
 
 pub fn run(a: &Args) -> Answer {
@@ -53,10 +61,11 @@ pub fn answered(verb: &str, c: &Ctx, f: &Flags) -> Out {
     let row = crate::verbs_own::BOOK.iter().find(|r| r.verb == verb);
     let sends = row.is_some_and(|r| matches!(r.kind, Kind::Sign | Kind::Send));
     let first = match row.map(|r| r.kind) {
-        Some(Kind::Write | Kind::Sign | Kind::Send) if !OPENS_ITSELF.contains(&verb) => c.writer_here(),
+        Some(Kind::Write | Kind::Sign | Kind::Send | Kind::Post) if !OPENS_ITSELF.contains(&verb) => c.writer_here(),
         _ => Ok(()),
     };
     let got = first.and_then(|()| GROUPS.iter().find_map(|g| g(verb, c, f)).unwrap_or_else(|| Err(crate::fault::Fault::State(format!("{verb} 没有接上")))));
+    let got = got.map_err(|e| e.in_coins(c));
     let got = if sends { got } else { got.map_err(crate::fault::Fault::of_a_read) };
     let got = if crate::stop::stopped() { got.map_err(|_| crate::stop::cancelled()) } else { got };
     let Out::O(mut rows) = got.unwrap_or_else(|e| crate::answer::refuse(&c.desktop_holds(e))) else { return crate::answer::refuse(&crate::fault::Fault::State(verb.to_string())) };
@@ -73,7 +82,7 @@ fn opening_trouble() -> Vec<String> {
     held.iter().map(crate::said::of_vault).collect()
 }
 
-const OPENS_ITSELF: [&str; 5] = ["vault-init", "vault-recover", "vault-rebuild", "backup-restore", "vault-restore"];
+const OPENS_ITSELF: [&str; 6] = ["consent-list", "vault-init", "vault-recover", "vault-rebuild", "backup-restore", "vault-restore"];
 
 const SECRET_SAID_FROM: usize = 8;
 
@@ -103,7 +112,7 @@ fn readable_file(path: &str) -> bool {
 pub fn judge(seat: &str, verb: &str, f: &Flags) -> Result<(), Misuse> {
     crate::shared::shape(&format!("{seat}-{verb}"), f)?;
     for (k, v) in f.pairs() {
-        let folder_too = k == "--file" && matches!(verb, "commit" | "seal") && std::path::Path::new(v).is_dir();
+        let folder_too = k == "--file" && matches!(verb, "commit" | "seal" | "claim-file" | "claim-contest" | "claim-follow") && std::path::Path::new(v).is_dir();
         if INPUT_FILES.contains(&k.as_str()) && !v.is_empty() && !folder_too && !readable_file(v) {
             return Err(Misuse::unreadable(v, miknah_literals::misuse::UNREADABLE));
         }
@@ -119,7 +128,9 @@ pub fn judge(seat: &str, verb: &str, f: &Flags) -> Result<(), Misuse> {
 
 pub fn answer_of(v: &Out) -> Answer {
     let a = answer_bytes(&miknah_literals::json::write(v), miknah_literals::schema::exit_of(v));
-    let name = ["downToken", crate::codes::Key::Reason.as_str()].iter().find_map(|k| a.value.member(k).and_then(miknah::json::Value::as_str)).and_then(crate::said::line);
+    let at = |k: &str| a.value.member(k).and_then(miknah::json::Value::as_str);
+    let detail = at(crate::codes::Key::Detail.as_str()).unwrap_or_default();
+    let name = ["downToken", crate::codes::Key::Reason.as_str()].iter().find_map(|k| at(k)).and_then(|n| crate::said::line(crate::said::told_as(n, detail)));
     match name {
         Some(line) if a.told.is_none() => a.telling(line.to_string()),
         _ => a,

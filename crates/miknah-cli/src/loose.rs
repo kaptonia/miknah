@@ -188,6 +188,11 @@ fn documents(f: &Flags) -> R<Out> {
     }
     let out = std::path::absolute(f.need("--out")?).map_err(|e| Fault::Io(e.to_string()))?;
     let files = miknah_file::documents::export(p, &out)?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let unmarked = files.iter().filter(|(_, at)| miknah_os::mark_received(at, now).is_err()).count();
+    if unmarked > 0 {
+        rows.push(("trouble", crate::answer::strs(vec![crate::said::line("E_FILE_UNMARKED").unwrap_or_default()])));
+    }
     rows.push(("files", Out::A(files.iter().map(|(n, at)| Out::O(vec![("at", s(at.display().to_string())), ("bytes", Out::N(n.bytes.len() as u64)), ("name", s(&n.name)), ("sha256", s(&n.sha256))])).collect())));
     Ok(ok(rows))
 }

@@ -260,6 +260,7 @@ fn outcome(verb: &str, r: &Reply) -> (crate::house::parts::Tone, String, Option<
         Reply::Kit { kit_id, .. } => not_done(format!("kit {kit_id}")),
         Reply::Queued { count } => not_done(format!("queued {count}")),
         Reply::OnDesktop => not_done("on desktop".to_string()),
+        Reply::Beside { reply, .. } => outcome(verb, reply),
         Reply::Closed => not_done("closed".to_string()),
     }
 }

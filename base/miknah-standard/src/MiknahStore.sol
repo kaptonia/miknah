@@ -28,6 +28,8 @@ abstract contract MiknahStore {
     /// The gas a best-effort push hands the token (s2).
     uint256 internal constant PUSH_GAS = 1_000_000;
     uint256 internal constant MAX = type(uint256).max;
+    /// The ten bytes before the runtime in a minimal proxy's creation code (EIP-1167; terms/1 s1).
+    bytes10 internal constant INIT_PREFIX = 0x3d602d80600a3d3981f3;
 
     // EIP-712 (terms/1 s4.1, s4.4)
     bytes32 internal constant TH_DOMAIN =
@@ -230,6 +232,18 @@ abstract contract MiknahStore {
     mapping(address => mapping(address => bool)) internal _funds;
     /// On the logic alone (s5): the offers a contract has been opened under.
     mapping(bytes32 => bool) internal _taken;
+    /// On the logic alone (s1): the instances whose `init` has passed the gate, the only accounts `pull` serves.
+    mapping(address => bool) internal _opened;
+
+    /// The base dues of every period before a step, exact in 320 bits (at most 2^64 periods of a word each):
+    /// `_sums[i]` is written once, with step `i + 1`, so that the dues of any range of periods are read in two
+    /// places however many steps the amendments have made (s7).
+    struct Sum {
+        uint256 lo;
+        uint64 hi;
+    }
+
+    Sum[] internal _sums;
 
     // ------------------------------------------------------------------
     // events (s11)
@@ -451,8 +465,21 @@ abstract contract MiknahStore {
     // seats: reading and the direct call (venue/1 s2.3, s2.9)
     // ------------------------------------------------------------------
 
+    /// s1: this account is the instance of the contract `id` names: its address is the one the public deployer
+    /// gives, under that salt, the proxy creation code made of this account's own runtime code. A judge's desk
+    /// knows a venue by its code hash (venue/1 s1), which says that this code runs and nothing of how the
+    /// account came to be; an account of the same runtime code created by other creation code, over storage of
+    /// its creator's writing, fails here unless its address collides with the one this test computes. Read
+    /// from the account's own code, so that a module carries no immutable; the code hash the desk tests makes
+    /// that code this standard's proxy.
+    function _isInstance(bytes32 id) internal view returns (bool) {
+        return address(this) == _create2(id, keccak256(abi.encodePacked(INIT_PREFIX, address(this).code)));
+    }
+
+    /// venue/1 s2.3: the seat `seat` of the case `id`, at the case's instance alone (s1, s3); UnknownSeat for a
+    /// seat never opened, at any other account whatever its storage says.
     function _seatChecked(bytes32 id, uint64 seat) internal view returns (SeatRec storage) {
-        if (_phase == 0 || id != caseId || seat >= _seats.length) revert UnknownSeat();
+        if (_phase == 0 || id != caseId || seat >= _seats.length || !_isInstance(id)) revert UnknownSeat();
         return _seats[seat];
     }
 
@@ -484,8 +511,9 @@ abstract contract MiknahStore {
         return bal > held ? bal - held : 0;
     }
 
-    /// s2: `amount` of the settlement token from a side's fund into this instance, through the logic, measured
-    /// by what arrived; PullShort where less did.
+    /// s2: `amount` of the settlement token from a side's fund into this instance, through the logic, which
+    /// pulls for the accounts whose `init` it has let through and for no other (s1); measured by what arrived,
+    /// PullShort where less did.
     function _pullFrom(uint8 side, uint256 amount) internal {
         if (amount == 0) return;
         uint256 before = _balance(_token);
@@ -565,16 +593,32 @@ abstract contract MiknahStore {
         return t > type(uint64).max ? type(uint64).max : uint64(t);
     }
 
-    /// The base dues in force in period `n`: the last step at or before it.
-    function _baseAt(uint256 n) internal view returns (uint256) {
-        uint256 lo = 0;
-        uint256 hi = _steps.length;
-        while (hi - lo > 1) {
-            uint256 mid = (lo + hi) / 2;
-            if (_steps[mid].from <= n) lo = mid;
-            else hi = mid;
+    /// The base dues of periods 0 through `n` - 1 together, exact in two words: the sum kept with the last step
+    /// at or before `n`, and that step's dues for the periods from it up to `n`.
+    function _baseBefore(uint256 n) internal view returns (uint256 lo, uint256 hi) {
+        uint256 i = 0;
+        uint256 j = _steps.length;
+        while (j - i > 1) {
+            uint256 mid = (i + j) / 2;
+            if (_steps[mid].from <= n) i = mid;
+            else j = mid;
         }
-        return _steps[lo].dues;
+        Step storage s = _steps[i];
+        (uint256 x, uint256 y) = (s.dues, n - s.from);
+        // the 512-bit product of x and y, of which the high word stays under 2^64
+        assembly ("memory-safe") {
+            let mm := mulmod(x, y, not(0))
+            lo := mul(x, y)
+            hi := sub(sub(mm, lo), lt(mm, lo))
+        }
+        if (i != 0) {
+            Sum storage p = _sums[i - 1];
+            unchecked {
+                uint256 t = lo + p.lo;
+                hi += p.hi + (t < lo ? 1 : 0);
+                lo = t;
+            }
+        }
     }
 
     /// The units of own-period item `o` due in periods 0 through `n`: under payment in arrears a unit falls due
@@ -593,26 +637,14 @@ abstract contract MiknahStore {
     /// them; 2^256 - 1 where the sum would pass it.
     function _duesOf(uint256 a, uint256 b) internal view returns (uint256 sum) {
         if (b < a) return 0;
-        // the base dues, step by step over the range
-        uint256 n = a;
-        uint256 i = 0;
-        uint256 len = _steps.length;
+        // the base dues: what the periods through `b` come to, less what those before `a` do
         {
-            uint256 lo = 0;
-            uint256 hi = len;
-            while (hi - lo > 1) {
-                uint256 mid = (lo + hi) / 2;
-                if (_steps[mid].from <= a) lo = mid;
-                else hi = mid;
+            (uint256 lo, uint256 hi) = _baseBefore(b + 1);
+            (uint256 lo0, uint256 hi0) = _baseBefore(a);
+            unchecked {
+                hi = hi - hi0 - (lo < lo0 ? 1 : 0);
+                sum = hi != 0 ? MAX : lo - lo0;
             }
-            i = lo;
-        }
-        while (n <= b) {
-            uint256 until = b;
-            if (i + 1 < len && _steps[i + 1].from - 1 < until) until = _steps[i + 1].from - 1;
-            sum = _addSat(sum, _mulSat(_steps[i].dues, until - n + 1));
-            n = until + 1;
-            i++;
         }
         for (uint256 j = 0; j < _own.length; j++) {
             Own storage o = _own[j];

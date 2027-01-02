@@ -6,6 +6,7 @@ use super::shot::{png, Plates};
 use crate::action::Action as Fam;
 use crate::house::action::Action;
 use crate::house::drive::{arg, args_of, said_of};
+use crate::house::i18n::{t, Key};
 use crate::shell::Shell;
 use crate::task::Kind;
 
@@ -48,6 +49,7 @@ fn words(s: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect)>)
 const FIELD_IN: f32 = 12.0;
 const FIELD_BELOW: f32 = 37.0;
 const FIELD_AFTER: f32 = 24.0;
+const FIELD_BEFORE: f32 = 39.0;
 
 impl WinDrive {
     pub fn start(mut shell: Shell, st: &In) -> Result<WinDrive, String> {
@@ -205,6 +207,7 @@ impl WinDrive {
         self.press(match text(st, "field").as_str() {
             "under" => at.left_bottom() + egui::vec2(FIELD_IN, FIELD_BELOW),
             "after" => at.right_center() + egui::vec2(FIELD_AFTER, 0.0),
+            "before" => at.left_center() - egui::vec2(FIELD_BEFORE, 0.0),
             _ => at.center(),
         });
         Ok(format!("按 {words}"))
@@ -292,6 +295,18 @@ impl WinDrive {
                 self.frames(2);
                 format!("{key} · {}", self.w.route().name())
             }
+            Action::WinType if !text(st, "new-words").is_empty() => {
+                let wrong = Some(text(st, "text")).filter(|_| text(st, "new-words") == "wrong");
+                let asked = self.w.shell.new_words.as_ref().map(|f| f.picks.map(|p| (p, f.words()[p].clone()))).ok_or("没有要核的新助记词")?;
+                for (p, w) in &asked {
+                    let label = t(Key::IdWordN).replace("{0}", &(p + 1).to_string());
+                    let at = self.drawn.iter().find(|(t, _)| *t == label).map(|(_, r)| *r).ok_or_else(|| format!("面上没有「{label}」这一格"))?;
+                    self.press(at.left_bottom() + egui::vec2(FIELD_IN, FIELD_BELOW));
+                    self.frame(vec![egui::Event::Text(wrong.clone().unwrap_or_else(|| w.expose().to_string()))]);
+                }
+                self.frames(2);
+                format!("键入新助记词的 {} 格", asked.len())
+            }
             Action::WinType => {
                 let t = arg(st, "text")?;
                 if text(st, "paste") == "true" {
@@ -349,6 +364,19 @@ impl WinDrive {
                 miknah_watch::clock::let_pass(std::time::Duration::from_secs_f32(by.max(0.0)));
                 self.frames(2);
                 format!("过了 {by} 秒")
+            }
+            Action::WinAwait if !text(st, "text").is_empty() => {
+                let want = text(st, "text");
+                let cap = std::time::Instant::now() + std::time::Duration::from_secs(SETTLE_SECS);
+                while !self.texts().contains(&want) {
+                    if std::time::Instant::now() >= cap {
+                        return Err(format!("等不到「{want}」:{}", self.texts()));
+                    }
+                    self.frames(2);
+                    std::thread::sleep(std::time::Duration::from_millis(PACE_MS));
+                }
+                self.frames(20);
+                format!("等到 {want}")
             }
             Action::WinAwait => {
                 let p = arg(st, "fifo")?;

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const LOOKED_AT: [(&str, &str); 36] = [
+const LOOKED_AT: [(&str, &str); 39] = [
     ("cryptx.rs", "derive"),
     ("cryptx.rs", "entropy_of"),
     ("cryptx.rs", "finish"),
@@ -12,6 +12,7 @@ const LOOKED_AT: [(&str, &str); 36] = [
     ("identity.rs", "twin"),
     ("identity.rs", "words"),
     ("identity.rs", "words_of"),
+    ("kept.rs", "expanded"),
     ("key.rs", "from_hex"),
     ("key.rs", "generate"),
     ("key.rs", "load"),
@@ -36,6 +37,8 @@ const LOOKED_AT: [(&str, &str); 36] = [
     ("reading.rs", "get"),
     ("records.rs", "envelope_on_disk"),
     ("restore.rs", "export"),
+    ("sign.rs", "expanded"),
+    ("sign.rs", "text"),
     ("store.rs", "part"),
 ];
 

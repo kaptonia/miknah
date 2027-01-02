@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import {Test, console2} from "forge-std/Test.sol";
+import {Test, console2, Vm} from "forge-std/Test.sol";
 import {FuzzHandler} from "./Fuzz.Handler.sol";
 import {MiknahBench} from "../src/MiknahBench.sol";
 import {MiknahStore} from "../src/MiknahStore.sol";
+
+/// Takes down a prank a reverted step left standing. A step that reverts between `startPrank` and `stopPrank` leaves
+/// the prank set at the handler's call depth, where every later step that pranks would revert on it; the walk calls
+/// this through an external call of its own, so that it runs at that same depth.
+contract Unprank {
+    function stop() external {
+        Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).stopPrank();
+    }
+}
 
 /// The FUZZ seat's weighted random walks over the deep handler: WALK_RUNS walks of WALK_DEPTH acts each, from
 /// WALK_SEED on, each walk from a fresh world (a snapshot reverted after it). The weights favour the acts that
@@ -112,6 +121,7 @@ contract FuzzWalk is Test {
                 uint256 r = uint256(keccak256(abi.encode(seed, d)));
                 try this.stepExt(h, r) {} catch {
                     reverted++;
+                    try this.unprankExt() {} catch {}
                 }
                 calls++;
                 if (h.violationCount() != 0) {
@@ -220,6 +230,11 @@ contract FuzzWalk is Test {
         for (uint256 i = 0; i < 30; i++) if (tally[i] != 0) console2.log(NAMES[i], tally[i]);
     }
 
+    /// After a step that reverted: no act leaves a prank to the step after it.
+    function unprankExt() external {
+        new Unprank().stop();
+    }
+
     function stepExt(FuzzHandler h, uint256 r) external {
         _step(h, r);
     }
@@ -264,7 +279,9 @@ contract FuzzWalkReplay is FuzzWalk {
         for (uint256 d = 0; d <= last; d++) {
             uint256 r = uint256(keccak256(abi.encode(seed, d)));
             if (d == last) console2.log("last act kind", _kind(r));
-            try this.stepExt(h, r) {} catch {}
+            try this.stepExt(h, r) {} catch {
+                try this.unprankExt() {} catch {}
+            }
         }
         for (uint256 i = 0; i < h.violationCount(); i++) console2.log(h.violation(i));
         for (uint256 i = 0; i < h.count(); i++) {
@@ -328,7 +345,9 @@ contract FuzzWalkWideReplay is FuzzWalkWide {
         for (uint256 d = 0; d <= last; d++) {
             uint256 r = uint256(keccak256(abi.encode(seed, d)));
             if (d + 3 >= last) console2.log("act", d, "kind", _wWide(r));
-            try this.stepExt(h, r) {} catch {}
+            try this.stepExt(h, r) {} catch {
+                try this.unprankExt() {} catch {}
+            }
             if (d + 3 >= last) {
                 for (uint256 i = 0; i < h.violationCount(); i++) console2.log(h.violation(i));
             }

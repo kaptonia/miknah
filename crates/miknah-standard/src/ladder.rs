@@ -109,6 +109,28 @@ fn unsettled(d: &Deal, l: &Live) -> U256 {
     if l.status.settled > l.status.last_period { U256::ZERO } else { dues_of(d, l, l.status.settled, l.status.last_period) }
 }
 
+pub fn unpaid(d: &Deal, l: &Live) -> Option<(u64, U256)> {
+    let s = &l.status;
+    (s.last_set && s.settled <= s.last_period).then(|| (s.last_period - s.settled + 1, unsettled(d, l)))
+}
+
+pub fn paid_up(d: &Deal, l: &Live) -> Live {
+    let mut live = landing(d, l, false).live;
+    let through = live.status.last_period + 1;
+    live.status.settled = live.status.settled.max(through);
+    live.status.paid_through = live.status.paid_through.max(through);
+    live
+}
+
+pub fn prepaid_waits(d: &Deal, l: &Live, ctype: u64, rung: u64) -> Option<u64> {
+    let live = landing(d, l, true).live;
+    let (claimant, g) = rung_of(&live, ctype, rung)?;
+    if claimant != 1 || g.prepaid_bps == 0 || live.status.settled > live.status.last_period {
+        return None;
+    }
+    (prepaid(d, &live).is_zero() && !prepaid(d, &paid_up(d, &live)).is_zero()).then_some(live.status.settled)
+}
+
 fn prepaid_done(l: &Live) -> bool {
     l.claims.iter().filter(|c| c.step == 4).any(|c| {
         let ladder = usize::try_from(c.ctype).ok().and_then(|t| l.types.get(t)).map(|t| t.ladder.as_slice()).unwrap_or(&[]);
@@ -212,9 +234,8 @@ pub fn executed(d: &Deal, l: &Live, c: &Claim, rung: u64) -> Option<U256> {
 }
 
 pub fn settled_at(d: &Deal, l: &Live, c: &Claim, amount: &U256) -> Option<U256> {
-    let live = landing(d, l, false).live;
-    let (claimant, _) = rung_of(&live, c.ctype, c.rung)?;
-    Some(bounded(&live, claimant, least(*amount, c.demand)))
+    let most = executed(d, l, c, c.rung)?;
+    Some(least(*amount, most))
 }
 
 fn bounded(l: &Live, claimant: u64, amount: U256) -> U256 {
@@ -237,6 +258,29 @@ pub fn lock(d: &Deal, l: &Live, side: u64, priced_on: &U256) -> Option<Lock> {
     let row = if side == 0 { l.escrow.row_serving } else { l.escrow.row_paying };
     let short = row.cmp_u(&fee) == Less;
     Some(Lock { fee, from_row: if short { row } else { fee }, from_fund: less(&fee, &row) })
+}
+
+pub fn held_of(d: &Deal, l: &Live, me: u64) -> U256 {
+    if !matches!(l.status.phase, 1 | 2) {
+        return U256::ZERO;
+    }
+    let e = &l.escrow;
+    let own = d.offer().serving_row_by == 1;
+    let locked = l.claims.iter().map(|c| if crate::state::claimant(l, c) == me { c.lf_claimant } else { c.lf_respondent });
+    let paying = [e.deposit, e.reserve, e.row_paying, e.standby_held, e.once_held, if own { U256::ZERO } else { e.row_serving }];
+    let serving = [e.bond, if own { e.row_serving } else { U256::ZERO }];
+    let mine: &[U256] = if me == 1 { &paying } else { &serving };
+    mine.iter().copied().chain(locked).fold(U256::ZERO, |x, y| plus(&x, &y))
+}
+
+pub fn respond_reserve(d: &Deal, l: &Live, me: u64) -> U256 {
+    if !matches!(l.status.phase, 1 | 2) {
+        return U256::ZERO;
+    }
+    let past = |t: &crate::chain::Type| l.stopped() && l.now.timestamp > crate::state::filing_ends(l, t);
+    let dearest = |i: usize, rungs: usize| (1..rungs).filter_map(|r| lock(d, l, me, &demand(d, l, i as u64, r as u64)?)).map(|k| k.fee).max_by(U256::cmp_u).unwrap_or(U256::ZERO);
+    let fees = l.types.iter().enumerate().filter(|(_, t)| t.claimant != me && !t.filed && !past(t)).fold(U256::ZERO, |sum, (i, t)| plus(&sum, &dearest(i, t.ladder.len())));
+    less(&fees, if me == 0 { &l.escrow.row_serving } else { &l.escrow.row_paying })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -455,7 +499,7 @@ pub(crate) mod tests {
         assert_eq!((pay_now(&d, &l, &c), executed(&d, &l, &c, 2), executed(&d, &l, &c, 1)), (Some(n(407)), Some(n(280)), Some(n(280))), "victim: one who waits for the demand when only the deposit can be taken");
         l.status.settled = 2;
         assert_eq!((pay_now(&d, &l, &c), executed(&d, &l, &c, 1)), (Some(n(207)), Some(n(100))), "what was paid since is not paid again");
-        assert_eq!(settled_at(&d, &l, &c, &n(999)), Some(n(280)));
+        assert_eq!([999, 150].map(|x| settled_at(&d, &l, &c, &n(x))), [Some(n(207)), Some(n(150))], "victim: one told a settlement brings the month that was paid since");
         assert_eq!(demand(&d, &l, 9, 1), None);
         let lf = lock(&d, &l, 1, &c.demand).unwrap();
         assert_eq!((lf.fee, lf.from_row, lf.from_fund), (n(40), n(28), n(12)), "a fee priced on the demand passes the row it is held in");
@@ -492,6 +536,47 @@ pub(crate) mod tests {
         l.claims.clear();
         l.status.paid_through = 2;
         assert_eq!(demand(&d, &l, 1, 1), Some(n(133)), "settled by a claim is not paid ahead");
+    }
+
+    #[test]
+    fn a_month_paid_ahead_is_claimed_back_only_after_it_was_paid() {
+        let d = deal(|o| {
+            o.in_advance = true;
+            o.claim_types[1].ladder[1].prepaid_bps = 5000;
+        });
+        let mut l = live(&d, 12_400);
+        l.status = Status { settled: 1, paid_through: 1, ..l.status };
+        assert_eq!((prepaid_waits(&d, &l, 1, 1), prepaid_waits(&d, &l, 0, 1), prepaid_waits(&d, &l, 1, 0)), (Some(1), None, None), "victim: one whose only claim for the month ahead brings nothing because he had not paid it");
+        l.status = Status { settled: 3, paid_through: 3, ..l.status };
+        assert_eq!(prepaid_waits(&d, &l, 1, 1), None);
+        l.claims.push(Claim { step: 4, ruled_rung: 1, ..claim(1, 1, 4, 0) });
+        l.status = Status { settled: 1, paid_through: 1, ..l.status };
+        assert_eq!(prepaid_waits(&d, &l, 1, 1), None, "it was carried once already; paying first would change nothing");
+        let arrears = deal(|o| o.claim_types[1].ladder[1].prepaid_bps = 5000);
+        assert_eq!(prepaid_waits(&arrears, &live(&arrears, 12_400), 1, 1), None);
+        l.claims.clear();
+        l.status = Status { last_set: true, last_period: 2, t_stop: 12_400, ..l.status };
+        assert_eq!(unpaid(&d, &l), Some((2, n(200))));
+        assert_eq!(unpaid(&d, &paid_up(&d, &l)), None);
+    }
+
+    #[test]
+    fn what_answering_every_claim_would_take_is_told_beyond_the_row_already_held() {
+        let d = deal(|_| {});
+        let mut l = live(&d, 12_500);
+        let dear = lock(&d, &l, 1, &demand(&d, &l, 0, 2).unwrap()).unwrap().fee;
+        assert_eq!(respond_reserve(&d, &l, 1), less(&dear, &n(28)));
+        assert!(!respond_reserve(&d, &l, 1).is_zero(), "victim: a payer whose vault holds nothing the day he is claimed against");
+        l.escrow.row_paying = U256::ZERO;
+        assert_eq!(respond_reserve(&d, &l, 1), dear);
+        l.types[0].filed = true;
+        assert_eq!(respond_reserve(&d, &l, 1), U256::ZERO);
+        l.types[0].filed = false;
+        l.status = Status { last_set: true, last_period: 2, t_stop: 12_000, ..l.status };
+        l.now.timestamp = 12_300;
+        assert!(!respond_reserve(&d, &l, 1).is_zero());
+        l.now.timestamp = 12_301;
+        assert_eq!(respond_reserve(&d, &l, 1), U256::ZERO, "past its window a type can no longer be filed");
     }
 
     #[test]

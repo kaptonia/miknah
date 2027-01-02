@@ -350,12 +350,6 @@ impl<'a> Reader<'a> {
             }
             let mut found: Vec<(Log, String)> = Vec::new();
             let topics: Vec<Vec<String>> = vec![vec![topic0.clone()], senders.to_vec()];
-            let reads: Vec<a2::read::LogAsk> = asks
-                .iter()
-                .map(|addr| a2::read::LogAsk::named(addr.as_deref(), topics.clone(), 1, query_from(w.chain_id, addr.as_deref(), w.from), a2::seam::Upto::Block(w.to)))
-                .filter(|r| r.from <= w.to)
-                .collect();
-            a2::read::logs_asked_ahead(net, &reads);
             if unread.contains(&w.chain_id) {
                 continue;
             }

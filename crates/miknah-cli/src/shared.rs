@@ -27,7 +27,18 @@ pub fn flag_on(f: &Flags, k: &str) -> R<bool> {
 
 impl Flags {
     pub fn read(args: &[String]) -> Result<Flags, Misuse> {
-        Ok(Flags { pairs: miknah_literals::schema::read_pairs(args)? })
+        let pairs = miknah_literals::schema::read_pairs(args)?;
+        Ok(Flags { pairs })
+    }
+
+    pub fn none() -> Flags {
+        Flags { pairs: Vec::new() }
+    }
+
+    pub fn with(&self, k: &str, v: &str) -> Flags {
+        let mut pairs: Vec<(String, String)> = self.pairs.iter().filter(|(a, _)| a != k).cloned().collect();
+        pairs.push((k.to_string(), v.to_string()));
+        Flags { pairs }
     }
 
     pub fn pairs(&self) -> &[(String, String)] {
@@ -83,11 +94,11 @@ impl Flags {
     }
 }
 
-const SWITCHES: [&str; 5] = ["--send", "--auto-resign", "--on", "--own", "--deploy"];
+const SWITCHES: [&str; 8] = ["--send", "--hidden", "--auto-resign", "--continue", "--leave-coins", "--on", "--own", "--deploy"];
 
-const ONLY_ON: [&str; 6] = ["--all-due", "--audit", "--dossier", "--pay-periods", "--raise", "--units-text"];
+const ONLY_ON: [&str; 12] = ["--all-due", "--anyway", "--audit", "--check", "--dossier", "--gasless", "--pay-periods", "--queue", "--raise", "--scan", "--units-text", "--unread"];
 
-pub const NUMBERS: [&str; 15] = ["--now", "--asks", "--from-block", "--chain", "--wait", "--period", "--index", "--seq", "--claim", "--seat", "--copies", "--valid-days", "--expiry", "--floor-block", "--gas-limit"];
+pub const NUMBERS: [&str; 24] = ["--deadline-mins", "--from-chain", "--slippage-bps", "--to-chain", "--now", "--after", "--count", "--since", "--through", "--until", "--asks", "--from-block", "--chain", "--wait", "--period", "--index", "--seq", "--claim", "--seat", "--copies", "--valid-days", "--expiry", "--floor-block", "--gas-limit"];
 
 pub const WEI: [&str; 2] = ["--max-fee", "--priority-fee"];
 
@@ -110,6 +121,7 @@ fn bad(flag: &str, zh: &'static str, en: &'static str) -> Misuse {
 
 fn tabs(name: &str) -> &'static [&'static str] {
     match name.split_once('-').map(|(_, v)| v) {
+        Some("export") => &["dossier", "statement", "documents"],
         Some("draft-list") => &["out", "in"],
         Some("offer-list") => &["active", "done", "out", "in"],
         _ => &["active", "done"],
@@ -131,8 +143,29 @@ pub fn shape(name: &str, f: &Flags) -> Result<(), Misuse> {
         if k == "--test-mode" && !matches!(v.as_str(), "on" | "off") {
             return Err(bad(k, "只收 on 或 off", "takes on or off"));
         }
+        if k == "--part" && !matches!(v.as_str(), "terms" | "classes" | "annexes" | "pack") {
+            return Err(bad(k, "只收 terms、classes、annexes 或 pack", "takes terms, classes, annexes or pack"));
+        }
+        if k == "--time-check" && !matches!(v.as_str(), "on" | "off") {
+            return Err(bad(k, "只收 on 或 off", "takes on or off"));
+        }
+        if name.ends_with("-vault-rotate") && matches!(k.as_str(), "--to" | "--was") && !miknah_galeed::hexform::is_hex20(&v.to_ascii_lowercase()) {
+            return Err(bad(k, "不是一个地址", "is not an address"));
+        }
         if k == "--tab" && !tabs(name).contains(&v.as_str()) {
             return Err(bad(k, "不是这张列表的一栏", "is not a tab of this list"));
+        }
+        if k == "--line" && !matches!(v.as_str(), "all" | "judge") {
+            return Err(bad(k, "只收 all 或 judge", "takes all or judge"));
+        }
+        if k == "--format" && !matches!(v.as_str(), "pdf" | "json") {
+            return Err(bad(k, "只收 pdf 或 json", "takes pdf or json"));
+        }
+        if k == "--acknowledge" && !miknah_galeed::hexform::is_hex32(&v.to_ascii_lowercase()) {
+            return Err(bad(k, "不是一条登记的摘要", "is not the digest of a registration"));
+        }
+        if k == "--reason" && crate::renew::Why::of(v).is_none() {
+            return Err(bad(k, "只收 covenant、quote、payout、fund、key 或 expiry", "takes covenant, quote, payout, fund, key or expiry"));
         }
         if k == "--by" && v != "consent" {
             return Err(bad(k, "只收 consent", "takes consent"));
@@ -143,7 +176,7 @@ pub fn shape(name: &str, f: &Flags) -> Result<(), Misuse> {
         if WEI.contains(&k.as_str()) {
             whole(k, v, u64::MAX, PAST_WEI)?;
         }
-        if matches!(k.as_str(), "--contract" | "--address" | "--who" | "--token") && !miknah_galeed::hexform::is_hex20(&v.to_ascii_lowercase()) {
+        if matches!(k.as_str(), "--contract" | "--address" | "--company" | "--judge" | "--who" | "--token" | "--former") && !miknah_galeed::hexform::is_hex20(&v.to_ascii_lowercase()) {
             return Err(bad(k, "不是一个地址", "is not an address"));
         }
         if k == "--fees-seen" && !miknah_galeed::hexform::is_hex32(&v.to_ascii_lowercase()) {

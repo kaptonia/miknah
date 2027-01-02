@@ -15,13 +15,13 @@ pub struct Manner {
     pub stop_at: Option<u64>,
     pub max_span: Option<u64>,
     pub lacks: Vec<&'static str>,
+    pub spent: Vec<&'static str>,
     pub no_batch: bool,
     pub answers_as: Option<u64>,
     pub says_instead: Vec<(String, String)>,
     pub slow: Duration,
     pub index: bool,
     pub withholds: Vec<usize>,
-    pub invents: Vec<Log>,
     pub refuses_logs: Option<&'static str>,
     pub traces: Vec<(String, Value)>,
     pub takes: Vec<(String, String)>,
@@ -153,7 +153,8 @@ fn one(s: &Shared, q: &Value) -> Value {
         now
     };
     std::thread::sleep(m.slow);
-    match answer(&s.world, &m, &method, &q["params"]) {
+    let said = if m.spent.contains(&method.as_str()) { Err(plain(-32001, "You've reached the usage limit for your current plan")) } else { answer(&s.world, &m, &method, &q["params"]) };
+    match said {
         Ok(v) => json!({ "jsonrpc": "2.0", "id": q["id"], "result": v }),
         Err((code, message, data)) => {
             let mut e = json!({ "code": code, "message": message });
@@ -240,10 +241,6 @@ fn logs(w: &World, m: &Manner, f: &Value) -> Result<Value, Refusal> {
     }
     let to = asked.min(m.head);
     let mut out: Vec<(u64, Value)> = w.logs.iter().enumerate().filter(|(i, l)| (from..=to).contains(&l.block) && !m.withholds.contains(i) && world::chosen(f, l)).map(|(i, l)| (l.block, w.log(i))).collect();
-    out.extend(m.invents.iter().filter(|l| (from..=to).contains(&l.block) && world::chosen(f, l)).map(|l| {
-        let tx = keccak(format!("invented {} {}", l.block, l.data).as_bytes());
-        (l.block, world::spell(l, &w.hash(l.block).unwrap_or_default(), &tx))
-    }));
     out.sort_by_key(|(n, _)| *n);
     Ok(Value::Array(out.into_iter().map(|(_, v)| v).collect()))
 }

@@ -34,7 +34,7 @@ impl CommitForm {
 fn key_no(no: No) -> String {
     t(match no {
         No::Unread => Key::RkUnread,
-        No::NoDocument => Key::CdNoDoc,
+        No::NoDocument => Key::ErrECANDSNODOCUMENT,
         No::None => Key::RkNone,
         No::OldForm => Key::RkOld,
         No::Unusable => Key::RkBad,
@@ -94,16 +94,15 @@ fn item_rows(ui: &mut egui::Ui, f: &mut card::Form, items: &[&Item]) {
     }
 }
 
-pub(super) fn state_say(at: outbox::At, moved: bool) -> (String, bool) {
+pub(super) fn state_say(at: outbox::At, was: bool, posts: bool) -> (String, bool) {
     let own = |k: Key| t(k).to_string();
     match at {
-        outbox::At::NoJudge => (own(Key::CdNoJudgeLeft), true),
-        outbox::At::Over => (own(Key::DvOver), true),
-        outbox::At::Draw => (own(Key::DvDraw), true),
-        outbox::At::NoKey(no) => (key_no(no), true),
+        outbox::At::Draw if !posts => (own(Key::DvDraw), true),
+        outbox::At::NoKey(no) if !posts => (key_no(no), true),
         outbox::At::Exported => (own(Key::DvExported), false),
-        outbox::At::ByHand if moved => (own(Key::DvChanged), true),
+        outbox::At::ByHand if was => (own(Key::DvChanged), true),
         outbox::At::ByHand => (own(Key::DvByHand), false),
+        at => (crate::house::post::words::told(at, was), crate::house::post::words::evidence(at, was).is_some_and(|w| w.hard)),
     }
 }
 
@@ -136,10 +135,12 @@ impl Win {
         let kits = if f.only { Vec::new() } else { self.zk_kits() };
         let taken = !f.only && drop::dragging(ctx);
         drop::veil(ctx, taken, t(Key::CmDrop), "");
-        let word = t(if f.only { Key::AcDossier } else { Key::OrdersEvidenceKey });
+        let title_word = t(if f.only { Key::AcDossier } else { Key::OrdersEvidenceKey });
+        let by = self.shell.desk.held.term.stands(&crate::house::term::Of::new(f.chain, &f.contract)).map_or_else(|| self.co(f.chain), |s| s.company);
+        let word = self.co_word(by, title_word);
         let mut gone = None;
         let ((pick, folder), go, back) = Self::sheet_go(ctx, crate::house::docs::SHEET_COMMIT, tk::SHEET_WIDE, (word, Role::Commit, why.is_none() && !busy, why.as_deref().unwrap_or_default()), busy, |ui| {
-            Self::sheet_head(ui, word, &title);
+            Self::sheet_head(ui, title_word, &title);
             let copied = fields::rows(ui, |ui, fm| {
                 let judge = seen.as_ref().and_then(|s| s.judge.clone());
                 match &judge {
@@ -153,7 +154,7 @@ impl Win {
                 }
             });
             tell_copied(ui.ctx(), copied);
-            if let Some(w) = seen.as_ref().and_then(|s| s.fee.as_ref()) {
+            if let Some(w) = seen.as_ref().and_then(|s| s.fee.as_ref()).filter(|_| !by) {
                 fields::rows(ui, |ui, fm| fm.info(ui, t(Key::WlFee), card::Show::Mono(&fill1(Key::CardAbout, &crate::house::queue::eth(w)))));
             }
             card::form(ui, |ui, fm| {
@@ -305,40 +306,75 @@ impl Win {
         (out.foot.1 || out.esc).then_some(Go::Close)
     }
 
+    pub(super) fn posts(&self) -> bool {
+        self.shell.desk.held.post.mail().is_some_and(|m| m.set.as_ref().is_some_and(|s| s.on) && !m.company)
+    }
+
     pub(super) fn delivery_sheet(&mut self, ctx: &egui::Context, chain: u64, contract: &str, manifest: &str) -> Option<Go> {
+        let (heard, posts) = (crate::house::post::listen::generation(), self.posts());
+        let gen_id = egui::Id::new("delivery-heard");
+        if ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_insert_with(gen_id, || heard), heard)) != heard {
+            self.shell.docs().evidence.asked.clear();
+        }
         let got = self.past_now(chain, contract, manifest);
         let p = got.as_ref().and_then(|r| r.as_ref().ok()).cloned();
         let reading = self.shell.tasks.in_flight(crate::task::Kind::Plan);
-        let can = p.as_ref().is_some_and(|p| p.place.at.can_seal());
+        let can = p.as_ref().is_some_and(|p| p.place.at.can_seal() && !p.place.at.sent());
+        let hears = p.as_ref().and_then(|p| crate::house::post::words::evidence(p.place.at, p.place.was.is_some())).filter(|_| posts);
+        let id = miknah_casepost::outbox::record_id(contract, manifest);
+        let going = self.shell.desk.held.post.resending.as_ref().is_some_and(|(m, _)| *m == id);
+        let by_hand = p.as_ref().is_some_and(|p| matches!(p.place.at, outbox::At::ByHand | outbox::At::Exported));
         let out = sheet::show(
             ctx,
             sheet::Spec::new("delivery", tk::SHEET_WIDE),
             &mut (),
             |ui, ()| {
                 Self::sheet_head(ui, t(Key::MsgDeliveryTitle), p.as_ref().map(|p| p.title.as_str()).unwrap_or_default());
-                let mut again = false;
+                let mut pressed = (false, false, false);
                 match (&got, &p) {
                     (None, _) => states::skeleton_lines(ui, &miknah_ui::house::SKELETON_TWO),
                     (Some(Err(s)), _) => Self::sheet_said(ui, "delivery-unread", Some(s)),
                     (_, Some(p)) => {
-                        let (say, bad) = state_say(p.place.at, p.place.was.is_some());
+                        let at = p.place.at;
+                        let (say, bad) = state_say(at, p.place.was.is_some(), posts);
                         let judge = p.place.judge.as_deref().map(|j| format!("{} \u{b7} {}", t(Key::PlCands), self.cand_label(j))).unwrap_or_else(|| t(Key::PlCands).to_string());
                         card::form(ui, |ui, f| {
-                            let lead = if bad { Mark::Warn } else if p.place.at == outbox::At::Exported { Mark::Ok } else { Mark::Todo };
-                            again = f.line(ui, Some(card::Lead::Mark(lead)), &judge, &say, false, false, c(C::Ink), |ui| bad && key::key(ui, t(Key::DvAgain), Role::Secondary, !reading).clicked()).1;
+                            let lead = if bad { Mark::Warn } else if at == outbox::At::Exported || at.sent() { Mark::Ok } else if at == outbox::At::Going { Mark::Busy } else { Mark::Todo };
+                            pressed = f
+                                .line(ui, Some(card::Lead::Mark(lead)), &judge, if going { t(Key::MsgResending) } else { &say }, false, false, c(C::Ink), |ui| {
+                                    if at.sent() {
+                                        super::chatcard::ticks_in(ui, if at == outbox::At::Received { 2 } else { 1 });
+                                        return (false, false, false);
+                                    }
+                                    let settings = hears.as_ref().is_some_and(|h| h.settings) && key::key(ui, t(Key::PhoneAllowGo), Role::Secondary, true).clicked();
+                                    let resend = hears.as_ref().is_some_and(|h| h.resend);
+                                    let again = resend && key::key(ui, t(Key::MsgResend), Role::Secondary, !going).clicked();
+                                    (bad && !resend && key::key(ui, t(Key::DvAgain), Role::Secondary, !reading).clicked(), again, settings)
+                                })
+                                .1;
                         });
-                        if can {
+                        if by_hand {
                             states::note_box(ui, t(Key::DvNote));
+                        } else if posts && matches!(at, outbox::At::NoKey(_)) {
+                            states::note_box(ui, t(Key::DvAlso));
                         }
                     }
                     _ => {}
                 }
-                again
+                pressed
             },
-            |ui, ()| (can && key::key(ui, t(Key::SealExportKey), Role::Primary, true).clicked(), foot_leave(ui, t(Key::ToastClose), true)),
+            |ui, ()| (can && key::key(ui, t(Key::SealExportKey), if by_hand { Role::Primary } else { Role::Secondary }, true).clicked(), foot_leave(ui, t(Key::ToastClose), true)),
         );
-        if out.body {
+        let (again, resend, settings) = out.body;
+        if again {
             self.shell.docs().evidence.asked.clear();
+        }
+        if resend {
+            self.step(Step::MsgResend, &[("contract", contract), ("chain", &chain.to_string()), ("message", &id)]);
+        }
+        if settings {
+            self.go(Place::Settings(crate::nav::Section::Notify), motion::now(ctx));
+            return Some(Go::Close);
         }
         if out.foot.0 {
             return Some(Go::Next(Card::Seal { chain, contract: contract.to_string(), manifest: manifest.to_string(), dir: String::new() }));

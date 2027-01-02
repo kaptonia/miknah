@@ -29,11 +29,24 @@ fn a_paper_is_signed_by_the_key_in_office_of_its_own_seat_and_by_no_other() {
 
     let (next, _) = accounts::next_words(&s, SERVING, &paper()).expect("a next key");
     assert!(Signer::of(&s, Seat::Serving, &next, Purpose::Agree).is_err(), "not in office yet");
+    assert!(miknah_vault::kept::expanded(&s, &next, "casepost/1 key").is_err(), "nor does it open letters yet");
+    let opened = Signer::post(&s, SERVING).and_then(|x| x.expanded("casepost/1 key")).expect("in office");
     accounts::hand_over(&data, SERVING).expect("handed over");
     assert_eq!(refused(Signer::of(&s, Seat::Serving, SERVING, Purpose::Agree)), Some("E_VAULT_NO_IDENTITY"), "victim: one whose key was given up and still signs contracts");
     let sig = Signer::of(&s, Seat::Serving, &next, Purpose::Agree).expect("the key in office").agree(&digest).expect("signed");
     assert_eq!(verify(&digest, &sig, &next), Ok(Answer::Signed));
+    assert_eq!(refused(Signer::post(&s, SERVING)), Some("E_VAULT_NO_IDENTITY"), "a key given up signs no messaging address either");
+    assert_eq!(miknah_vault::kept::expanded(&s, SERVING, "casepost/1 key").expect("still on this machine"), opened, "victim: one who changed his key and cannot open what was sealed to the one before");
+    let post = Signer::post(&s, &next).expect("the key in office");
+    let (one, other) = (post.expanded("casepost/1 key").expect("expanded"), post.expanded("another use").expect("expanded"));
+    assert!(one != other && one != post.expanded("casepost/2 key").expect("expanded"), "victim: one whose key for messages opens something else");
+    assert_eq!(miknah_vault::kept::expanded(&s, &next, "casepost/1 key").expect("kept while open"), one);
+    assert_eq!(post.agree(&digest).err().map(|e| e.name()), Some("E_VAULT_PARTY_KEY"), "taken out for messages, it signs no contract");
+    let said = post.text("casepost/1 binding").expect("signed");
+    let hash = miknah::cryptox::keccak256(b"\x19Ethereum Signed Message:\n18casepost/1 binding");
+    assert_eq!(verify(&hash, &miknah::hexfmt::encode(&said), &next), Ok(Answer::Signed), "a wallet reads the same signature");
     miknah_vault::gate::lock();
+    assert!(miknah_vault::kept::expanded(&s, &next, "casepost/1 key").is_err(), "victim: one whose locked machine still opens letters");
     let shut = miknah_vault::session::Session::locked(&data);
     assert_eq!(refused(Signer::of(&shut, Seat::Serving, &next, Purpose::Agree)), Some("E_VAULT_LOCKED"));
 }

@@ -801,6 +801,11 @@ contract MiknahLifecycle is MiknahBase {
         vm.expectRevert(MiknahStore.NotInstance.selector);
         logic.pull(PAYING, PAYING, address(tok), 1 ether);
         _live();
+        // a contract is open: the logic still pulls for its instance alone
+        vm.expectRevert(MiknahStore.NotInstance.selector);
+        logic.pull(PAYING, PAYING, address(tok), 1 ether);
+        assertTrue(logic.opened(address(inst)));
+        assertFalse(logic.opened(address(this)));
         vm.expectRevert(MiknahStore.NotRegistry.selector);
         inst.pull(PAYING, PAYING, address(tok), 1 ether);
         vm.expectRevert(MiknahStore.NotRegistry.selector);

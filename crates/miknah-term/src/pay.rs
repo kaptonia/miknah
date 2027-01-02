@@ -46,6 +46,23 @@ pub fn next(d: &Deal, l: &Live) -> Option<Row> {
     (l.status.phase == 2 && periods::begun(d, l, n)).then(|| row(d, l, n))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Each {
+    pub dues: U256,
+    pub then: Option<(u64, U256)>,
+}
+
+pub fn each(d: &Deal, l: &Live) -> Each {
+    let steps = &l.items.steps;
+    let last = if l.status.last_set { l.status.last_period } else { u64::MAX };
+    let n = periods::next_payable(d, l).min(last);
+    if steps.is_empty() || l.status.phase != 2 {
+        return Each { dues: l.head.dues, then: None };
+    }
+    let later = steps.iter().find(|s| s.from > n && s.from <= last);
+    Each { dues: ladder::dues_of(d, l, n, n), then: later.map(|s| (s.from, ladder::dues_of(d, l, s.from, s.from))) }
+}
+
 pub fn not_now(d: &Deal, l: &Live, n: u64) -> Told {
     named::period(d, l, n).unwrap_or_else(|| crate::told("E_PAY_NOT_BEGUN", format!("第 {} 期尚未开始", n + 1)))
 }

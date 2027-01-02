@@ -103,7 +103,10 @@ fn the_kept_setting_is_the_one_written_here() {
     let c = setting();
     for (name, v) in [("logs.json", canonical(&c.logs)), ("book.json", canonical(&c.book)), ("covenant.md", Ok(COVENANT.as_bytes().to_vec()))] {
         let want = v.expect("canonical");
-        assert!(std::fs::read(fixture(name)).is_ok_and(|b| b == want), "{name} is not what this test writes: {}", String::from_utf8_lossy(&want));
+        if std::env::var_os("LAY_FIXTURES").is_some() {
+            std::fs::write(fixture(name), &want).expect("laid");
+        }
+        assert!(std::fs::read(fixture(name)).is_ok_and(|b| b == want), "{name} is not what this test writes: start it once with LAY_FIXTURES=1");
     }
 }
 

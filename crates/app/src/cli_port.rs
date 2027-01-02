@@ -7,6 +7,8 @@ use miknah_literals::json::Out;
 pub fn install() {
     static DESK: Desk = Desk;
     miknah_cli::deskport::install(&DESK);
+    miknah_wallet::install();
+    miknah_export::pdf::faces_from(miknah_ui::fonts::embedded);
 }
 
 struct Desk;

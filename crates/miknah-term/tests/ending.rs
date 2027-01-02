@@ -45,6 +45,6 @@ fn only_the_side_whose_claims_are_open_may_release_and_they_end_with_it() {
 fn what_is_owed_is_asked_for_at_each_address_of_a_side_once() {
     let d = deal(|o| o.serving_payout = a(7));
     let l = live(&d, 10_500);
-    assert_eq!(end::addresses(&d, &l, Party::Serving, &a(1)), [a(1), a(7)]);
-    assert_eq!(end::addresses(&d, &l, Party::Paying, &a(0xb).to_uppercase().replace("0X", "0x")), [a(0xb), a(2)]);
+    assert_eq!(end::addresses(&d, &l, Party::Serving, &[a(1)]), [a(1), a(7)]);
+    assert_eq!(end::addresses(&d, &l, Party::Paying, &[a(0xb).to_uppercase().replace("0X", "0x")]), [a(0xb), a(2)]);
 }

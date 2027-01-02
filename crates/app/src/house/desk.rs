@@ -36,6 +36,7 @@ pub struct Consent {
 }
 
 pub struct Desk {
+    pub post_listener: Option<crate::house::post::listen::Listener>,
     pub sh: crate::house::shell::Shell,
     pub tr: crate::house::steps::Trace,
     pub data: String,
@@ -68,6 +69,7 @@ pub struct Desk {
     pub consent: Option<Consent>,
     pub flying: Vec<(Kind, Flying)>,
     pub stops: Vec<(Kind, Option<String>, Arc<miknah_cli::stop::Stop>)>,
+    pub sheets_left: Vec<Kind>,
     pub sheet_top: Option<String>,
     pub again: Option<crate::house::refresh::Cause>,
     pub role_landed: Option<String>,
@@ -126,6 +128,7 @@ impl Default for Desk {
             consent: None,
             flying: Vec::new(),
             stops: Vec::new(),
+            sheets_left: Vec::new(),
             sheet_top: None,
             again: None,
             role_landed: None,
@@ -147,6 +150,7 @@ impl Default for Desk {
             book_q: String::new(),
             book_form: None,
             book_bad: None,
+            post_listener: None,
         }
     }
 }

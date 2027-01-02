@@ -102,7 +102,7 @@ fn rung(unpaid: u64, notice: u64, periods: u64, note: &str) -> k1::Value {
 }
 
 fn claim(title: &str, no_judge: u64, ladder: Vec<k1::Value>) -> k1::Value {
-    object(vec![("claimWindow", int(30 * DAY)), ("claimant", int(0)), ("ladder", k1::Value::Arr(ladder)), ("noJudgeRung", int(no_judge)), ("title_md", text(title))])
+    object(vec![("claimWindow", int(35 * DAY)), ("claimant", int(0)), ("ladder", k1::Value::Arr(ladder)), ("noJudgeRung", int(no_judge)), ("title_md", text(title))])
 }
 
 pub struct Says {

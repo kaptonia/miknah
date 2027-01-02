@@ -5,10 +5,12 @@ use miknah_galeed::Value;
 use miknah_link::pack::Pack;
 use miknah_literals::constants as k7;
 use miknah_literals::literals as lit;
+use miknah_recheck::place::{self, Asked, Began};
 use miknah_recheck::rows::{instance_start, rows_of, Row};
-use miknah_scan::scan::{self, Linked, Moment};
+use miknah_scan::scan::{self, Moment};
 use miknah_standard::chain::Live;
 use miknah_standard::order::{amount, hex_of, who, Deal};
+use miknah_terms::derive::Party;
 
 use crate::{why, Why, E_NOT_WHOLE};
 
@@ -18,7 +20,8 @@ pub struct Contract<'a> {
     pub live: &'a Live,
     pub since: Option<u64>,
     pub envelopes: &'a [Envelope],
-    pub sent: &'a [String],
+    pub next: Option<&'a Envelope>,
+    pub compliance: Option<&'a Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -27,6 +30,7 @@ pub struct Assembled {
     pub mark: String,
     pub unfit: usize,
     pub missing: Vec<u64>,
+    pub retired: Option<u64>,
 }
 
 pub fn mark_of(l: &Live, events: &[Moment]) -> String {
@@ -105,18 +109,61 @@ fn links(net: &Net, c: &Contract<'_>, events: &[Moment], at: u64) -> Result<(Vec
     let o = scan::opened_at(events, &c.deal.instance).map_err(scanned)?;
     let built = scan::rebuild(net, &o, at).map_err(scanned)?;
     let keys = [c.deal.offer().serving_key.clone(), c.deal.terms.paying_key.clone()];
+    let unread = |f: miknah_recheck::fault::Fault| why(&f.name(), f.detail());
     let book = miknah_scan::succession::lines(net, &keys, at).map_err(scanned)?;
+    let mut registered: Vec<(u64, &Moment)> = events.iter().filter(|m| m.log.name == "Registered").filter_map(|m| Some((m.log.at(0).ok()?.small().ok()?, m))).collect();
+    registered.sort_by_key(|(seq, _)| *seq);
     let mut out = Vec::new();
-    for l in &built.links {
-        let Some(e) = c.envelopes.iter().find(|e| e.amendment.hash == l.amendment.hash) else { break };
-        let place = events.iter().find(|m| m.log.name == "Registered" && m.tx == l.tx && m.log.at(0).ok().and_then(|n| n.small().ok()) == Some(l.amendment.seq)).map_or((l.block, 0), |m| (m.block, m.log_index));
+    let mut missing = Vec::new();
+    for (seq, m) in registered {
+        let l = built.links.iter().find(|l| l.amendment.seq == seq);
+        let hash = m.log.at(1).ok().and_then(|v| v.word().ok());
+        let Some(e) = c.envelopes.iter().find(|e| Some(e.amendment.hash) == hash).filter(|_| missing.is_empty()) else {
+            missing.push(seq);
+            continue;
+        };
+        let asked = Asked { tx: &m.tx, to: &c.deal.instance, fun: &miknah_standard::sol::REGISTER };
+        let place = match place::began(net, &asked).map_err(unread)? {
+            Began::At(at) => at,
+            Began::Untold(_) => (m.block, m.log_index),
+        };
         let slot = |s: &[u8]| if s.is_empty() { String::new() } else { hex_of(s) };
-        let (bytes, _) = miknah_amend::compose::envelope_bytes(&e.document, Some(&slot(&l.serving)), Some(&slot(&l.paying))).map_err(|f| why(f.token.name(), format!("第 {} 份修正案", l.amendment.seq)))?;
+        let kept = |s: &Option<String>| s.clone().unwrap_or_default();
+        let (serving, paying) = l.map_or_else(|| (kept(&e.serving_sig), kept(&e.paying_sig)), |l| (slot(&l.serving), slot(&l.paying)));
+        let (bytes, _) = miknah_amend::compose::envelope_bytes(&e.document, Some(&serving), Some(&paying)).map_err(|f| why(f.token.name(), format!("第 {seq} 份修正案")))?;
         let key = |i: usize| miknah_scan::succession::current_at(&book, &keys[i].to_ascii_lowercase(), place);
         out.push((bytes, key(0), key(1)));
     }
-    let missing = built.links.iter().skip(out.len()).map(|l: &Linked| l.amendment.seq).collect();
     Ok((out, missing))
+}
+
+enum Next {
+    Nothing,
+    Retired(u64),
+    Open(Vec<u8>, String, String),
+}
+
+fn next_link(net: &Net, c: &Contract<'_>, at: u64) -> Result<Next, Why> {
+    let Some(e) = c.next.filter(|e| e.amendment.seq == c.live.head.seq + 1 && e.amendment.prev == c.live.head.hash && !c.live.stopped()) else { return Ok(Next::Nothing) };
+    let digest = e.amendment.digest();
+    let asked = miknah_standard::chain::Asked { net, at };
+    let (mut agreed, mut retired) = (0, false);
+    for (p, sig) in [(Party::Serving, &e.serving_sig), (Party::Paying, &e.paying_sig)] {
+        let given = sig.as_deref().filter(|x| !x.is_empty()).and_then(|x| miknah_standard::order::bytes_of("签名", x).ok());
+        match given {
+            Some(slot) if miknah_standard::consent::signed_by(&digest, &slot, c.live.current(p)) => agreed += 1,
+            Some(_) => retired = true,
+            None => agreed += usize::from(asked.consented(miknah_standard::consent::key_of(c.deal, p), &digest).map_err(|f| why(&f.name(), f.detail()))?),
+        }
+    }
+    if retired {
+        return Ok(Next::Retired(e.amendment.seq));
+    }
+    if agreed != 2 {
+        return Ok(Next::Nothing);
+    }
+    let (bytes, _) = miknah_amend::compose::envelope_bytes(&e.document, Some(e.serving_sig.as_deref().unwrap_or("")), Some(e.paying_sig.as_deref().unwrap_or(""))).map_err(|f| why(f.token.name(), format!("第 {} 份修正案", e.amendment.seq)))?;
+    Ok(Next::Open(bytes, c.live.serving.to_ascii_lowercase(), c.live.paying.to_ascii_lowercase()))
 }
 
 fn claims(l: &Live) -> Value {
@@ -166,7 +213,15 @@ pub fn assemble(net: &Net, c: &Contract<'_>, at: u64) -> Result<Assembled, Why> 
     let mut files: Vec<(String, Vec<u8>)> = named.into_iter().map(|f| (f.name, f.bytes)).collect();
     let payload = canonical(&c.pack.payload.value)?;
     let receipt = canonical(&c.pack.receipt.value)?;
-    let (linked, missing) = links(net, c, &own, at)?;
+    let (mut linked, missing) = links(net, c, &own, at)?;
+    let mut retired = None;
+    if missing.is_empty() {
+        match next_link(net, c, at)? {
+            Next::Nothing => {}
+            Next::Retired(seq) => retired = Some(seq),
+            Next::Open(bytes, serving, paying) => linked.push((bytes, serving, paying)),
+        }
+    }
     let (kept, unfit) = entries(d, l, &own);
     let link_ref = |(i, (b, s, p)): (usize, &(Vec<u8>, String, String))| obj([file_ref(&format!("amendment-{}.json", i + 1), b), vec![("servingKey", text(s.clone())), ("payingKey", text(p.clone()))]].concat());
     let references = obj(vec![
@@ -176,7 +231,7 @@ pub fn assemble(net: &Net, c: &Contract<'_>, at: u64) -> Result<Assembled, Why> 
         ("entries", Value::Arr(kept.iter().enumerate().map(|(i, e)| obj(file_ref(&format!("entry-{i}.json"), &e.bytes))).collect())),
         ("texts", Value::Arr(texts)),
     ]);
-    let rows = rows_of(net, d, &events, c.sent).map_err(|f| why(&f.name(), f.detail()))?;
+    let rows = rows_of(net, d, &events).map_err(|f| why(&f.name(), f.detail()))?;
     let mut index = vec![
         ("v", text(lit::DOC_DOSSIER)),
         ("chainId", Value::Int(d.chain)),
@@ -190,10 +245,11 @@ pub fn assemble(net: &Net, c: &Contract<'_>, at: u64) -> Result<Assembled, Why> 
         ("transactions", transactions(&rows)),
     ];
     index.extend(terminal(&own).map(|t| ("terminal", t)));
+    index.extend(c.compliance.map(|v| ("compliance", v.clone())));
     files.extend([("payload.json".to_string(), payload), ("receipt.json".to_string(), receipt)]);
     files.extend(linked.into_iter().enumerate().map(|(i, (b, ..))| (format!("amendment-{}.json", i + 1), b)));
     files.extend(kept.into_iter().enumerate().map(|(i, e)| (format!("entry-{i}.json"), e.bytes)));
     files.extend(unfit.iter().enumerate().map(|(i, b)| (format!("unlisted-entry-{i}.json"), b.clone())));
     files.push((lit::DOSSIER_INDEX_FILE.to_string(), canonical(&obj(index))?));
-    Ok(Assembled { files, mark: mark_of(l, &own), unfit: unfit.len(), missing })
+    Ok(Assembled { files, mark: mark_of(l, &own), unfit: unfit.len(), missing, retired })
 }

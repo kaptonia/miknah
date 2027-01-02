@@ -4,13 +4,7 @@ pub(in crate::window) fn short(a: &str) -> String {
     miknah_contracts::table::short(a)
 }
 
-pub(in crate::window) fn lasts(secs: u64) -> String {
-    match secs {
-        s if s.is_multiple_of(86_400) => fill1(Key::LastsDays, &(s / 86_400).to_string()),
-        s if s.is_multiple_of(3_600) => fill1(Key::LastsHours, &(s / 3_600).to_string()),
-        s => fill1(Key::MinutesN, &s.div_ceil(60).to_string()),
-    }
-}
+pub(in crate::window) use crate::house::shown::lasts;
 
 pub(in crate::window) fn percent(bps: u64) -> String {
     let whole = miknah_literals::units::units_text(&bps.to_string(), 2, false);
@@ -18,11 +12,11 @@ pub(in crate::window) fn percent(bps: u64) -> String {
 }
 
 pub(in crate::window) fn amount(raw: &str, coin: &(String, Option<u8>)) -> String {
-    let words = if crate::lang::lang() == crate::lang::Lang::En { &miknah_vault::tokens::EN } else { &miknah_vault::tokens::ZH };
-    miknah_literals::units::amount(raw, coin.1, &coin.0, miknah_literals::units::Form::Full, words)
+    crate::house::coin::amount(raw, coin.1, &coin.0)
 }
 
-pub(in crate::window) fn fee_formula(q: &miknah_terms::quote::Quote, coin: &(String, Option<u8>)) -> String {
+pub(in crate::window) fn fee_formula(q: &miknah_terms::quote::Quote, chain: u64, data: &str) -> String {
+    let coin = &crate::house::papers::coin_of(chain, if q.direct() { &q.token } else { &q.fee_unit }, data);
     let none = |x: &miknah_terms::u256::U256| x.to_dec() == "0";
     let mut f = if none(&q.fee_fixed) { fill1(Key::FfOf, &percent(q.fee_bps)) } else { fill2(Key::FfPlus, &amount(&q.fee_fixed.to_dec(), coin), &percent(q.fee_bps)) };
     if !none(&q.fee_min) {
@@ -32,6 +26,21 @@ pub(in crate::window) fn fee_formula(q: &miknah_terms::quote::Quote, coin: &(Str
         f += &fill1(Key::FfMost, &amount(&q.fee_max.to_dec(), coin));
     }
     f
+}
+
+pub(in crate::window) fn in_lines(ui: &egui::Ui, parts: &[String], between: &str, room: f32) -> String {
+    in_lines_of(ui, parts, between, room, Type::Small.font())
+}
+
+pub(in crate::window) fn in_lines_of(ui: &egui::Ui, parts: &[String], between: &str, room: f32, font: egui::FontId) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for p in parts.iter().filter(|p| !p.is_empty()) {
+        match out.last_mut().map(|l| format!("{l}{between}{p}")).filter(|l| miknah_ui::width::width_in(ui, l, font.clone()) <= room) {
+            Some(l) => *out.last_mut().unwrap_or(&mut String::new()) = l,
+            None => out.push(p.clone()),
+        }
+    }
+    out.join("\n")
 }
 
 pub(in crate::window) fn text_box(ui: &mut egui::Ui, id: &str, text: &str, max_h: f32) {

@@ -12,7 +12,8 @@ import {MiknahStore} from "./MiknahStore.sol";
 /// the salt keccak256("miknah/1/term") and designated by code: the logic
 /// derives this address and checks `extcodehash` before every call. It holds
 /// no storage and no money of its own, and nothing in it runs at its own
-/// address: every entry needs a live instance.
+/// address: every entry needs an instance, and every one but `claimOnce` a
+/// live one.
 contract MiknahTerm is MiknahStore {
     // terms/1 s4.4
     bytes32 internal constant TH_FILE = keccak256("FileClaim(uint8 claimType,uint8 rung)");
@@ -118,8 +119,14 @@ contract MiknahTerm is MiknahStore {
         uint64 from = _periodAt(block.timestamp) + 1;
         if (k.dues != dues) {
             Step storage last = _steps[_steps.length - 1];
-            if (last.from == from) last.dues = k.dues;
-            else _steps.push(Step({from: from, dues: k.dues}));
+            if (last.from == from) {
+                last.dues = k.dues;
+            } else {
+                // the sum of the periods before the new step is kept with it (s7)
+                (uint256 lo, uint256 hi) = _baseBefore(from);
+                _sums.push(Sum({lo: lo, hi: uint64(hi)}));
+                _steps.push(Step({from: from, dues: k.dues}));
+            }
         }
         for (uint256 i = 0; i < a.items.length; i++) {
             Item calldata it = a.items[i];
@@ -282,8 +289,8 @@ contract MiknahTerm is MiknahStore {
         locked += fee;
     }
 
-    /// Both sides settle a claim at `amount`, no more than the demand: executed against the respondent's part of
-    /// the escrow, as far as it reaches.
+    /// Both sides settle a claim at `amount`, no more than the demand and no more than the rung filed still comes
+    /// to on the state the call finds: executed against the respondent's part of the escrow, as far as it reaches.
     function settle(uint64 claim, uint256 amount, uint256 expiry, bytes calldata sigServing, bytes calldata sigPaying)
         external
         live
@@ -300,8 +307,10 @@ contract MiknahTerm is MiknahStore {
                 MiknahVerifier.consents2.selector, _logic, msg.sender, servingKey, d, sigServing, payingKey, d, sigPaying
             )
         );
-        (, uint256 standby) = _endAmounts(c, c.rung);
-        _endClaim(uint32(claim), 4, c.rung, _bounded(c, amount), standby, 0);
+        // what was collected since the two sides signed is not collected again: the rung filed, on the state found,
+        // bounds the sum as it bounds every other end of a claim (s8)
+        (uint256 most, uint256 standby) = _endAmounts(c, c.rung);
+        _endClaim(uint32(claim), 4, c.rung, amount < most ? amount : most, standby, 0);
     }
 
     /// Anyone: the clocks of one claim (s8), and on a contract with no judge the default rung of a contested one.

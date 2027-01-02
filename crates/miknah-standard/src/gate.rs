@@ -12,7 +12,6 @@ use crate::order::{Deal, Init};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gate {
     Current,
-    Rotation,
     Fee,
     Route,
     Verifier,
@@ -22,12 +21,11 @@ pub enum Gate {
 }
 
 impl Gate {
-    pub const ALL: [Gate; 8] = [Gate::Current, Gate::Rotation, Gate::Fee, Gate::Route, Gate::Verifier, Gate::Company, Gate::Holder, Gate::Time];
+    pub const ALL: [Gate; 7] = [Gate::Current, Gate::Fee, Gate::Route, Gate::Verifier, Gate::Company, Gate::Holder, Gate::Time];
 
     pub const fn word(self) -> &'static str {
         match self {
             Gate::Current => "current",
-            Gate::Rotation => "rotation",
             Gate::Fee => "fee",
             Gate::Route => "route",
             Gate::Verifier => "verifier",
@@ -41,7 +39,6 @@ impl Gate {
         match refusal {
             "NotCurrent" | "NotParty" => Gate::Current,
             "RouterGas" | why::ROUTE_GAS_OTHER => Gate::Route,
-            why::ROTATION_OPEN => Gate::Rotation,
             why::FEE_SHORT => Gate::Fee,
             _ => Gate::Verifier,
         }
@@ -174,7 +171,7 @@ impl Act {
     }
 }
 
-pub fn refuse<T>(act: Name, name: &'static str, why: impl Into<String>) -> R<T> {
+pub fn refuse<T>(act: Name, name: &'static str, why: impl Into<crate::fault::Words>) -> R<T> {
     Err(Fault::refused(name, None, Some(act), why))
 }
 
@@ -197,8 +194,8 @@ mod tests {
 
     #[test]
     fn a_refusal_names_the_gate_that_stopped_it() {
-        assert_eq!(Gate::ALL.map(Gate::word), ["current", "rotation", "fee", "route", "verifier", "company", "holder", "time"]);
-        for (name, g) in [("NotCurrent", Gate::Current), ("NotParty", Gate::Current), (why::ROTATION_OPEN, Gate::Rotation), (why::FEE_SHORT, Gate::Fee), ("RouterGas", Gate::Route), ("WindowClosed", Gate::Verifier)] {
+        assert_eq!(Gate::ALL.map(Gate::word), ["current", "fee", "route", "verifier", "company", "holder", "time"]);
+        for (name, g) in [("NotCurrent", Gate::Current), ("NotParty", Gate::Current), (why::FEE_SHORT, Gate::Fee), ("RouterGas", Gate::Route), ("WindowClosed", Gate::Verifier)] {
             assert_eq!(Gate::of(name), g);
         }
     }
