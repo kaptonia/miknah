@@ -94,6 +94,9 @@ jobs:
           /opt/zig/zig version
       - name: cargo-zigbuild
         run: cargo install --locked cargo-zigbuild --version "$ZIGBUILD_VERSION"
+      # First: the build lists the licence of every dependency, those only tests use among them, and reads them offline.
+      - name: fetch every target's dependencies
+        run: cargo fetch --locked
       - name: .deb and AppImage
         run: packaging/linux/cross-build.sh
       - name: server archives
@@ -122,6 +125,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # First: the build lists the licence of every dependency, those only tests use among them, and reads them offline.
+      - name: fetch every target's dependencies
+        run: cargo fetch --locked
       - name: the app, not signed
         run: packaging/macos/build.sh --app-only
       # The owner, the group and this machine's attributes stay out of the tar.
