@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::zlibx;
 
-pub const STRIP: [u8; 3] = [0x23, 0x25, 0x2b];
+pub const STRIP: [u8; 3] = [0x97, 0xce, 0xec];
 
 pub const PAPER: [u8; 3] = [0xff, 0xff, 0xff];
 
