@@ -97,6 +97,8 @@ The two parts between marks below are computed from the source; a component's ro
 
 ## Changes in 0.1.0
 
+The first release. No component has an earlier release of this product to be compared with; each stands at the number the ledger below gives it, with what was taken and what was not.
+
 ## Changes in the ledger carried from ERAVON's preview line
 
 Each of the forty-two components stands at the number ERAVON's preview line gave it when it was taken, but `case-post`, `md-editor` and `amount-units`, which stand at the number GALEED's preview line gave them when they were taken.

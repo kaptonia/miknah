@@ -2755,6 +2755,8 @@
     "previous": 9
    },
    "home": [
+    ".github/workflows/package-preview.yml",
+    ".github/workflows/package-windows.yml",
     ".github/workflows/test.yml",
     "Cargo.toml",
     "crates/miknah-pack/src/main.rs",

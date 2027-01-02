@@ -158,3 +158,46 @@ fn the_workflow_tests_a_named_test_by_hand_and_whole_cells_otherwise() {
     assert!(one.contains("cargo test --locked --release \"${only[@]}\""), "one tests as the cells test, with the arguments as given");
 }
 
+fn commit_pins(workflow: &str) -> Vec<(&str, &str)> {
+    workflow.lines().filter_map(|l| l.trim().trim_start_matches("- ").strip_prefix("uses: ")).map(|u| u.split_whitespace().next().unwrap_or(u)).map(|u| u.split_once('@').unwrap_or((u, ""))).collect()
+}
+
+#[test]
+fn the_preview_packaging_workflow_reads_only_and_starts_only_by_a_four_part_tag_or_by_hand() {
+    let w = read(".github/workflows/package-preview.yml");
+    let said: String = w.lines().filter(|l| !l.trim_start().starts_with('#')).collect::<Vec<_>>().join("\n");
+    let on = said.split("\non:\n").nth(1).and_then(|r| r.split("\npermissions:").next()).expect("its triggers come before its permissions");
+    let starts: Vec<&str> = on.lines().filter_map(|l| l.strip_prefix("  ").filter(|l| !l.starts_with(' '))).collect();
+    assert_eq!(starts, ["push:", "workflow_dispatch:"], "no pull request starts it");
+    let push: Vec<&str> = on.lines().filter_map(|l| l.strip_prefix("    ").filter(|l| !l.starts_with(' '))).collect();
+    assert_eq!(push, ["tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']", "inputs:"], "of pushes, four-part tags alone");
+    assert_eq!(said.matches("permissions:").count(), 1, "one say on what the token may do");
+    assert!(said.contains("\npermissions:\n  contents: read\n\n"), "and it may read");
+    assert!(!said.contains("secrets.") && !said.contains("github.token") && !said.contains("GITHUB_TOKEN"), "no secret and no token is handed to a step");
+    let windows = read(".github/workflows/package-windows.yml");
+    let ours = "./.github/workflows/package-windows.yml";
+    let pins: Vec<(&str, &str)> = commit_pins(&w).into_iter().chain(commit_pins(&windows)).filter(|(action, _)| *action != ours).collect();
+    assert!(pins.len() >= 10);
+    for (action, at) in pins {
+        assert!(action.starts_with("actions/"), "{action}: GitHub's own actions only");
+        assert!(at.len() == 40 && at.bytes().all(|b| b.is_ascii_hexdigit()), "{action} is pinned by commit: {at}");
+    }
+    assert!(said.matches("persist-credentials: false").count() == said.matches("uses: actions/checkout@").count(), "the token is not left in a checkout");
+    let zig = said.lines().find_map(|l| l.trim().strip_prefix("ZIG_SHA256: ")).unwrap_or("");
+    assert!(zig.len() == 64 && zig.bytes().all(|b| b.is_ascii_hexdigit()) && said.contains("sha256sum -c -"), "zig is checked against its digest: {zig}");
+    let jobs = jobs(&w);
+    assert_eq!(jobs.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["version", "linux", "macos", "windows", "source"]);
+    for (name, body) in &jobs[1..] {
+        assert!(body.contains("    needs: version\n"), "{name} waits for the version to be the one asked for");
+    }
+    for line in said.lines().filter(|l| l.contains("inputs.") || l.contains("github.ref_name")) {
+        assert_eq!(line.trim(), "ASKED: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}", "a name given from outside reaches the shell only through the environment");
+    }
+    for script in ["packaging/linux/cross-build.sh", "packaging/linux/build-server.sh", "packaging/linux/check-packages.sh"] {
+        assert!(said.contains(&format!("run: {script}")) && root().join(script).is_file(), "{script} is run, and is in the tree");
+    }
+    assert!(!said.contains("packaging/linux/build.sh"), "built for glibc 2.31, not for the runner's own");
+    assert!(said.contains(&format!("  windows:\n    needs: version\n    uses: {ours}\n")), "the Windows package is made as it is by hand");
+    assert!(said.contains("run: packaging/macos/build.sh --app-only\n") && !said.contains("codesign") && !said.contains("security ") && !said.contains("--identity"), "the app leaves unsigned, and no certificate is asked for; victim: whoever holds the certificate the shipped apps are signed with");
+    assert!(windows.contains("\non:\n  workflow_dispatch:\n  workflow_call:\n"), "the Windows workflow is started by hand or called by another");
+}
